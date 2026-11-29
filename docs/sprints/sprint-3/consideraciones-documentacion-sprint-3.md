@@ -119,7 +119,18 @@ Por motivos de salud, Sebastián se encontraba enfermo y no pudo cumplir con la 
 
 Al documentar el Sprint 3, registrar esta incidencia en el seguimiento del esfuerzo real y explicar su impacto en el avance de la jornada. La finalización del trabajo y la integración del PR deben registrarse por separado.
 
-## 4. Control para la documentación de cierre del Sprint 3
+## 4. Incidencia de dedicación — sábado 28/11/2026
+
+**Integrante:** Sebastián Gonzalez  
+**Fecha:** sábado 28/11/2026  
+**Dedicación real:** 0 horas  
+**Dedicación prevista y desvío:** pendientes de confirmar.
+
+Por motivos de salud, Sebastián continuó enfermo y no pudo dedicar tiempo al proyecto durante esa jornada. No realizó tareas del Sprint 3 ese día.
+
+Al documentar el Sprint 3, registrar esta incidencia junto con la del viernes 27/11/2026 en el seguimiento del esfuerzo real. No imputar un desvío horario hasta confirmar la dedicación prevista para el sábado.
+
+## 5. Control para la documentación de cierre del Sprint 3
 
 - [ ] Revisar todas las entradas de este registro y confirmar su estado.
 - [ ] Incorporar los cambios aprobados en el apartado de modificaciones de requerimientos funcionales del Sprint 3.
