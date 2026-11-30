@@ -8,22 +8,24 @@
 
 ## 1. Resultado
 
-**La tarea todavía no está completa:** falta la parte manual del criterio 19 (sección 7). De los 19 criterios de
-aceptación de US-003:
+**La tarea todavía no está completa:** queda pendiente la validación en un celular real (prueba M2, sección 7),
+que depende de contar con una versión desplegada en Azure. De los 19 criterios de aceptación de US-003:
 
 | Estado | Cantidad | Criterios |
 |---|---|---|
 | Cumple | 18 | 1 a 18 |
 | No cumple | 0 | — |
-| Verificado en parte | 1 | 19 (advertencia nativa del navegador) |
+| Verificado en parte | 1 | 19 (advertencia nativa del navegador): verificado en escritorio, falta en celular |
 
 La primera ronda de pruebas encontró dos defectos que hacían fallar los criterios 13 y 16. Se informaron, se
 autorizó corregirlos y quedaron corregidos en esta misma rama (sección 4). No se cambió ninguna regla de negocio.
 
+El 30/11/2026 el equipo informó que las pruebas manuales M1 y M3 dieron el resultado esperado.
+
 ## 2. Compilación y pruebas ejecutadas
 
-Windows 11, SQL Server LocalDB con bases descartables creadas y eliminadas por cada prueba, y Microsoft Edge
-manejado con Playwright. No se usaron datos reales ni la base `EopGestionDev`.
+Pruebas automatizadas en Windows 11, con SQL Server LocalDB (bases descartables creadas y eliminadas por cada
+prueba) y Microsoft Edge manejado con Playwright. No se usaron datos reales ni la base `EopGestionDev`.
 
 - **Compilación** (`dotnet build EOP.Gestion.slnx --configuration Release`): 0 errores y 12 advertencias que no
   provienen de los cambios de S3-T27.
@@ -47,6 +49,26 @@ Una prueba unitaria anterior, `GuardarTodo_ConErrorInesperado_PropagaLaExcepcion
 porque describía el comportamiento defectuoso (S3-T27-02). En su lugar quedan las tres unitarias nuevas, que
 siguen comprobando que los cambios se conservan.
 
+### Compatibilidad con la integración continua
+
+Verificada con la
+[ejecución del PR 115](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/46481180991)
+del 30/11/2026 sobre el commit `372d0b2`, en `ubuntu-24.04` (Linux):
+
+| Total | Aprobadas | Fallidas | No ejecutadas | Pruebas en navegador |
+|---|---|---|---|---|
+| 1935 | 1933 | 0 | 2 (`DatosUruguayRealTests`) | 26 aprobadas, ninguna omitida |
+
+- No hizo falta modificar `ci.yml` ni agregar secretos. El paquete de Playwright trae su controlador, las pruebas
+  usan un navegador ya instalado en la máquina (buscan Edge, Chrome y Chromium, en ese orden) sin descargar
+  ninguno, y generan su propio certificado HTTPS. El registro no indica qué navegador se usó en Linux.
+- La ejecución de las pruebas completas tardó unos 4 minutos y medio.
+- **Riesgo:** si la máquina dejara de tener un navegador compatible, las pruebas en navegador quedarían omitidas y
+  el workflow actual terminaría igualmente en verde. El control de omisiones propuesto en el
+  [PR 105](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/105) (S3-T01) haría fallar ese caso,
+  porque solo permite omitir `DatosUruguayRealTests`. Ese PR no está integrado y no se ejecutó junto con estas
+  pruebas.
+
 ## 3. Cobertura de los criterios de aceptación de US-003
 
 «Previa» indica una prueba que ya existía; «nueva», una de S3-T27. Los números entre corchetes son capturas de la
@@ -69,10 +91,10 @@ carpeta [evidencias-s3-t27](evidencias-s3-t27/).
 | 13 | Cambios temporales no disponibles | Cumple (corregido) | Al guardar o seguir editando: previas `PerdidaDelBorradorAlGuardarOAlContinuarEditando_RechazaRecuperaUltimoGuardadoEInforma` y nueva `SesionTemporalPerdida_AlGuardarInformaYMuestraElUltimoGuardado` [06]. Al volver o recargar: nuevas `SesionTemporalPerdida_AlVolverAlPresupuestoInforma` [07] y `PerdidaDeSesion_*` (una sola vez, sin avisos falsos, solo al mismo usuario) |
 | 14 | Conflicto entre pestañas | Cumple | Previas: `PantallaDesactualizadaDespuesDeGuardarEnOtraPestana_EsRechazadaConMensajeDeOtraPestana`, `PestanaAntiguaConVersion1_...`, `Descartar_DesdeUnaPestanaDesactualizada_NoBorraLosCambiosQueEsaPestanaNoVio`. Nueva: `PestanaDesactualizada_NoPuedeGuardarDescartarNiModificar` [05] |
 | 15 | Advertencia al cerrar sesión | Cumple | Previa: `CerrarSesion_SinDecisionYConPendientes_NoCierraYMuestraLaPantallaDeDecision`. Nuevas: `CerrarSesion_ListaLosPresupuestosYContinuarEditandoNoCambiaNada`, `CerrarSesion_SinElScriptDeAdvertencia_ElServidorPideLaDecision` [11, 10-celular] |
-| 16 | Cerrar sesión guardando | Cumple (corregido) | Nuevas: `CerrarSesion_SiUnGuardadoFalla_SigueIniciadaEInformaCadaPresupuesto`, `CerrarSesion_TrasUnErrorAlGuardar_PermiteReintentarYCerrar`, `CerrarSesion_ConErrorDeBaseEnUno_InformaCadaPresupuestoYGuardaElOtro` (falla el primero o el segundo) y `GuardarTodo_ConErrorInesperadoEnUno_InformaCadaPresupuestoYGuardaLosDemas` [12] |
-| 17 | Cerrar sesión descartando | Cumple | Previa: `CerrarSesion_Descartando_NoModificaLoGuardadoYNoDejaCambiosParaElProximoIngreso`. Nueva: `CerrarSesion_Descartando_ExigeConfirmarYConservaLoGuardado` |
+| 16 | Cerrar sesión guardando | Cumple (corregido) | Nuevas: `CerrarSesion_SiUnGuardadoFalla_SigueIniciadaEInformaCadaPresupuesto`, `CerrarSesion_TrasUnErrorAlGuardar_PermiteReintentarYCerrar`, `CerrarSesion_ConErrorDeBaseEnUno_InformaCadaPresupuestoYGuardaElOtro` (falla el primero o el segundo) y `GuardarTodo_ConErrorInesperadoEnUno_InformaCadaPresupuestoYGuardaLosDemas` [12]. Con Entra ID real: manual M3 |
+| 17 | Cerrar sesión descartando | Cumple | Previa: `CerrarSesion_Descartando_NoModificaLoGuardadoYNoDejaCambiosParaElProximoIngreso`. Nueva: `CerrarSesion_Descartando_ExigeConfirmarYConservaLoGuardado`. Con Entra ID real: manual M3 |
 | 18 | Continuar editando | Cumple | Nuevas: `CerrarSesion_ListaLosPresupuestos...` (botón, cruz y enlace al presupuesto), `CerrarSesion_SinElScriptDeAdvertencia_...` |
-| 19 | Cerrar o recargar el navegador | En parte | Nuevas en Edge: `CerrarRecargarOSalirConCambios_PideLaAdvertenciaNativaSinGuardarNiDescartar` (recarga, enlace externo y cierre de pestaña) y `SinCambiosPendientes_RecargarNoPideAdvertencia`. Falta el cierre completo del navegador |
+| 19 | Cerrar o recargar el navegador | En parte | Nuevas en Edge: `CerrarRecargarOSalirConCambios_PideLaAdvertenciaNativaSinGuardarNiDescartar` (recarga, enlace externo y cierre de pestaña) y `SinCambiosPendientes_RecargarNoPideAdvertencia`. Cierre completo en escritorio: manual M1. **Pendiente: celular real (M2)** |
 
 ### Requerimientos no funcionales
 
@@ -101,6 +123,7 @@ carpeta [evidencias-s3-t27](evidencias-s3-t27/).
 - **Corrección:** al guardar un cambio temporal, el almacén deja además una marca fuera de la sesión: una cookie
   `.EOP.Pendiente.{usuario}.{presupuesto}` con valor `1`, `HttpOnly`, `Secure` y `SameSite=Lax`, sin datos del
   presupuesto. Se quita al guardar, al descartar o después de avisar. `Index` la consulta además del parámetro.
+- **Decisión registrada:** [DT-13](../../arquitectura/decisiones-tecnicas.md).
 - **Estado:** corregido [07].
 
 ### S3-T27-02 — Un error inesperado al «Guardar y cerrar sesión» no informaba cada presupuesto
@@ -120,6 +143,7 @@ carpeta [evidencias-s3-t27](evidencias-s3-t27/).
   2. El controlador registra el tipo de cada error (RNF-012).
   3. El repositorio limpia el seguimiento de EF Core antes de guardar, para que las filas que fallaron no se
      arrastren al presupuesto siguiente. Sin esta línea, falla la prueba en la que el primero es el que da error.
+- **Decisión registrada:** [DT-14](../../arquitectura/decisiones-tecnicas.md).
 - **Estado:** corregido [12].
 
 ## 5. Archivos nuevos o modificados
@@ -153,6 +177,10 @@ Pruebas (en `tests/EOP.Gestion.Tests`):
 | `Compartido/ProveedorEntraSimulado.cs` | Permite indicar la dirección de la aplicación (por defecto, la de antes) |
 | `EOP.Gestion.Tests.csproj` | Referencia a `Microsoft.Playwright` 1.65.1 (paquete de unos 239 MB) |
 
+Documentación (en `docs`): este informe y sus capturas, DT-13 y DT-14 en
+[decisiones técnicas](../../arquitectura/decisiones-tecnicas.md), y la actualización de §2.7 del
+[registro de cambios](consideraciones-documentacion-sprint-3.md).
+
 El cambio en las pestañas clonadas fue necesario porque antes cada una recibía una **copia** de las cookies: no se
 enteraba de que la otra había quitado la marca y dos pruebas anteriores recibían un mensaje que un navegador real no
 mostraría. Las comprobaciones de esas pruebas no se modificaron.
@@ -178,10 +206,9 @@ $env:EOP_EVIDENCIAS_DIR = "$PWD\TestResults\evidencias-s3-t27"
 Para decidir en el equipo:
 
 1. La marca de cambios pendientes dura **7 días** y sobrevive al cierre del navegador. Es una decisión técnica
-   tomada en esta corrección.
-2. El [registro del cambio aprobado](consideraciones-documentacion-sprint-3.md) (§2.7) dice que la advertencia de
-   pérdida «se conserva tal como la implementó S3-T14». Ahora también aparece al volver y al recargar, como pide el
-   criterio de US-003. Conviene actualizar ese texto (no se editó aquí).
+   tomada en esta corrección, registrada en [DT-13](../../arquitectura/decisiones-tecnicas.md).
+2. El [registro del cambio aprobado](consideraciones-documentacion-sprint-3.md) (§2.7) se actualizó: la advertencia
+   de pérdida ahora también aparece al volver y al recargar, como pide el criterio de US-003.
 3. El botón del aviso de datos sin agregar dice «Salir sin agregarlos»; la decisión 3 de §2.8 dice «Seguir sin
    agregarlos». El bloque `#modalDatosNoEnviados` de `cambios-pendientes.js` no se usa en ninguna vista: el
    comportamiento lo da el paso de confirmación del diálogo «Agregar concepto».
@@ -201,17 +228,20 @@ Limitaciones del aviso de pérdida:
 Limitaciones de las pruebas:
 
 - Las partes de RF-005 sobre relevamiento y observaciones todavía no están implementadas y no se verificaron.
-- Las pruebas en navegador usan solo Edge. Firefox y WebKit se podrían automatizar descargando sus motores.
+- Las pruebas en navegador usan un motor Chromium (Edge en Windows). Firefox y WebKit no se probaron; se podrían
+  automatizar descargando sus motores.
 - La pérdida de la sesión temporal se simuló eliminando su cookie, y los errores de guardado con una restricción
   temporal en la base de prueba.
-- La integración continua no se verificó con estas pruebas.
 
-## 7. Pruebas manuales pendientes (no automatizadas)
+## 7. Pruebas manuales (no automatizadas)
 
-Usar datos de prueba. En todos los casos, comprobar al volver que no se guardó ni descartó nada automáticamente.
+Se usan datos de prueba. En todos los casos hay que comprobar al volver que no se guardó ni descartó nada
+automáticamente.
 
-| # | Prueba | Resultado esperado | Por qué es manual |
-|---|---|---|---|
-| M1 | Con cambios sin guardar, cerrar la ventana completa y salir del navegador (Edge y Chrome de escritorio) | El navegador pide confirmar la salida | Playwright cierra el navegador sin mostrar la advertencia |
-| M2 | En un celular real (Android y, si hay, iPhone): recargar y cerrar la pestaña con cambios sin guardar | Anotar si aparece la advertencia; su aparición depende del navegador | Requiere dispositivos físicos |
-| M3 | Con Microsoft Entra ID real y cambios en dos presupuestos: cerrar sesión eligiendo «Guardar» y repetir eligiendo «Descartar» | La sesión se cierra en EOP y en Microsoft; al ingresar se ve lo guardado | Requiere cuentas reales y MFA |
+| # | Prueba | Resultado esperado | Por qué es manual | Resultado |
+|---|---|---|---|---|
+| M1 | Con cambios sin guardar, cerrar la ventana completa y salir del navegador (Edge y Chrome de escritorio) | El navegador pide confirmar la salida | Playwright cierra el navegador sin mostrar la advertencia | **Aprobada** (informada el 30/11/2026) |
+| M2 | En un celular real (Android y, si hay, iPhone): recargar y cerrar la pestaña con cambios sin guardar | Anotar si aparece la advertencia; su aparición depende del navegador | Requiere dispositivos físicos | **Pendiente de validación:** necesita una versión desplegada en Azure |
+| M3 | Con Microsoft Entra ID real y cambios en dos presupuestos: cerrar sesión eligiendo «Guardar» y repetir eligiendo «Descartar» | La sesión se cierra en EOP y en Microsoft; al ingresar se ve lo guardado | Requiere cuentas reales y MFA | **Aprobada** (informada el 30/11/2026) |
+
+M1 y M3 las realizó el equipo, que informó que ambas funcionan según lo esperado. No se adjuntaron capturas.
