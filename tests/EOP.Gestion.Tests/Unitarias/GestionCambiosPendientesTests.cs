@@ -292,18 +292,49 @@ public class GestionCambiosPendientesTests
         Assert.True(_almacen.TieneCambiosPendientes(10, _usuario.Id));
     }
 
-    [Fact]
-    public async Task GuardarTodo_ConErrorInesperado_PropagaLaExcepcionYConservaLosCambios()
+    // S3-T27-02: la falla de un presupuesto no impide informar ni guardar los demás.
+    [Theory]
+    [InlineData(10, 20)]
+    [InlineData(20, 10)]
+    public async Task GuardarTodo_ConErrorInesperadoEnUno_InformaCadaPresupuestoYGuardaLosDemas(int fallido, int correcto)
     {
-        _repositorio.ExcepcionPorPresupuesto[20] = new InvalidOperationException("falla simulada");
+        _repositorio.ExcepcionPorPresupuesto[fallido] = new InvalidOperationException("falla simulada");
         _almacen.Guardar(10, _usuario.Id, CrearBorrador(10, "b-10"));
         _almacen.Guardar(20, _usuario.Id, CrearBorrador(20, "b-20"));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CrearResolver().GuardarTodoAsync(
-            _usuario, Esperados((10, "b-10", 1), (20, "b-20", 1)), CancellationToken.None));
+        var resultado = await CrearResolver().GuardarTodoAsync(
+            _usuario, Esperados((10, "b-10", 1), (20, "b-20", 1)), CancellationToken.None);
 
-        Assert.False(_almacen.TieneCambiosPendientes(10, _usuario.Id));
-        Assert.True(_almacen.TieneCambiosPendientes(20, _usuario.Id));
+        Assert.False(resultado.PuedeCerrarSesion);
+        Assert.Equal(2, resultado.Resultados.Count);
+        Assert.Equal(
+            ResolverCambiosPendientesAlCerrarSesion.MensajeGuardado,
+            resultado.Resultados.Single(r => r.PresupuestoId == correcto).Mensaje);
+        var informadoComoFallido = resultado.Resultados.Single(r => r.PresupuestoId == fallido);
+        Assert.False(informadoComoFallido.Correcto);
+        Assert.Equal(ResolverCambiosPendientesAlCerrarSesion.MensajeErrorInesperado, informadoComoFallido.Mensaje);
+        Assert.Equal([nameof(InvalidOperationException)], resultado.TiposDeErrorInesperado);
+        Assert.False(_almacen.TieneCambiosPendientes(correcto, _usuario.Id));
+        Assert.True(_almacen.TieneCambiosPendientes(fallido, _usuario.Id));
+        Assert.Equal(0, _almacen.CantidadVaciados);
+        Assert.Equal(0, _sincronizador.CantidadBloqueosActivos);
+    }
+
+    [Fact]
+    public async Task GuardarTodo_ConSolicitudCancelada_PropagaLaCancelacionYConservaLosCambios()
+    {
+        using var cancelacion = new CancellationTokenSource();
+        _repositorio.AlGuardar = () =>
+        {
+            cancelacion.Cancel();
+            throw new OperationCanceledException(cancelacion.Token);
+        };
+        _almacen.Guardar(10, _usuario.Id, CrearBorrador(10, "b-10"));
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => CrearResolver().GuardarTodoAsync(
+            _usuario, Esperados((10, "b-10", 1)), cancelacion.Token));
+
+        Assert.True(_almacen.TieneCambiosPendientes(10, _usuario.Id));
         Assert.Equal(0, _almacen.CantidadVaciados);
         Assert.Equal(0, _sincronizador.CantidadBloqueosActivos);
     }

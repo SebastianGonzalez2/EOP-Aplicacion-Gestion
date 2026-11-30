@@ -101,6 +101,9 @@ public class GuardarBorradorPresupuesto
                         MensajesBorradorPresupuesto.CambiosDescartadosEnOtraPestana);
                 }
 
+                // Ya le vamos a avisar de la pérdida: la marca cumplió su función.
+                _almacenBorrador.QuitarMarcaDeCambiosPendientes(presupuestoId, usuario.Id);
+
                 return ResultadoAccionGuardarBorrador.Error(
                     ResultadoGuardarBorrador.CambiosPendientesPerdidos,
                     MensajesBorradorPresupuesto.CambiosPendientesPerdidos);

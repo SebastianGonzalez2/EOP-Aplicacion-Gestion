@@ -29,11 +29,34 @@ internal sealed class AlmacenBorradorEnMemoria : IAlmacenBorradorPresupuesto
             ? borrador.Clonar()
             : null;
 
-    public void Guardar(int presupuestoId, int usuarioId, BorradorPresupuestoDto borrador) =>
+    // Como en la app real, las marcas sobreviven a la pérdida de la sesión.
+    private readonly HashSet<(int PresupuestoId, int UsuarioId)> _marcas = [];
+
+    public void Guardar(int presupuestoId, int usuarioId, BorradorPresupuestoDto borrador)
+    {
         _borradores[(presupuestoId, usuarioId)] = borrador.Clonar();
 
-    public void Eliminar(int presupuestoId, int usuarioId) =>
+        if (borrador.TieneCambiosPendientes)
+        {
+            _marcas.Add((presupuestoId, usuarioId));
+        }
+        else
+        {
+            _marcas.Remove((presupuestoId, usuarioId));
+        }
+    }
+
+    public void Eliminar(int presupuestoId, int usuarioId)
+    {
         _borradores.Remove((presupuestoId, usuarioId));
+        _marcas.Remove((presupuestoId, usuarioId));
+    }
+
+    public bool QuedoMarcaDeCambiosPendientes(int presupuestoId, int usuarioId) =>
+        _marcas.Contains((presupuestoId, usuarioId));
+
+    public void QuitarMarcaDeCambiosPendientes(int presupuestoId, int usuarioId) =>
+        _marcas.Remove((presupuestoId, usuarioId));
 
     public bool TieneCambiosPendientes(int presupuestoId, int usuarioId) =>
         _borradores.TryGetValue((presupuestoId, usuarioId), out var borrador) && borrador.TieneCambiosPendientes;

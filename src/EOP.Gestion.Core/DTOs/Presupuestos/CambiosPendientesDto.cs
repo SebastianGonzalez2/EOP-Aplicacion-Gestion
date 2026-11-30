@@ -55,4 +55,8 @@ public class ResultadoCierreSesionConPendientes
     public string? MensajeGeneral { get; init; }
 
     public List<ResultadoPresupuestoAlCerrarSesion> Resultados { get; init; } = [];
+
+    // Nombre del tipo de cada error inesperado que hubo al guardar. Core no registra logs, así que
+    // se lo pasamos a la capa web para que los anote (RNF-12) sin exponer datos personales.
+    public List<string> TiposDeErrorInesperado { get; init; } = [];
 }

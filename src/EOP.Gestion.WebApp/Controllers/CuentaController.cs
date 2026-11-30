@@ -131,6 +131,16 @@ namespace EOP.Gestion.WebApp.Controllers
                     ResultadoCierreSesionConPendientes resultadoGuardado = await resolverCambiosPendientes.GuardarTodoAsync(
                         usuario, borradoresEsperados, cancellationToken);
 
+                    // RNF-12: registramos cada guardado que falló por un error inesperado, solo con
+                    // el tipo de error y sin datos personales.
+                    foreach (string tipoDeError in resultadoGuardado.TiposDeErrorInesperado)
+                    {
+                        logger.LogError(
+                            "No se pudo guardar un borrador al cerrar sesión. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                            tipoDeError,
+                            HttpContext.TraceIdentifier);
+                    }
+
                     return ContinuarCierreSesion(
                         resultadoGuardado,
                         "No se cerró la sesión porque algunos cambios no se pudieron guardar. Revisá el detalle de cada presupuesto.");
