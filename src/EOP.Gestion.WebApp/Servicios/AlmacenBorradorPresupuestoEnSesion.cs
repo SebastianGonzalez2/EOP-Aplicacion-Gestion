@@ -14,6 +14,10 @@ namespace EOP.Gestion.WebApp.Servicios;
 // También deja lista la detección y limpieza de cambios pendientes para la advertencia de S3-T15.
 public class AlmacenBorradorPresupuestoEnSesion : IAlmacenBorradorPresupuesto
 {
+    // S3-T27-01: la marca de cambios pendientes tiene que durar más que la sesión (y sobrevivir al
+    // cierre del navegador), porque justamente sirve para avisar cuando la sesión ya no está.
+    private static readonly TimeSpan DuracionDeLaMarca = TimeSpan.FromDays(7);
+
     private readonly IHttpContextAccessor _accesoHttpContext;
 
     public AlmacenBorradorPresupuestoEnSesion(IHttpContextAccessor accesoHttpContext)
@@ -96,8 +100,20 @@ public class AlmacenBorradorPresupuestoEnSesion : IAlmacenBorradorPresupuesto
         string clave = ArmarClave(presupuestoId, usuarioId);
         string contenidoJson = JsonSerializer.Serialize(borrador);
         sesion.SetString(clave, contenidoJson);
+
+        // La marca acompaña al borrador: solo existe mientras haya algo sin guardar.
+        if (borrador.TieneCambiosPendientes)
+        {
+            PonerMarcaDeCambiosPendientes(presupuestoId, usuarioId);
+        }
+        else
+        {
+            QuitarMarcaDeCambiosPendientes(presupuestoId, usuarioId);
+        }
     }
 
+    // Se llama cuando el borrador deja de existir a propósito (se guardó o se descartó), así que
+    // también quitamos la marca: no hay ninguna pérdida que avisar.
     public void Eliminar(int presupuestoId, int usuarioId)
     {
         ISession? sesion = ObtenerSesion();
@@ -108,6 +124,49 @@ public class AlmacenBorradorPresupuestoEnSesion : IAlmacenBorradorPresupuesto
 
         string clave = ArmarClave(presupuestoId, usuarioId);
         sesion.Remove(clave);
+        QuitarMarcaDeCambiosPendientes(presupuestoId, usuarioId);
+    }
+
+    public bool QuedoMarcaDeCambiosPendientes(int presupuestoId, int usuarioId)
+    {
+        HttpContext? contexto = _accesoHttpContext.HttpContext;
+        if (contexto == null)
+        {
+            return false;
+        }
+
+        return contexto.Request.Cookies.ContainsKey(ArmarNombreDeLaMarca(presupuestoId, usuarioId));
+    }
+
+    public void QuitarMarcaDeCambiosPendientes(int presupuestoId, int usuarioId)
+    {
+        HttpContext? contexto = _accesoHttpContext.HttpContext;
+        if (contexto == null)
+        {
+            return;
+        }
+
+        contexto.Response.Cookies.Delete(
+            ArmarNombreDeLaMarca(presupuestoId, usuarioId), CrearOpcionesDeLaMarca());
+    }
+
+    // La marca es una cookie sin datos del presupuesto: lo único que dice es su nombre, que lleva
+    // el usuario y el presupuesto. Usamos una por presupuesto para que dos pestañas que editan
+    // presupuestos distintos no se pisen. Si alguien la falsificara, lo único que lograría es ver
+    // un aviso en su propio navegador: no da acceso a nada.
+    private void PonerMarcaDeCambiosPendientes(int presupuestoId, int usuarioId)
+    {
+        HttpContext? contexto = _accesoHttpContext.HttpContext;
+        if (contexto == null)
+        {
+            return;
+        }
+
+        CookieOptions opciones = CrearOpcionesDeLaMarca();
+        opciones.MaxAge = DuracionDeLaMarca;
+
+        contexto.Response.Cookies.Append(
+            ArmarNombreDeLaMarca(presupuestoId, usuarioId), "1", opciones);
     }
 
     public bool TieneCambiosPendientes(int presupuestoId, int usuarioId)
@@ -233,6 +292,8 @@ public class AlmacenBorradorPresupuestoEnSesion : IAlmacenBorradorPresupuesto
         }
 
         // Clear() borra todas las claves de la sesión: borradores, huellas y descartes.
+        // Las marcas de cambios pendientes no se tocan acá a propósito: al guardar o descartar ya
+        // se quitaron, y si queda alguna es de una pérdida que todavía no se avisó.
         sesion.Clear();
     }
 
@@ -245,6 +306,24 @@ public class AlmacenBorradorPresupuestoEnSesion : IAlmacenBorradorPresupuesto
         }
 
         return contexto.Session;
+    }
+
+    // Las mismas reglas de seguridad que la cookie de sesión (ver Program.cs). Para borrar una
+    // cookie hay que indicar las mismas opciones con las que se creó.
+    private static CookieOptions CrearOpcionesDeLaMarca()
+    {
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Lax,
+            IsEssential = true
+        };
+    }
+
+    private static string ArmarNombreDeLaMarca(int presupuestoId, int usuarioId)
+    {
+        return $".EOP.Pendiente.{usuarioId}.{presupuestoId}";
     }
 
     private static string ArmarClave(int presupuestoId, int usuarioId)

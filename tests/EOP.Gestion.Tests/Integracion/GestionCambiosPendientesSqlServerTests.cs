@@ -207,6 +207,10 @@ public class GestionCambiosPendientesSqlServerTests : IAsyncLifetime
         return formulario;
     }
 
+    // Cierre de sesión normal: sin cambios pendientes no hay advertencia ni decisión que enviar.
+    private static Dictionary<string, string> FormularioCierreSinPendientes(string html) =>
+        new() { ["__RequestVerificationToken"] = Token(html) };
+
     private static void AssertCerroSesionEnEopYEntra(HttpResponseMessage respuesta, FabricaConEntraSimulado.Navegador navegador)
     {
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
@@ -229,6 +233,103 @@ public class GestionCambiosPendientesSqlServerTests : IAsyncLifetime
             .OrderBy(c => c.Id)
             .Select(c => c.Concepto!)
             .ToListAsync();
+    }
+
+    // ---------- Pérdida del almacenamiento temporal (S3-T27-01) ----------
+
+    [FactConSqlServer]
+    public async Task PerdidaDeSesion_AlVolverAlPresupuestoSinParametros_InformaUnaSolaVez()
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var navegador = (await IniciarSesionAsync(fabrica, RolUsuario.Supervisor)).Navegador;
+        await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, "Se pierde");
+        navegador.EliminarCookie(".EOP.Borrador");
+
+        // El otro presupuesto no tenía cambios: no corresponde avisar nada.
+        Assert.DoesNotContain(
+            MensajesBorradorPresupuesto.CambiosPendientesPerdidos,
+            await LeerPaginaAsync(navegador, RutaConceptos(_segundoPresupuestoId)));
+
+        HttpResponseMessage vuelta = await navegador.GetAsync(RutaConceptos(_primerPresupuestoId));
+        Assert.Equal(HttpStatusCode.Redirect, vuelta.StatusCode);
+        string pantalla = await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId));
+
+        Assert.Contains(MensajesBorradorPresupuesto.CambiosPendientesPerdidos, pantalla);
+        Assert.DoesNotContain("Se pierde", pantalla);
+        Assert.DoesNotContain(
+            MensajesBorradorPresupuesto.CambiosPendientesPerdidos,
+            await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+    }
+
+    [TheoryConSqlServer]
+    [InlineData("guardar")]
+    [InlineData("descartar")]
+    public async Task PerdidaDeSesion_SinCambiosPendientes_NoMuestraUnAvisoFalso(string accion)
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var navegador = (await IniciarSesionAsync(fabrica, RolUsuario.Supervisor)).Navegador;
+        await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, "Resuelto");
+
+        if (accion == "guardar")
+        {
+            await GuardarBorradorAsync(navegador, _primerPresupuestoId);
+        }
+        else
+        {
+            await DescartarAsync(navegador, _primerPresupuestoId, await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+        }
+
+        navegador.EliminarCookie(".EOP.Borrador");
+
+        Assert.DoesNotContain(
+            MensajesBorradorPresupuesto.CambiosPendientesPerdidos,
+            await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+        Assert.DoesNotContain(".EOP.Pendiente.", navegador.CookiesActuales);
+    }
+
+    [FactConSqlServer]
+    public async Task PerdidaDeSesion_SeInformaAlMismoUsuarioAunqueCierreSesionYVuelva_YNoAOtro()
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var primero = await IniciarSesionAsync(fabrica, RolUsuario.Supervisor);
+        var navegador = primero.Navegador;
+        await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, "Se pierde");
+        navegador.EliminarCookie(".EOP.Borrador");
+
+        string inicio = await LeerPaginaAsync(navegador, "/");
+        AssertCerroSesionEnEopYEntra(
+            await navegador.PostAsync("/Cuenta/CerrarSesion", FormularioCierreSinPendientes(inicio)), navegador);
+
+        // Otra persona usa el mismo navegador: no ve el aviso ajeno ni lo consume.
+        await IniciarSesionAsync(fabrica, RolUsuario.Administrador, responsableDeAmbos: false, navegadorExistente: navegador);
+        Assert.DoesNotContain(
+            MensajesBorradorPresupuesto.CambiosPendientesPerdidos,
+            await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+        string inicioDelOtro = await LeerPaginaAsync(navegador, "/");
+        await navegador.PostAsync("/Cuenta/CerrarSesion", FormularioCierreSinPendientes(inicioDelOtro));
+
+        await navegador.IniciarSesionAsync(primero.Claims);
+        Assert.Equal(HttpStatusCode.Redirect, (await navegador.GetAsync(RutaConceptos(_primerPresupuestoId))).StatusCode);
+        Assert.Contains(
+            MensajesBorradorPresupuesto.CambiosPendientesPerdidos,
+            await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+    }
+
+    [FactConSqlServer]
+    public async Task MarcaDeCambiosPendientes_EsUnaCookieProtegidaYSinDatosDelPresupuesto()
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var sesion = await IniciarSesionAsync(fabrica, RolUsuario.Supervisor);
+
+        HttpResponseMessage alta = await AgregarManoDeObraAsync(sesion.Navegador, _primerPresupuestoId, "Pendiente");
+
+        string marca = Assert.Single(
+            alta.Headers.GetValues("Set-Cookie"), c => c.StartsWith(".EOP.Pendiente.", StringComparison.Ordinal));
+        Assert.StartsWith($".EOP.Pendiente.{sesion.UsuarioId}.{_primerPresupuestoId}=1;", marca);
+        foreach (string atributo in new[] { "max-age=604800", "secure", "httponly", "samesite=lax" })
+        {
+            Assert.Contains(atributo, marca, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     // ---------- Navegación libre ----------
@@ -619,6 +720,41 @@ public class GestionCambiosPendientesSqlServerTests : IAsyncLifetime
         HttpResponseMessage descarte = await navegador.PostAsync("/Cuenta/CerrarSesion", FormularioDecisionCierre(pantallaDecision, "descartar"));
         AssertCerroSesionEnEopYEntra(descarte, navegador);
         Assert.Empty(await ConceptosGuardadosAsync(_segundoPresupuestoId));
+    }
+
+    // S3-T27-02: con un error real de la base se informa cada presupuesto. El caso en que falla el
+    // primero comprueba además que sus filas no se arrastren al guardado del siguiente.
+    [TheoryConSqlServer]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CerrarSesion_ConErrorDeBaseEnUno_InformaCadaPresupuestoYGuardaElOtro(bool fallaElPrimero)
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var sesion = await IniciarSesionAsync(fabrica, RolUsuario.Supervisor);
+        var navegador = sesion.Navegador;
+        await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, "Cambio del primero");
+        await AgregarManoDeObraAsync(navegador, _segundoPresupuestoId, "Cambio del segundo");
+
+        int idFallido = fallaElPrimero ? _primerPresupuestoId : _segundoPresupuestoId;
+        int idCorrecto = fallaElPrimero ? _segundoPresupuestoId : _primerPresupuestoId;
+        using (EopDbContext contexto = CrearContexto())
+        {
+            string sql = "ALTER TABLE ConceptosPresupuesto WITH NOCHECK ADD CONSTRAINT CK_QA_FalloSimulado CHECK (PresupuestoId <> "
+                + idFallido + ")";
+            await contexto.Database.ExecuteSqlRawAsync(sql);
+        }
+
+        string inicio = await LeerPaginaAsync(navegador, "/");
+        HttpResponseMessage intento = await navegador.PostAsync("/Cuenta/CerrarSesion", FormularioDecisionCierre(inicio, "guardar"));
+
+        AssertNoCerroSesion(intento, navegador);
+        string resultado = await LeerPaginaAsync(navegador, "/Cuenta/CambiosPendientes");
+        Assert.Contains("No se cerró la sesión porque algunos cambios no se pudieron guardar", resultado);
+        Assert.Contains(ResolverCambiosPendientesAlCerrarSesion.MensajeGuardado, resultado);
+        Assert.Contains(ResolverCambiosPendientesAlCerrarSesion.MensajeErrorInesperado, resultado);
+        Assert.Single(await ConceptosGuardadosAsync(idCorrecto));
+        Assert.Empty(await ConceptosGuardadosAsync(idFallido));
+        Assert.Contains(TextoIndicador, await LeerPaginaAsync(navegador, RutaConceptos(idFallido)));
     }
 
     [FactConSqlServer]

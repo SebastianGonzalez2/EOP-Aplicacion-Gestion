@@ -29,6 +29,9 @@ public class ResolverCambiosPendientesAlCerrarSesion
 
     public const string MensajeDescartado = "Cambios descartados.";
 
+    public const string MensajeErrorInesperado =
+        "No se pudo guardar por un error inesperado. Los cambios sin guardar se conservan para que puedas reintentar.";
+
     private readonly GuardarBorradorPresupuesto _guardarBorrador;
     private readonly DescartarCambiosPresupuesto _descartarCambios;
     private readonly ConsultarCambiosPendientesDelUsuario _consultarPendientes;
@@ -93,6 +96,7 @@ public class ResolverCambiosPendientesAlCerrarSesion
         }
 
         var resultados = new List<ResultadoPresupuestoAlCerrarSesion>();
+        var tiposDeErrorInesperado = new List<string>();
         bool seGuardaronTodos = true;
 
         foreach (CambioPendienteDto pendiente in pendientesActuales)
@@ -105,8 +109,30 @@ public class ResolverCambiosPendientesAlCerrarSesion
                 HuellaEstadoBaseEsperada: null,
                 BorradorIdEsperado: pendiente.BorradorId);
 
-            ResultadoAccionGuardarBorrador resultadoGuardado = await _guardarBorrador.EjecutarAsync(
-                pendiente.PresupuestoId, contextoEdicion, usuario, cancellationToken);
+            ResultadoAccionGuardarBorrador resultadoGuardado;
+
+            try
+            {
+                resultadoGuardado = await _guardarBorrador.EjecutarAsync(
+                    pendiente.PresupuestoId, contextoEdicion, usuario, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Se canceló la solicitud entera: no es una falla de este presupuesto.
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // Atrapamos el error acá, presupuesto por presupuesto, para poder informar el
+                // resultado de cada uno (US-003). Si lo dejáramos seguir, perderíamos los resultados
+                // anteriores y no intentaríamos guardar los que faltan. El borrador que falló sigue
+                // en la sesión porque solo se elimina después de un guardado exitoso.
+                seGuardaronTodos = false;
+                tiposDeErrorInesperado.Add(excepcion.GetType().Name);
+                resultados.Add(new ResultadoPresupuestoAlCerrarSesion(
+                    pendiente.PresupuestoId, pendiente.Codigo, false, MensajeErrorInesperado));
+                continue;
+            }
 
             if (resultadoGuardado.GuardadoCorrectamente)
             {
@@ -135,7 +161,8 @@ public class ResolverCambiosPendientesAlCerrarSesion
             return new ResultadoCierreSesionConPendientes
             {
                 PuedeCerrarSesion = false,
-                Resultados = resultados
+                Resultados = resultados,
+                TiposDeErrorInesperado = tiposDeErrorInesperado
             };
         }
 

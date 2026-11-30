@@ -76,7 +76,7 @@ Estos son escenarios a especificar y verificar; no constituyen resultados de pru
 
 - ~~Formalizar el cambio conforme al proceso de gestión de cambios y registrar la validación correspondiente.~~ Resuelto el 25/11/2026 (ver 2.8).
 - ~~Definir y aprobar el comportamiento al cerrar sesión con varios presupuestos pendientes.~~ Resuelto el 25/11/2026 (ver 2.8).
-- ~~Definir el tratamiento de datos de formularios aún no enviados.~~ Resuelto el 25/11/2026 (ver 2.8). La advertencia ante la pérdida del almacenamiento temporal se conserva tal como la implementó S3-T14.
+- ~~Definir el tratamiento de datos de formularios aún no enviados.~~ Resuelto el 25/11/2026 (ver 2.8). La advertencia ante la pérdida del almacenamiento temporal se conserva tal como la implementó S3-T14. **Actualización del 30/11/2026 (S3-T27):** las pruebas mostraron que no aparecía al volver desde el listado ni al recargar, como pide US-003. Se corrigió con una marca de cambios pendientes fuera de la sesión, sin cambiar el criterio ni la configuración de sesión ([DT-13](../../arquitectura/decisiones-tecnicas.md)). El informe del resultado de cada presupuesto al «Guardar todo y cerrar sesión» ante un error inesperado (2.8, decisión 1) se corrigió en la misma tarea ([DT-14](../../arquitectura/decisiones-tecnicas.md)).
 - Verificar el comportamiento real de S3-T15 y sus pruebas, incluyendo regresiones de S3-T14 y S3-T16; incorporar enlaces a los PR y evidencias cuando estén disponibles.
 - Actualizar el anteproyecto original en Word y sincronizar las copias Markdown afectadas. No declarar actualizado el original si solo se modificaron las copias.
 

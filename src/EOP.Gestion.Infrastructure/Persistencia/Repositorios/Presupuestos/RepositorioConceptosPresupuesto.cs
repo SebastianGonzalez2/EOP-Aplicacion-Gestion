@@ -225,6 +225,11 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         Usuario usuario,
         CancellationToken cancellationToken)
     {
+        // EF Core "recuerda" las filas que intentó guardar. Al cerrar sesión guardamos varios
+        // presupuestos seguidos con el mismo contexto: si uno falló, empezamos limpios para que
+        // sus filas no se intenten guardar de nuevo junto con las del siguiente.
+        _contexto.ChangeTracker.Clear();
+
         await using var transaccion = await _contexto.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
 
