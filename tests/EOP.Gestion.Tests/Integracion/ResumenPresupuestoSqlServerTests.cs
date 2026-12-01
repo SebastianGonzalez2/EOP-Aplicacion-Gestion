@@ -382,12 +382,12 @@ public class ResumenPresupuestoSqlServerTests : IAsyncLifetime
 
         if (permitido)
         {
-            Assert.Contains("Ver resumen", elaboracion);
+            Assert.Contains("Continuar al resumen", elaboracion);
             Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         }
         else
         {
-            Assert.DoesNotContain("Ver resumen", elaboracion);
+            Assert.DoesNotContain("Continuar al resumen", elaboracion);
             Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
             Assert.Contains("/Cuenta/AccesoDenegado", respuesta.Headers.Location!.ToString());
         }
