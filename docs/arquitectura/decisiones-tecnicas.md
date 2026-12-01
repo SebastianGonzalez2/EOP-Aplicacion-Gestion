@@ -363,7 +363,7 @@ S2-T30 volvió sobre lo anterior con otra pregunta: ¿las reglas compartidas se 
 **Limitaciones.**
 
 - La caché es por instancia: si algún día se escalara a varias instancias, cada una tendría la suya y podría consultar al proveedor por separado. Las reglas de negocio no se ven afectadas, solo la cantidad de consultas.
-- Si se pide la cotización de un día anterior antes de que el proveedor la haya publicado, se devuelve la publicación previa y queda hasta 24 horas en caché aunque mientras tanto se publique la de ese día. Está detallado como decisión pendiente en [`s3-t18-servicio-cotizaciones.md`](../sprints/sprint-3/s3-t18-servicio-cotizaciones.md), sección 9.
+- Si se pide la cotización de un día anterior antes de que el proveedor la haya publicado, se devuelve la publicación previa y queda hasta 24 horas en caché aunque mientras tanto se publique la de ese día. Está detallado como decisión pendiente en [`s3-t18-servicio-cotizaciones.md`](../sprints/sprint-3/implementaciones/s3-t18-servicio-cotizaciones.md), sección 9.
 - El diccionario de turnos conserva un `SemaphoreSlim` por cada fecha consultada mientras la aplicación está en marcha. Para el volumen de EOP es despreciable.
 - La búsqueda hacia atrás tiene un tope de 10 páginas por consulta; si se alcanza sin encontrar una cotización válida, se informa como falla (`BusquedaIncompleta`) y no como ausencia de publicación.
 
@@ -384,7 +384,7 @@ S2-T30 volvió sobre lo anterior con otra pregunta: ¿las reglas compartidas se 
 
 **Fecha:** 30/11/2026 · **Sprint:** 3 · **Tarea:** S3-T27 (US-003, defecto S3-T27-01)
 
-**Qué ya estaba decidido y no se decide acá.** Los cambios sin guardar se conservan temporalmente en la sesión de ASP.NET Core, en memoria, con ocho horas de inactividad; no hay guardado automático y, si se pierden, el sistema debe informarlo y mostrar lo último guardado (US-003 y [consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion-sprint-3.md), §2.4). DT-13 solo decide **cómo sabe el sistema que había cambios** cuando la sesión ya no existe.
+**Qué ya estaba decidido y no se decide acá.** Los cambios sin guardar se conservan temporalmente en la sesión de ASP.NET Core, en memoria, con ocho horas de inactividad; no hay guardado automático y, si se pierden, el sistema debe informarlo y mostrar lo último guardado (US-003 y [consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion.md), §2.4). DT-13 solo decide **cómo sabe el sistema que había cambios** cuando la sesión ya no existe.
 
 **Problema.** La pérdida se detectaba solo si la dirección traía `esperabaCambiosPendientes=true`. Al volver desde el listado o recargar la pantalla no viajaba ese dato, y junto con la sesión se perdía el único rastro de los cambios: se mostraba lo guardado sin ningún aviso.
 
@@ -427,7 +427,7 @@ S2-T30 volvió sobre lo anterior con otra pregunta: ¿las reglas compartidas se 
 
 **Fecha:** 30/11/2026 · **Sprint:** 3 · **Tarea:** S3-T27 (US-003, defecto S3-T27-02)
 
-**Qué ya estaba decidido y no se decide acá.** «Guardar y cerrar sesión» guarda los presupuestos uno por uno, en transacciones independientes; si alguno falla, la sesión no se cierra y se informa el resultado de cada uno ([consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion-sprint-3.md), §2.8, decisión 1). DT-14 decide **cómo se cumple eso ante un error inesperado**.
+**Qué ya estaba decidido y no se decide acá.** «Guardar y cerrar sesión» guarda los presupuestos uno por uno, en transacciones independientes; si alguno falla, la sesión no se cierra y se informa el resultado de cada uno ([consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion.md), §2.8, decisión 1). DT-14 decide **cómo se cumple eso ante un error inesperado**.
 
 **Problema.** Una excepción en un presupuesto cortaba el recorrido: se perdían los resultados anteriores, no se intentaban los siguientes y aparecía solo un error general.
 

@@ -129,7 +129,7 @@ carpeta [evidencias-s3-t27](evidencias-s3-t27/).
 ### S3-T27-02 — Un error inesperado al «Guardar y cerrar sesión» no informaba cada presupuesto
 
 - **Criterio afectado:** 16 (y decisión 1 de §2.8 del
-  [registro de cambios](consideraciones-documentacion-sprint-3.md)).
+  [registro de cambios](consideraciones-documentacion.md)).
 - **Pasos:** dejar cambios en dos presupuestos; provocar un error de base de datos al guardar uno; elegir
   «Guardar y cerrar sesión».
 - **Esperado:** sesión abierta e informe del resultado de cada presupuesto.
@@ -179,7 +179,7 @@ Pruebas (en `tests/EOP.Gestion.Tests`):
 
 Documentación (en `docs`): este informe y sus capturas, DT-13 y DT-14 en
 [decisiones técnicas](../../arquitectura/decisiones-tecnicas.md), y la actualización de §2.7 del
-[registro de cambios](consideraciones-documentacion-sprint-3.md).
+[registro de cambios](consideraciones-documentacion.md).
 
 El cambio en las pestañas clonadas fue necesario porque antes cada una recibía una **copia** de las cookies: no se
 enteraba de que la otra había quitado la marca y dos pruebas anteriores recibían un mensaje que un navegador real no
@@ -207,7 +207,7 @@ Para decidir en el equipo:
 
 1. La marca de cambios pendientes dura **7 días** y sobrevive al cierre del navegador. Es una decisión técnica
    tomada en esta corrección, registrada en [DT-13](../../arquitectura/decisiones-tecnicas.md).
-2. El [registro del cambio aprobado](consideraciones-documentacion-sprint-3.md) (§2.7) se actualizó: la advertencia
+2. El [registro del cambio aprobado](consideraciones-documentacion.md) (§2.7) se actualizó: la advertencia
    de pérdida ahora también aparece al volver y al recargar, como pide el criterio de US-003.
 3. El botón del aviso de datos sin agregar dice «Salir sin agregarlos»; la decisión 3 de §2.8 dice «Seguir sin
    agregarlos». El bloque `#modalDatosNoEnviados` de `cambios-pendientes.js` no se usa en ninguna vista: el
