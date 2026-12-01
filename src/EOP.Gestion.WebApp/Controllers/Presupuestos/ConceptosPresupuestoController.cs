@@ -1,3 +1,4 @@
+using System.Globalization;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.DTOs.Cotizaciones;
 using EOP.Gestion.Core.DTOs.Materiales;
@@ -36,6 +37,7 @@ public class ConceptosPresupuestoController : Controller
     private readonly CalcularTotalesPresupuesto _calcularTotales;
     private readonly GuardarBorradorPresupuesto _guardarBorrador;
     private readonly DescartarCambiosPresupuesto _descartarCambios;
+    private readonly ConfirmarDatosPresupuesto _confirmarDatos;
     private readonly ILogger<ConceptosPresupuestoController> _logger;
 
     public ConceptosPresupuestoController(
@@ -54,6 +56,7 @@ public class ConceptosPresupuestoController : Controller
         GuardarBorradorPresupuesto guardarBorrador,
         DescartarCambiosPresupuesto descartarCambios,
         CalcularTotalesPresupuesto calcularTotales,
+        ConfirmarDatosPresupuesto confirmarDatos,
         ILogger<ConceptosPresupuestoController> logger)
     {
         _usuarios = usuarios;
@@ -71,6 +74,7 @@ public class ConceptosPresupuestoController : Controller
         _guardarBorrador = guardarBorrador;
         _descartarCambios = descartarCambios;
         _calcularTotales = calcularTotales;
+        _confirmarDatos = confirmarDatos;
         _logger = logger;
     }
 
@@ -161,6 +165,152 @@ public class ConceptosPresupuestoController : Controller
 
         return View(await PrepararResumenAsync(
             presupuesto, usuario, puedeEditar, cancellationToken));
+    }
+
+    // S3-T23 (US-013, RF-31): «Confirmar datos y continuar». Guarda los cambios pendientes y
+    // conserva los totales con su cotización, sin cambiar el estado del presupuesto.
+    //
+    // Del formulario solo llega qué estaba viendo el usuario (versión del borrador y cotización).
+    // Los importes no viajan: el servidor los vuelve a calcular (RNF-10).
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> ConfirmarDatos(
+        int id,
+        bool esperabaCambiosPendientes,
+        int versionBorrador,
+        string? huellaEstadoBase,
+        string? borradorId,
+        string? cotizacionValor,
+        string? cotizacionFecha,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        // Confirmar modifica el presupuesto: exige poder editarlo (rol, responsable y estado).
+        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        var contextoEdicion = new ContextoEdicionBorrador(
+            esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
+
+        CotizacionVistaDto? cotizacionVista = InterpretarCotizacionVista(cotizacionValor, cotizacionFecha);
+
+        try
+        {
+            ResultadoAccionConfirmarDatos resultado = await _confirmarDatos.EjecutarAsync(
+                id, contextoEdicion, cotizacionVista, usuario, cancellationToken);
+
+            if (resultado.Estado == ResultadoConfirmarDatos.EdicionNoPermitida)
+            {
+                return Forbid();
+            }
+
+            if (resultado.Estado == ResultadoConfirmarDatos.Confirmado)
+            {
+                TempData["MensajeExito"] = "Los datos del presupuesto se confirmaron.";
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            TempData["MensajeError"] = resultado.MensajeError;
+            return RedirectToAction(nameof(Resumen), new { id });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: igual que al guardar el borrador, registramos solo el tipo de error.
+            // La transacción se deshizo entera y los cambios pendientes siguen en la sesión.
+            _logger.LogError(
+                "No se pudieron confirmar los datos del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            TempData["MensajeError"] =
+                "No se pudieron confirmar los datos por un error inesperado. Tus cambios pendientes se conservaron para que puedas reintentar.";
+
+            return RedirectToAction(nameof(Resumen), new { id });
+        }
+    }
+
+    // S3-T23 (US-013): sección Documentos del presupuesto, a la que se llega al confirmar.
+    // Es solamente una consulta. La ven los mismos usuarios que pueden consultar el resumen.
+    [HttpGet]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> Documentos(
+        int id,
+        bool esperabaCambiosPendientes,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeConsultarResumen(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        // RNF-19: no se puede saltar la confirmación escribiendo la dirección a mano.
+        DatosConfirmadosViewModel? datosConfirmados = DatosConfirmadosViewModel.Crear(presupuesto);
+        if (datosConfirmados == null)
+        {
+            TempData["MensajeAdvertencia"] =
+                "Para pasar a Documentos primero tenés que confirmar los datos del presupuesto.";
+            return RedirectToAction(nameof(Resumen), new { id });
+        }
+
+        bool puedeEditar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
+        bool tieneCambiosPendientes = false;
+
+        if (puedeEditar)
+        {
+            string? mensajePerdidaOConflicto = await ObtenerAvisoDeCambiosPendientesAsync(
+                presupuesto.Id, usuario.Id, esperabaCambiosPendientes, cancellationToken);
+
+            if (mensajePerdidaOConflicto != null)
+            {
+                TempData["MensajeError"] = mensajePerdidaOConflicto;
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            (_, BorradorPresupuestoDto? borradorPendiente) = await ObtenerFilasActualesAsync(
+                presupuesto.Id, usuario.Id, puedeEditar, cancellationToken);
+
+            tieneCambiosPendientes = borradorPendiente != null;
+        }
+
+        return View(new DocumentosPresupuestoViewModel
+        {
+            PresupuestoId = presupuesto.Id,
+            Informacion = await ObtenerInformacionGeneralAsync(presupuesto.Id, cancellationToken),
+            DatosConfirmados = datosConfirmados,
+            PuedeEditar = puedeEditar,
+            TieneCambiosPendientes = tieneCambiosPendientes
+        });
     }
 
     [HttpPost]
@@ -843,6 +993,26 @@ public class ConceptosPresupuestoController : Controller
             || string.Equals(error, MensajesBorradorPresupuesto.CambiosDescartadosEnOtraPestana, StringComparison.Ordinal);
     }
 
+    // S3-T23: lee la cotización que la pantalla devuelve en los campos ocultos. Se escribe con
+    // punto decimal y fecha ISO para no depender del idioma del servidor. Si falta o está mal
+    // escrita devuelve null, y el caso de uso no confirma.
+    private static CotizacionVistaDto? InterpretarCotizacionVista(string? valor, string? fecha)
+    {
+        if (!decimal.TryParse(
+            valor, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal cotizacion))
+        {
+            return null;
+        }
+
+        if (!DateOnly.TryParseExact(
+            fecha, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly fechaPublicacion))
+        {
+            return null;
+        }
+
+        return new CotizacionVistaDto(cotizacion, fechaPublicacion);
+    }
+
     private async Task<Usuario?> ObtenerUsuarioAsync(CancellationToken cancellationToken)
     {
         string? identidad = User.GetObjectId();
@@ -1027,9 +1197,29 @@ public class ConceptosPresupuestoController : Controller
         PresupuestoDetalleDto informacion = await ObtenerInformacionGeneralAsync(
             presupuesto.Id, cancellationToken);
 
+        // S3-T23: la huella se lee antes que las filas. Si alguien guarda justo en el medio, la
+        // huella queda más vieja que lo mostrado y la confirmación se rechaza (nunca al revés).
+        string? huellaGuardada = null;
+        if (puedeEditar)
+        {
+            huellaGuardada = await _repositorio.ObtenerHuellaPersistidaAsync(
+                presupuesto.Id, cancellationToken);
+        }
+
         (List<FilaConceptoDto> filas, BorradorPresupuestoDto? borradorPendiente) =
             await ObtenerFilasActualesAsync(
                 presupuesto.Id, usuario.Id, puedeEditar, cancellationToken);
+
+        string? borradorId = null;
+        int versionBorrador = 0;
+        string? huellaEstadoBase = huellaGuardada;
+
+        if (borradorPendiente != null)
+        {
+            borradorId = borradorPendiente.BorradorId;
+            versionBorrador = borradorPendiente.Version;
+            huellaEstadoBase = borradorPendiente.HuellaEstadoBase;
+        }
 
         decimal? totalUYU = null;
         decimal? totalUSD = null;
@@ -1060,7 +1250,11 @@ public class ConceptosPresupuestoController : Controller
             TotalUYU = totalUYU,
             TotalUSD = totalUSD,
             MensajeErrorCotizacion = mensajeErrorCotizacion,
-            CotizacionUtilizada = cotizacionUtilizada
+            CotizacionUtilizada = cotizacionUtilizada,
+            BorradorId = borradorId,
+            VersionBorrador = versionBorrador,
+            HuellaEstadoBase = huellaEstadoBase,
+            DatosConfirmados = DatosConfirmadosViewModel.Crear(presupuesto)
         };
     }
 

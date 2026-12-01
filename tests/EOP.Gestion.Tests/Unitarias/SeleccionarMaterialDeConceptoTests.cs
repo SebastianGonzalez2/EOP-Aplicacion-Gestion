@@ -168,6 +168,12 @@ public class SeleccionarMaterialDeConceptoTests
         public Task<string?> ObtenerNombreTipoConceptoAsync(int tipoId, CancellationToken cancellationToken) =>
             Task.FromResult<string?>("Material");
 
+        // S3-T23: estas pruebas no confirman presupuestos.
+        public Task<ResultadoPersistenciaBorrador> ConfirmarDatosSiPuedeEditarAsync(
+            BorradorPresupuestoDto borrador, DatosConfirmacionPresupuesto datosConfirmacion, Usuario usuario,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
             BorradorPresupuestoDto borrador, Usuario usuario, CancellationToken cancellationToken)
         {

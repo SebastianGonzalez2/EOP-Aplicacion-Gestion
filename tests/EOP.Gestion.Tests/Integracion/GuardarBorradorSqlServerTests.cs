@@ -1205,6 +1205,11 @@ public class GuardarBorradorSqlServerTests : IAsyncLifetime
         public Task<string?> ObtenerNombreTipoConceptoAsync(int tipoId, CancellationToken cancellationToken) =>
             interno.ObtenerNombreTipoConceptoAsync(tipoId, cancellationToken);
 
+        public Task<ResultadoPersistenciaBorrador> ConfirmarDatosSiPuedeEditarAsync(
+            BorradorPresupuestoDto borrador, DatosConfirmacionPresupuesto datosConfirmacion, Usuario usuario,
+            CancellationToken cancellationToken) =>
+            interno.ConfirmarDatosSiPuedeEditarAsync(borrador, datosConfirmacion, usuario, cancellationToken);
+
         public Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
             BorradorPresupuestoDto borrador, Usuario usuario, CancellationToken cancellationToken)
         {

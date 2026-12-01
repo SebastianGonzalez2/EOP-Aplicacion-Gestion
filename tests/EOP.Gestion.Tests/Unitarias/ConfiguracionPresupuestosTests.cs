@@ -78,7 +78,10 @@ public class ConfiguracionPresupuestosTests
         Assert.Equal(
             [
                 "CK_Presupuestos_CodigoNoVacio",
+                // S3-T23: la confirmación económica se guarda completa y con una cotización positiva.
+                "CK_Presupuestos_ConfirmacionCompleta",
                 "CK_Presupuestos_CorrelativoDeCuatroCifras",
+                "CK_Presupuestos_CotizacionConfirmadaPositiva",
                 "CK_Presupuestos_EstadoValido",
                 "CK_Presupuestos_NombreProyectoNoVacio",
                 "CK_Presupuestos_PlazoVigenciaPositivo"

@@ -35,7 +35,10 @@
    ruta, encabezado, avisos, etapas, información general, conceptos, subtotales por tipo, margen,
    totales con su cotización y la acción para volver. Es una pantalla de solo consulta: no tiene
    formularios, así que abrirla no modifica el presupuesto ni el catálogo. Todos los importes
-   llegan calculados desde el servidor; acá únicamente se les da formato. *@
+   llegan calculados desde el servidor; acá únicamente se les da formato.
+
+   S3-T23: abrirla sigue sin modificar nada, pero ahora quien puede editar tiene el formulario
+   «Confirmar datos y continuar», que solo actúa al enviarlo. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
@@ -399,12 +402,26 @@
                         </a>.
                     </p>
 
-                    <p class="mb-0">
-                        Los totales se calculan al abrir el resumen y todavía no están confirmados.
-                    </p>
+                    @if (Model.DatosConfirmados == null)
+                    {
+                        <p class="mb-0">
+                            Los totales se calculan al abrir el resumen y todavía no están confirmados.
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="mb-0">
+                            Estos totales se calculan al abrir el resumen y no reemplazan a los valores confirmados.
+                        </p>
+                    }
                 </div>
             }
         </section>
+    }
+
+    @if (Model.DatosConfirmados != null)
+    {
+        <partial name="_DatosConfirmados" model="Model.DatosConfirmados" />
     }
 
     @* Volver no guarda ni descarta nada, y no cambia el estado del presupuesto (US-013). Solo
@@ -430,8 +447,55 @@
             </a>
         }
 
-        <a asp-controller="Presupuestos" asp-action="Index" class="btn btn-link text-decoration-none">
-            Volver al listado
-        </a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-controller="Presupuestos" asp-action="Index" class="btn btn-link text-decoration-none">
+                Volver al listado
+            </a>
+
+            @if (Model.DatosConfirmados != null)
+            {
+                <a asp-action="Documentos" asp-route-id="@Model.PresupuestoId"
+                   asp-route-esperabaCambiosPendientes="@indicadorPendientes"
+                   class="btn btn-outline-secondary">
+                    <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Ver documentos
+                </a>
+            }
+
+            @* S3-T23: único botón primario de la pantalla. Si falta la cotización o algún dato, el
+               servidor lo rechaza y explica el motivo. Ocultar el botón a quien no puede editar es
+               solo comodidad: el permiso se vuelve a comprobar al enviar (RNF-4). *@
+            @if (Model.PuedeEditar)
+            {
+                <form id="formulario-confirmar-datos"
+                      asp-action="ConfirmarDatos"
+                      asp-route-id="@Model.PresupuestoId"
+                      method="post">
+                    <input type="hidden" name="esperabaCambiosPendientes" value="@indicadorPendientes" />
+                    <input type="hidden" name="borradorId" value="@Model.BorradorId" />
+                    <input type="hidden" name="versionBorrador" value="@Model.VersionBorrador" />
+                    <input type="hidden" name="huellaEstadoBase" value="@Model.HuellaEstadoBase" />
+
+                    @* Solo mandamos la cotización si realmente se mostraron totales. Va con punto
+                       decimal y fecha ISO, que es como la lee el servidor. *@
+                    @if (Model.CotizacionUtilizada != null && Model.TotalUYU.HasValue)
+                    {
+                        <input type="hidden" name="cotizacionValor"
+                               value="@Model.CotizacionUtilizada.Valor.ToString(CultureInfo.InvariantCulture)" />
+                        <input type="hidden" name="cotizacionFecha"
+                               value="@Model.CotizacionUtilizada.FechaPublicacion.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                    }
+
+                    <button type="submit" class="btn btn-primary">
+                        <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+                        <i class="bi bi-check2 me-1" data-icono-confirmar aria-hidden="true"></i>
+                        <span data-texto-guardar>Confirmar datos y continuar</span>
+                    </button>
+                </form>
+            }
+        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/conceptos-presupuesto.js" asp-append-version="true"></script>
+}

@@ -31,4 +31,13 @@ public interface IRepositorioConceptosPresupuesto
     // referencias del catálogo e invariantes de negocio.
     Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
         BorradorPresupuestoDto borrador, Usuario usuario, CancellationToken cancellationToken);
+
+    // S3-T23 (US-013, RF-31): hace lo mismo que el guardado del borrador y, dentro de esa misma
+    // transacción, conserva los datos económicos confirmados en el presupuesto. Funciona aunque
+    // no haya cambios pendientes. Devuelve Guardado cuando quedó confirmado.
+    Task<ResultadoPersistenciaBorrador> ConfirmarDatosSiPuedeEditarAsync(
+        BorradorPresupuestoDto borrador,
+        DatosConfirmacionPresupuesto datosConfirmacion,
+        Usuario usuario,
+        CancellationToken cancellationToken);
 }

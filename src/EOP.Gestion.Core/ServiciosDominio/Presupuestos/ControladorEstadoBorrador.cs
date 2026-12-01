@@ -23,6 +23,39 @@ public static class MensajesBorradorPresupuesto
     // S3-T15: la pantalla todavía mostraba cambios que el usuario ya descartó desde otra pestaña.
     public const string CambiosDescartadosEnOtraPestana =
         "Los cambios sin guardar se descartaron desde otra pestaña. Se muestra la información del último guardado.";
+
+    // S3-T23: motivo con el que el repositorio puede rechazar una escritura del presupuesto.
+    // Lo comparten «Guardar borrador» y «Confirmar datos y continuar», porque las dos guardan
+    // los conceptos de la misma forma.
+    public static string ObtenerMensajeDeRechazo(ResultadoGuardarBorrador estado)
+    {
+        switch (estado)
+        {
+            case ResultadoGuardarBorrador.EdicionNoPermitida:
+                return "El presupuesto ya no está disponible para edición.";
+
+            case ResultadoGuardarBorrador.DatosInvalidos:
+                return "Alguno de los conceptos pendientes contiene datos inválidos. Revisá la tabla antes de guardar.";
+
+            case ResultadoGuardarBorrador.ReferenciaInexistente:
+                return "Una de las referencias de material seleccionadas ya no existe en el catálogo. Revisá las filas antes de guardar.";
+
+            case ResultadoGuardarBorrador.ReferenciaDuplicada:
+                return "Ese material y proveedor ya están en el presupuesto. Conservá la fila existente o seleccioná otra referencia.";
+
+            case ResultadoGuardarBorrador.MargenExistente:
+                return "Este presupuesto ya tiene un margen registrado.";
+
+            case ResultadoGuardarBorrador.TiposBaseMargenNoDisponibles:
+                return "Seleccioná tipos de concepto que estén presentes en el presupuesto.";
+
+            case ResultadoGuardarBorrador.ConflictoConcurrencia:
+                return PresupuestoModificadoConPendientesConservados;
+
+            default:
+                throw new InvalidOperationException("El repositorio devolvió un resultado desconocido.");
+        }
+    }
 }
 
 // Resultado de comprobar si el borrador temporal de una solicitud coincide con el estado vigente.

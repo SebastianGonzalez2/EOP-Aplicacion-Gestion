@@ -445,6 +445,12 @@ public class GestionCambiosPendientesTests
         public Task<string?> ObtenerNombreTipoConceptoAsync(int tipoId, CancellationToken cancellationToken) =>
             Task.FromResult<string?>("Mano de obra");
 
+        // S3-T23: estas pruebas no confirman presupuestos.
+        public Task<ResultadoPersistenciaBorrador> ConfirmarDatosSiPuedeEditarAsync(
+            BorradorPresupuestoDto borrador, DatosConfirmacionPresupuesto datosConfirmacion, Usuario usuario,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public async Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
             BorradorPresupuestoDto borrador, Usuario usuario, CancellationToken cancellationToken)
         {

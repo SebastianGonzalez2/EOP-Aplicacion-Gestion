@@ -1,6 +1,7 @@
 using EOP.Gestion.Core.DTOs.Cotizaciones;
 using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 
 namespace EOP.Gestion.WebApp.ViewModels.Presupuestos;
 
@@ -32,6 +33,15 @@ public class ResumenPresupuestoViewModel
     public string? MensajeErrorCotizacion { get; init; }
     public CotizacionUsd? CotizacionUtilizada { get; init; }
 
+    // S3-T23: identifican exactamente lo que se está mostrando. El formulario de confirmación los
+    // devuelve para que el servidor rechace una pantalla que haya quedado vieja.
+    public string? BorradorId { get; init; }
+    public int VersionBorrador { get; init; }
+    public string? HuellaEstadoBase { get; init; }
+
+    // Queda en null mientras el presupuesto no se haya confirmado nunca.
+    public DatosConfirmadosViewModel? DatosConfirmados { get; init; }
+
     // RF-27: hay como máximo un concepto Margen. Devuelve null si el presupuesto no lo tiene.
     public FilaConceptoDto? Margen
     {
@@ -56,22 +66,8 @@ public class ResumenPresupuestoViewModel
     {
         get
         {
-            int cantidad = 0;
-
-            foreach (FilaConceptoDto fila in Filas)
-            {
-                if (fila.TipoId == TipoConcepto.MargenId)
-                {
-                    continue;
-                }
-
-                if (!fila.Subtotal.HasValue || !fila.Moneda.HasValue)
-                {
-                    cantidad++;
-                }
-            }
-
-            return cantidad;
+            // S3-T23: es el mismo criterio que usa el servidor para impedir la confirmación.
+            return ValidadorConfirmacionPresupuesto.ContarConceptosSinImporte(Filas);
         }
     }
 }

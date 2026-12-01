@@ -184,11 +184,12 @@ public class ResumenPresupuestoSqlServerTests : IAsyncLifetime
         Assert.Contains($"Fecha de publicación: {_fechaPublicacion:dd/MM/yyyy}", texto);
         Assert.Contains("href=\"https://datosuruguay.com/dolar\"", pagina);
 
-        // Etapas y acciones: el resumen es la etapa actual y todavía no se puede confirmar (S3-T23).
+        // Etapas y acciones: el resumen es la etapa actual y desde acá se confirman los datos (S3-T23).
         Assert.Contains("Elaboración Completada", texto);
         Assert.Contains("Resumen Etapa actual", texto);
         Assert.Contains("Volver a editar", texto);
-        Assert.DoesNotContain("Confirmar", texto);
+        Assert.Contains("Confirmar datos y continuar", texto);
+        Assert.DoesNotContain("Valores confirmados", texto);
         Assert.DoesNotContain("formulario-guardar-borrador", pagina);
     }
 
@@ -415,6 +416,7 @@ public class ResumenPresupuestoSqlServerTests : IAsyncLifetime
         Assert.Contains("no podés modificarlo", texto);
         Assert.Contains("Volver al presupuesto", texto);
         Assert.DoesNotContain("Volver a editar", texto);
+        Assert.DoesNotContain("Confirmar datos y continuar", texto);
 
         using EopDbContext comprobacion = CrearContexto();
         Assert.Equal(estado, (await comprobacion.Presupuestos.SingleAsync(p => p.Id == _presupuestoId)).Estado);

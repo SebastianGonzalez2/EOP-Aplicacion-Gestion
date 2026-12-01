@@ -1,0 +1,59 @@
+@using System.Globalization
+@using EOP.Gestion.Core.Comun
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.DatosConfirmadosViewModel
+
+@* S3-T23 (RF-29, RF-31): valores guardados en la última confirmación. No se recalculan al abrir
+   la pantalla, así que no cambian aunque cambie la cotización. Lo usan el resumen y Documentos.
+
+   Uso: <partial name="_DatosConfirmados" model="datosConfirmados" /> *@
+
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-UY");
+
+    // La fecha se guarda en UTC y se muestra en hora de Uruguay.
+    DateTime fechaConfirmacionLocal = ZonaHorariaUruguay.ConvertirUtcALocal(Model.FechaConfirmacionUtc);
+}
+
+@if (Model.Desactualizada)
+{
+    <div class="alert mensaje mensaje-advertencia" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div class="mensaje-cuerpo">
+            <strong>La confirmación está desactualizada.</strong>
+            Se guardaron cambios después de confirmar. Volvé a confirmar los datos desde el resumen.
+        </div>
+    </div>
+}
+
+<section class="panel mb-4" aria-labelledby="titulo-datos-confirmados">
+    <div class="panel-encabezado">
+        <h2 id="titulo-datos-confirmados">Valores confirmados</h2>
+    </div>
+
+    <dl class="datos-generales mb-0">
+        <div class="dato">
+            <dt>Total confirmado en pesos uruguayos</dt>
+            <dd class="num fs-4">UYU @Model.TotalUYU.ToString("N2", cultura)</dd>
+        </div>
+        <div class="dato">
+            <dt>Total confirmado en dólares</dt>
+            <dd class="num fs-4">USD @Model.TotalUSD.ToString("N2", cultura)</dd>
+        </div>
+        <div class="dato">
+            <dt>Cotización aplicada</dt>
+            <dd class="num">@Model.Cotizacion.ToString("0.##########", cultura) UYU/USD</dd>
+        </div>
+        <div class="dato">
+            <dt>Publicación de la cotización</dt>
+            <dd class="num">@Model.FechaCotizacion.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</dd>
+        </div>
+        <div class="dato">
+            <dt>Fecha de confirmación</dt>
+            <dd class="num">@fechaConfirmacionLocal.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
+        </div>
+    </dl>
+
+    <div class="panel-pie small text-body-secondary">
+        Estos valores no cambian con nuevas cotizaciones. Solo se reemplazan al volver a confirmar.
+    </div>
+</section>

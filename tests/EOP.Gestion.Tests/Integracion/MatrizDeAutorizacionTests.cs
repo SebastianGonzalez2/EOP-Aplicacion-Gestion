@@ -67,6 +67,10 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // S3-T21 (US-013): los tres roles pueden entrar al resumen; el servidor además exige que
         // el Operador sea el responsable del presupuesto.
         ["GET ConceptosPresupuesto/Resumen"] = "Administrador,Operador,Supervisor",
+        // S3-T23 (US-013): confirmar exige además estado editable y, para el Operador, ser el
+        // responsable. Documentos lo consultan los mismos usuarios que ven el resumen.
+        ["POST ConceptosPresupuesto/ConfirmarDatos"] = "Administrador,Operador,Supervisor",
+        ["GET ConceptosPresupuesto/Documentos"] = "Administrador,Operador,Supervisor",
 
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.

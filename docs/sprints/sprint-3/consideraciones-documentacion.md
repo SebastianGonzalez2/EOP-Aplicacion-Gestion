@@ -137,3 +137,36 @@ Al documentar el Sprint 3, registrar esta incidencia junto con la del viernes 27
 - [ ] Justificar cada cambio mediante el problema detectado, decisión tomada y efecto en el sistema.
 - [ ] Actualizar los artefactos afectados y comprobar su consistencia con la versión efectivamente implementada.
 - [ ] Incorporar evidencia verificable y dejar expresamente identificados los puntos pendientes o no aprobados.
+
+## 6. Precisiones funcionales — Confirmación de datos económicos
+
+**Fecha:** 01/12/2026  
+**Tarea:** S3-T23 (US-013, RF-029 y RF-031).  
+**Estado:** decisiones tomadas por Sebastián al comenzar la tarea e implementadas en la rama `feat/S3-T23-confirmacion-datos`; pendientes de la revisión técnica del otro integrante. La aprobación del cliente, si corresponde, no consta en este registro. No se modificaron las copias Markdown de los requerimientos ni el anteproyecto en Word.
+
+### 6.1. Qué presupuestos se pueden confirmar
+
+US-013 pide rechazar la confirmación de un presupuesto «con errores que impiden la confirmación», sin enumerarlos. Se acordó impedirla cuando:
+
+- el presupuesto no tiene conceptos;
+- algún concepto no suma en los totales porque le falta el importe, la cantidad, el precio o la moneda;
+- hay datos inválidos según las reglas que ya aplica el borrador (incluido el margen);
+- no hay una cotización válida (ya previsto en RF-031).
+
+Guardar el borrador sigue permitido en todos esos casos, según sus propias reglas.
+
+### 6.2. Cambios guardados después de confirmar
+
+RF-031 dice que los valores confirmados se conservan hasta una nueva confirmación, pero no indica qué pasa si se guardan cambios en los conceptos sin volver a confirmar. Se acordó **conservar los valores confirmados, marcar la confirmación como desactualizada y pedir que se confirme de nuevo**. La marca se muestra en el resumen y en Documentos. Guardar sin cambios no la activa.
+
+### 6.3. Comportamientos de implementación a reflejar en la documentación
+
+- Si la cotización cambia entre la consulta del resumen y la confirmación, no se confirma: se muestran los totales actualizados para revisarlos.
+- La sección Documentos muestra por ahora solo los valores confirmados. La planilla Excel (US-014) y la carga del PDF comercial (US-016) quedan para sus tareas.
+- Confirmar no cambia el estado del presupuesto ni escribe en el catálogo.
+
+### 6.4. Puntos pendientes
+
+- **Vigencia del PDF comercial (RF-044).** Todavía no existe el PDF en el sistema. Quedan guardadas la fecha de confirmación y la marca de confirmación desactualizada. US-016 deberá definir cómo determina la vigencia, teniendo en cuenta que volver a confirmar actualiza esa fecha y borra la marca. RF-044 habla de datos «modificados» y RF-031 de datos «modificados y confirmados»: conviene precisar cuál de los dos criterios deja desactualizado el PDF. El escenario «PDF comercial desactualizado» de US-013 no se puede probar de punta a punta hasta entonces.
+- US-013 y US-016 se declaran dependencia una de la otra.
+- Se mantiene pendiente la diferencia entre RF-029 y `AGENTS.md` sobre guardar sin cotización ([decisiones del Sprint 3](decisiones-tecnicas-y-dependencias.md), 4.4). S3-T23 siguió RF-029: permite guardar el borrador e impide confirmar.
