@@ -92,8 +92,8 @@
         </ol>
     </section>
 
-    @* Información general del presupuesto (US-001). Son los mismos datos que mostraba la pantalla
-       de detalle, ahora en una tarjeta compacta: en pantallas anchas van en una fila y en un
+    @* Información general del presupuesto (US-001). Son los mismos datos que mostraba la pantalla de
+       detalle, ahora en una tarjeta compacta: en pantallas anchas van en una fila y en un
        celular se acomodan de a dos o de a uno (RNF-14). Se muestran sin modificarlos. *@
     <section class="panel mb-4" aria-labelledby="titulo-informacion-general">
         <h2 id="titulo-informacion-general" class="visually-hidden">Información general</h2>
@@ -291,14 +291,53 @@
                             </tr>
                         }
                     </tbody>
+
+                    @* S3-T20 (US-012, RF-29): mostramos los totales generales
+                       del presupuesto en pesos uruguayos y dólares.
+                       Los cálculos se realizan en Core, utilizando una única cotización.
+                       En la vista solamente mostramos los resultados con dos decimales.
+                       Si no hay una cotización válida, no mostramos importes
+                       que puedan interpretarse como definitivos. *@
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <th colspan="7" scope="row" class="text-end">
+                                Total
+                            </th>
+
+                            <td class="text-end num">
+                                @if (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)
+                                {
+                                    <div>
+                                        UYU @Model.TotalUYU.Value.ToString("N2", cultura)
+                                    </div>
+
+                                    <div>
+                                        USD @Model.TotalUSD.Value.ToString("N2", cultura)
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary">
+                                        No disponible
+                                    </span>
+                                }
+                            </td>
+
+                            @if (Model.PuedeAgregar)
+                            {
+                                <td></td>
+                            }
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
-            @* S3-T19: identificamos la fuente de las cotizaciones
-               utilizadas para convertir los importes en dólares.
+            @* S3-T19 y S3-T20: identificamos la fuente de las cotizaciones
+               utilizadas para realizar las conversiones monetarias.
                También mostramos el valor y la fecha de publicación
-               de la cotización que realmente utilizamos para calcular el margen.
-               Si el cálculo no necesitó convertir dólares, no mostramos esta información. *@
+               de la única cotización utilizada para calcular el margen,
+               cuando necesita conversión, y los totales generales del presupuesto.
+               Si no hay una cotización válida, no mostramos esta información. *@
             @if (Model.CotizacionUtilizada != null)
             {
                 <div class="small text-body-secondary p-3">

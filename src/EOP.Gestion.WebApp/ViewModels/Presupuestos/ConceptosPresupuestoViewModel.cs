@@ -17,6 +17,10 @@ public class ConceptosPresupuestoViewModel
     public bool PuedeAgregar { get; init; }
     public string? MensajeErrorCotizacion { get; init; }
     public CotizacionUsd? CotizacionUtilizada { get; init; }
+    // Totales generales del presupuesto en ambas monedas.
+    // Pueden ser null cuando no disponemos de una cotización válida.
+    public decimal? TotalUYU { get; init; }
+    public decimal? TotalUSD { get; init; }
     public bool TieneCambiosPendientes { get; init; }
     public string? BorradorId { get; init; }
     public int VersionBorrador { get; init; }

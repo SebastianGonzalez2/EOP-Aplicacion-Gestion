@@ -17,10 +17,13 @@ public class CalcularMargenPresupuesto
     }
 
     public async Task<(string? MensajeError, CotizacionUsd? Cotizacion)>
-        EjecutarAsync(List<FilaConceptoDto> filas,CancellationToken cancellationToken = default)
+        EjecutarAsync(
+            List<FilaConceptoDto> filas,
+            CancellationToken cancellationToken = default,
+            CotizacionUsd? cotizacionCompartida = null,
+            bool cotizacionYaConsultada = false)
     {
-        int indiceMargen = filas.FindIndex(
-            fila => fila.TipoId == TipoConcepto.MargenId);
+        int indiceMargen = filas.FindIndex(fila => fila.TipoId == TipoConcepto.MargenId);
 
         // Si el presupuesto no tiene margen,
         // no tenemos nada que calcular.
@@ -61,7 +64,16 @@ public class CalcularMargenPresupuesto
         {
             try
             {
-                CotizacionUsd? cotizacion =await _servicioCotizaciones.ObtenerCotizacionVigenteAsync(cancellationToken);
+                CotizacionUsd? cotizacion = cotizacionCompartida;
+
+                // Si ya intentamos obtener la cotización desde
+                // el cálculo de los totales, no volvemos a consultar
+                // el servicio durante la misma operación.
+                if (cotizacion == null && !cotizacionYaConsultada)
+                {
+                    cotizacion = await _servicioCotizaciones
+                        .ObtenerCotizacionVigenteAsync(cancellationToken);
+                }
 
                 if (cotizacion == null || cotizacion.Valor <= 0)
                 {
@@ -92,7 +104,11 @@ public class CalcularMargenPresupuesto
             }
         }
 
-        decimal? subtotalMargen = CalculadorMargen.Calcular(subtotales,margen.TiposBaseMargen,margen.PorcentajeMargen.Value,valorCotizacion);
+        decimal? subtotalMargen = CalculadorMargen.Calcular(
+            subtotales,
+            margen.TiposBaseMargen,
+            margen.PorcentajeMargen.Value,
+            valorCotizacion);
 
         // Actualizamos únicamente la fila que representa el margen.
         // El resultado siempre se expresa en pesos uruguayos.
