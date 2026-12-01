@@ -97,7 +97,13 @@ public class ConceptosPresupuestoController : Controller
         }
 
         bool puedeEditar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
-        if (puedeEditar && esperabaCambiosPendientes)
+
+        // S3-T27-01: no alcanza con lo que diga la dirección. Al volver desde el listado o recargar
+        // no viaja ningún parámetro, así que también miramos la marca de cambios pendientes.
+        bool habiaCambiosPendientes = esperabaCambiosPendientes
+            || _almacenBorrador.QuedoMarcaDeCambiosPendientes(presupuesto.Id, usuario.Id);
+
+        if (puedeEditar && habiaCambiosPendientes)
         {
             string? mensajePerdidaOConflicto = await _sincronizador.EjecutarConBloqueoAsync(
                 usuario.Id,

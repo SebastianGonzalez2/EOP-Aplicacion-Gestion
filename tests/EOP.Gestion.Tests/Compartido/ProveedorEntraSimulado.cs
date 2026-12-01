@@ -27,7 +27,10 @@ internal sealed class ProveedorEntraSimulado : HttpMessageHandler
     private readonly ConcurrentDictionary<string, CodigoEmitido> _codigosEmitidos = new();
 
     private string _clientId = string.Empty;
-    private string _redirectUri = string.Empty;
+    private string _rutaDeRetorno = string.Empty;
+
+    // Dirección donde escucha la app. Las pruebas en navegador la cambian porque usan un puerto real.
+    public string UrlDeLaApp { get; set; } = "https://localhost";
 
     // El emisor de los tokens v2.0 termina en /v2.0, pero los endpoints cuelgan directamente del tenant.
     public string Emisor { get; private set; } = string.Empty;
@@ -44,7 +47,7 @@ internal sealed class ProveedorEntraSimulado : HttpMessageHandler
         Emisor = opciones.Authority!;
         BaseDelTenant = Emisor.EndsWith("/v2.0", StringComparison.Ordinal) ? Emisor[..^"/v2.0".Length] : Emisor;
         _clientId = opciones.ClientId!;
-        _redirectUri = "https://localhost" + opciones.CallbackPath;
+        _rutaDeRetorno = opciones.CallbackPath;
 
         var configuracion = new OpenIdConnectConfiguration
         {
@@ -101,7 +104,7 @@ internal sealed class ProveedorEntraSimulado : HttpMessageHandler
         bool canjeValido =
             datos["grant_type"] == "authorization_code"
             && datos["client_id"] == _clientId
-            && datos["redirect_uri"] == _redirectUri
+            && datos["redirect_uri"] == UrlDeLaApp + _rutaDeRetorno
             && datos.TryGetValue("code_verifier", out var verificador)
             && CalcularDesafioPkce(verificador.ToString()) == emitido.CodeChallenge;
 

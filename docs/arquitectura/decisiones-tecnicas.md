@@ -380,6 +380,85 @@ S2-T30 volvió sobre lo anterior con otra pregunta: ¿las reglas compartidas se 
 
 ---
 
+## DT-13 — Marca de cambios pendientes fuera de la sesión
+
+**Fecha:** 30/11/2026 · **Sprint:** 3 · **Tarea:** S3-T27 (US-003, defecto S3-T27-01)
+
+**Qué ya estaba decidido y no se decide acá.** Los cambios sin guardar se conservan temporalmente en la sesión de ASP.NET Core, en memoria, con ocho horas de inactividad; no hay guardado automático y, si se pierden, el sistema debe informarlo y mostrar lo último guardado (US-003 y [consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion.md), §2.4). DT-13 solo decide **cómo sabe el sistema que había cambios** cuando la sesión ya no existe.
+
+**Problema.** La pérdida se detectaba solo si la dirección traía `esperabaCambiosPendientes=true`. Al volver desde el listado o recargar la pantalla no viajaba ese dato, y junto con la sesión se perdía el único rastro de los cambios: se mostraba lo guardado sin ningún aviso.
+
+**Decisión.**
+
+1. **Una cookie por usuario y presupuesto**, `.EOP.Pendiente.{usuarioId}.{presupuestoId}`, con el valor `1`. Es `HttpOnly`, `Secure`, `SameSite=Lax` y esencial.
+2. **Acompaña al borrador.** El almacén la pone al guardar en la sesión un borrador con cambios pendientes y la quita cuando el borrador se guarda en la base, se descarta o queda sin cambios.
+3. **Dura 7 días** desde el último cambio temporal y sobrevive al cierre del navegador.
+4. **Se avisa una vez.** Si hay marca y no hay borrador, se informa la pérdida y se quita la marca. Si el borrador desapareció porque se guardó en otra pestaña, se muestra ese mensaje.
+5. **Core no conoce las cookies.** La interfaz `IAlmacenBorradorPresupuesto` expone consultar y quitar la marca; la capa web las implementa.
+
+**Motivo.**
+
+- *Fuera de la sesión:* la marca tiene que seguir cuando la sesión venció, la aplicación se reinició o se publicó una versión nueva.
+- *Sin datos del presupuesto:* alcanza con saber que había cambios. Falsificarla solo muestra un aviso en el propio navegador; no da acceso ni permisos.
+- *Una por presupuesto:* dos pestañas que editan presupuestos distintos no se pisan.
+- *Persistente por 7 días:* cerrar el navegador es una de las formas de perder los cambios, y el usuario puede volver varios días después.
+- *Sin infraestructura nueva:* no cambia la base de datos ni la política de sesión.
+
+**Limitaciones.**
+
+- El aviso solo aparece en el mismo navegador, dentro del plazo y si no se borraron las cookies.
+- Si el usuario ya no puede editar el presupuesto, lo ve en modo consulta sin el aviso.
+- Una pestaña abierta antes de hacer cualquier cambio y usada después de perder la sesión puede empezar un borrador nuevo sin avisar.
+- Mientras haya una pérdida sin avisar, la cookie permanece aunque se cierre sesión. Su nombre muestra los identificadores internos de usuario y presupuesto a quien tenga acceso a ese navegador; el aviso solo lo ve ese usuario.
+
+**Alternativas descartadas.**
+
+- *Agregar el parámetro a los enlaces:* no cubre la recarga ni los demás accesos, y el servidor ya no sabe que había cambios.
+- *Guardar los borradores temporales en la base:* convertiría el avance temporal en información persistida y exigiría cambiar el modelo.
+- *Redis o una sesión más larga:* ya descartado para este sprint; una sesión más larga tampoco sobrevive a un reinicio.
+- *`localStorage` o `sessionStorage`:* dependería de JavaScript y repartiría la regla entre el navegador y el servidor.
+- *Una sola cookie con la lista de presupuestos:* dos pedidos simultáneos podrían sobrescribirse la lista.
+
+**Dónde está.** `AlmacenBorradorPresupuestoEnSesion`, `IAlmacenBorradorPresupuesto`, `ControladorEstadoBorrador`, `GuardarBorradorPresupuesto` y `ConceptosPresupuestoController.Index`; pruebas `PerdidaDeSesion_*`, `MarcaDeCambiosPendientes_*` y `SesionTemporalPerdida_*`.
+
+---
+
+## DT-14 — Guardado independiente de cada presupuesto al cerrar sesión
+
+**Fecha:** 30/11/2026 · **Sprint:** 3 · **Tarea:** S3-T27 (US-003, defecto S3-T27-02)
+
+**Qué ya estaba decidido y no se decide acá.** «Guardar y cerrar sesión» guarda los presupuestos uno por uno, en transacciones independientes; si alguno falla, la sesión no se cierra y se informa el resultado de cada uno ([consideraciones del Sprint 3](../sprints/sprint-3/consideraciones-documentacion.md), §2.8, decisión 1). DT-14 decide **cómo se cumple eso ante un error inesperado**.
+
+**Problema.** Una excepción en un presupuesto cortaba el recorrido: se perdían los resultados anteriores, no se intentaban los siguientes y aparecía solo un error general.
+
+**Decisión.**
+
+1. **Cada guardado se controla por separado.** Ante un error se agrega el resultado fallido, con un mensaje sin detalles técnicos, y se continúa. La cancelación de la solicitud se sigue propagando.
+2. **El registro lo hace la capa web.** El caso de uso devuelve el tipo de cada error y `CuentaController` lo anota con el id de la solicitud (RNF-012).
+3. **Seguimiento limpio en EF Core.** El repositorio ejecuta `ChangeTracker.Clear()` antes de guardar cada borrador.
+
+**Motivo.**
+
+- El usuario necesita saber qué quedó guardado y qué conserva solo temporalmente.
+- Un borrador que falla sigue en la sesión, porque solo se elimina después de un guardado exitoso.
+- Todos los guardados de la solicitud usan el mismo contexto. EF Core conserva en seguimiento las filas que no pudo guardar y volvería a intentarlas con el presupuesto siguiente; una prueba falla si se quita esa limpieza.
+
+**Limitaciones.**
+
+- Se registra solo el tipo de error y el id de la solicitud, no el mensaje ni la traza: evita escribir datos en el registro, pero da menos información para diagnosticar.
+- La limpieza descarta todo lo que el contexto tuviera en seguimiento; por eso se hace antes de empezar la operación.
+
+**Alternativas descartadas.**
+
+- *Una sola transacción para todos:* contradice la decisión aprobada de que no sea todo o nada.
+- *Dejar que responda el manejo general de errores:* es el comportamiento defectuoso.
+- *Atrapar solo errores de base de datos:* cualquier otro error volvería a cortar el recorrido.
+- *Un contexto de EF Core nuevo por presupuesto:* obliga a cambiar cómo se crean las dependencias para un solo caso.
+
+**Dónde está.** `ResolverCambiosPendientesAlCerrarSesion`, `ResultadoCierreSesionConPendientes`, `CuentaController` y `RepositorioConceptosPresupuesto.GuardarBorradorSiPuedeEditarAsync`; pruebas `GuardarTodo_ConErrorInesperadoEnUno_*`, `GuardarTodo_ConSolicitudCancelada_*` y `CerrarSesion_ConErrorDeBaseEnUno_*`.
+
+---
+
 <!--
 Formato para las próximas:
 

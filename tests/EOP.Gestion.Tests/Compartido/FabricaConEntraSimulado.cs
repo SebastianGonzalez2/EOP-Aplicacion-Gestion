@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -146,11 +147,18 @@ internal sealed class FabricaConEntraSimulado : WebApplicationFactory<Program>
 
     // Se comporta como un navegador con las cookies: guarda las que manda el servidor, las borra cuando se lo
     // pide y las reenvía. El HttpClient no sigue las redirecciones, para poder revisar cada paso del protocolo.
-    internal sealed class Navegador(FabricaConEntraSimulado fabrica)
+    internal sealed class Navegador(
+        FabricaConEntraSimulado fabrica, ConcurrentDictionary<string, string>? cookiesCompartidas = null)
     {
         private const string NombreCookieDeSesion = ".AspNetCore.Cookies";
+        private const string NombreCookieDeMensajes = ".AspNetCore.Mvc.CookieTempDataProvider";
 
-        private readonly Dictionary<string, string> _cookies = [];
+        // Concurrente porque dos pestañas pueden enviar pedidos en paralelo sobre las mismas cookies.
+        private readonly ConcurrentDictionary<string, string> _cookies = cookiesCompartidas ?? new();
+
+        // Los mensajes (TempData) los consume cada pestaña en la redirección siguiente a su pedido,
+        // así que no se comparten: si no, una prueba en paralelo leería el resultado de la otra.
+        private readonly ConcurrentDictionary<string, string> _mensajes = new();
 
         private readonly HttpClient _cliente = fabrica.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -161,21 +169,15 @@ internal sealed class FabricaConEntraSimulado : WebApplicationFactory<Program>
 
         public bool TieneSesion => _cookies.Keys.Any(nombre => nombre.StartsWith(NombreCookieDeSesion, StringComparison.Ordinal));
 
-        public string CookiesActuales => string.Join("; ", _cookies.Select(cookie => $"{cookie.Key}={cookie.Value}"));
+        public string CookiesActuales =>
+            string.Join("; ", _cookies.Concat(_mensajes).Select(cookie => $"{cookie.Key}={cookie.Value}"));
 
         // Simula la pérdida de una cookie concreta (por ejemplo .EOP.Borrador) manteniendo la autenticación.
-        public void EliminarCookie(string nombre) => _cookies.Remove(nombre);
+        public void EliminarCookie(string nombre) => _cookies.TryRemove(nombre, out _);
 
-        // Crea una segunda pestaña del mismo navegador compartiendo exactamente las cookies actuales.
-        public Navegador ClonarPestana()
-        {
-            var clon = new Navegador(fabrica);
-            foreach (KeyValuePair<string, string> cookie in _cookies)
-            {
-                clon._cookies[cookie.Key] = cookie.Value;
-            }
-            return clon;
-        }
+        // Crea una segunda pestaña del mismo navegador. Como en uno real, comparten las cookies:
+        // lo que el servidor cambia al responderle a una lo ve también la otra.
+        public Navegador ClonarPestana() => new(fabrica, _cookies);
 
         public Task<HttpResponseMessage> GetAsync(string ruta) => EnviarAsync(new HttpRequestMessage(HttpMethod.Get, ruta));
 
@@ -184,7 +186,7 @@ internal sealed class FabricaConEntraSimulado : WebApplicationFactory<Program>
 
         public async Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage pedido)
         {
-            if (_cookies.Count > 0)
+            if (CookiesActuales.Length > 0)
             {
                 pedido.Headers.Add("Cookie", CookiesActuales);
             }
@@ -200,13 +202,15 @@ internal sealed class FabricaConEntraSimulado : WebApplicationFactory<Program>
                     string nombre = parNombreValor[..separador];
                     string valor = parNombreValor[(separador + 1)..];
 
+                    var destino = nombre.StartsWith(NombreCookieDeMensajes, StringComparison.Ordinal) ? _mensajes : _cookies;
+
                     if (valor.Length == 0 || cookie.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase))
                     {
-                        _cookies.Remove(nombre);
+                        destino.TryRemove(nombre, out _);
                     }
                     else
                     {
-                        _cookies[nombre] = valor;
+                        destino[nombre] = valor;
                     }
                 }
             }

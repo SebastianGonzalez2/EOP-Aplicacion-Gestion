@@ -76,7 +76,7 @@ Estos son escenarios a especificar y verificar; no constituyen resultados de pru
 
 - ~~Formalizar el cambio conforme al proceso de gestión de cambios y registrar la validación correspondiente.~~ Resuelto el 25/11/2026 (ver 2.8).
 - ~~Definir y aprobar el comportamiento al cerrar sesión con varios presupuestos pendientes.~~ Resuelto el 25/11/2026 (ver 2.8).
-- ~~Definir el tratamiento de datos de formularios aún no enviados.~~ Resuelto el 25/11/2026 (ver 2.8). La advertencia ante la pérdida del almacenamiento temporal se conserva tal como la implementó S3-T14.
+- ~~Definir el tratamiento de datos de formularios aún no enviados.~~ Resuelto el 25/11/2026 (ver 2.8). La advertencia ante la pérdida del almacenamiento temporal se conserva tal como la implementó S3-T14. **Actualización del 30/11/2026 (S3-T27):** las pruebas mostraron que no aparecía al volver desde el listado ni al recargar, como pide US-003. Se corrigió con una marca de cambios pendientes fuera de la sesión, sin cambiar el criterio ni la configuración de sesión ([DT-13](../../arquitectura/decisiones-tecnicas.md)). El informe del resultado de cada presupuesto al «Guardar todo y cerrar sesión» ante un error inesperado (2.8, decisión 1) se corrigió en la misma tarea ([DT-14](../../arquitectura/decisiones-tecnicas.md)).
 - Verificar el comportamiento real de S3-T15 y sus pruebas, incluyendo regresiones de S3-T14 y S3-T16; incorporar enlaces a los PR y evidencias cuando estén disponibles.
 - Actualizar el anteproyecto original en Word y sincronizar las copias Markdown afectadas. No declarar actualizado el original si solo se modificaron las copias.
 
@@ -107,7 +107,30 @@ Estos son escenarios a especificar y verificar; no constituyen resultados de pru
 - [PR #99 — S3-T14](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/99)
 - [Tarjeta S3-T15](https://trello.com/c/n159gvnC)
 
-## 3. Control para la documentación de cierre del Sprint 3
+## 3. Incidencia de dedicación — viernes 27/11/2026
+
+**Integrante:** Sebastián Gonzalez  
+**Fecha:** viernes 27/11/2026  
+**Dedicación prevista para la jornada:** 5 horas  
+**Dedicación real:** 1 hora y 30 minutos  
+**Desvío:** 3 horas y 30 minutos menos de dedicación.
+
+Por motivos de salud, Sebastián se encontraba enfermo y no pudo cumplir con la dedicación prevista para esa jornada. Únicamente pudo completar el trabajo correspondiente a S3-T28 [QA] — Probar materiales y precios, entregado mediante el [PR #112](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/112).
+
+Al documentar el Sprint 3, registrar esta incidencia en el seguimiento del esfuerzo real y explicar su impacto en el avance de la jornada. La finalización del trabajo y la integración del PR deben registrarse por separado.
+
+## 4. Incidencia de dedicación — sábado 28/11/2026
+
+**Integrante:** Sebastián Gonzalez  
+**Fecha:** sábado 28/11/2026  
+**Dedicación real:** 0 horas  
+**Dedicación prevista y desvío:** pendientes de confirmar.
+
+Por motivos de salud, Sebastián continuó enfermo y no pudo dedicar tiempo al proyecto durante esa jornada. No realizó tareas del Sprint 3 ese día.
+
+Al documentar el Sprint 3, registrar esta incidencia junto con la del viernes 27/11/2026 en el seguimiento del esfuerzo real. No imputar un desvío horario hasta confirmar la dedicación prevista para el sábado.
+
+## 5. Control para la documentación de cierre del Sprint 3
 
 - [ ] Revisar todas las entradas de este registro y confirmar su estado.
 - [ ] Incorporar los cambios aprobados en el apartado de modificaciones de requerimientos funcionales del Sprint 3.
