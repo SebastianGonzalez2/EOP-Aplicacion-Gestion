@@ -128,6 +128,10 @@ builder.Services.AddScoped<ConsultarUsuarios>();
 
 builder.Services.AddScoped<CalcularMargenPresupuesto>();
 
+// Registramos el caso de uso que calcula los totales
+// del presupuesto en UYU y USD utilizando una única cotización.
+builder.Services.AddScoped<CalcularTotalesPresupuesto>();
+
 // Registramos la consulta que obtiene los presupuestos
 // existentes para mostrarlos en el listado.
 builder.Services.AddScoped<ConsultarPresupuestos>();
