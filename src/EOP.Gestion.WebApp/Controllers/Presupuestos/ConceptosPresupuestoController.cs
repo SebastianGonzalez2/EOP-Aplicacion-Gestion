@@ -1,4 +1,5 @@
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+using EOP.Gestion.Core.DTOs.Cotizaciones;
 using EOP.Gestion.Core.DTOs.Materiales;
 using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
@@ -98,22 +99,10 @@ public class ConceptosPresupuestoController : Controller
 
         bool puedeEditar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
 
-        // S3-T27-01: no alcanza con lo que diga la dirección. Al volver desde el listado o recargar
-        // no viaja ningún parámetro, así que también miramos la marca de cambios pendientes.
-        bool habiaCambiosPendientes = esperabaCambiosPendientes
-            || _almacenBorrador.QuedoMarcaDeCambiosPendientes(presupuesto.Id, usuario.Id);
-
-        if (puedeEditar && habiaCambiosPendientes)
+        if (puedeEditar)
         {
-            string? mensajePerdidaOConflicto = await _sincronizador.EjecutarConBloqueoAsync(
-                usuario.Id,
-                async () =>
-                {
-                    await _almacenBorrador.CargarAsync(cancellationToken);
-                    return await ControladorEstadoBorrador.VerificarNavegacionConCambiosPendientesAsync(
-                        presupuesto.Id, usuario.Id, _repositorio, _almacenBorrador, cancellationToken);
-                },
-                cancellationToken);
+            string? mensajePerdidaOConflicto = await ObtenerAvisoDeCambiosPendientesAsync(
+                presupuesto.Id, usuario.Id, esperabaCambiosPendientes, cancellationToken);
 
             if (mensajePerdidaOConflicto != null)
             {
@@ -124,6 +113,54 @@ public class ConceptosPresupuestoController : Controller
 
         return View(await PrepararPantallaAsync(
             presupuesto, usuario, new ConceptoManualViewModel(), cancellationToken));
+    }
+
+    // S3-T21 (US-013, RF-31): resumen técnico y económico del presupuesto, para revisarlo antes
+    // de confirmar los datos. Es solamente una consulta: no guarda conceptos, no cambia el estado
+    // del presupuesto y no modifica el catálogo.
+    [HttpGet]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> Resumen(
+        int id,
+        bool esperabaCambiosPendientes,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        // El rol no alcanza: un Operador además tiene que ser el responsable (RNF-4, RF-73).
+        if (!PermisosConceptosPresupuesto.PuedeConsultarResumen(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        bool puedeEditar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
+
+        // Si el usuario venía con cambios sin guardar y ya no están, hay que avisarle antes de
+        // mostrarle un resumen que no los incluye.
+        if (puedeEditar)
+        {
+            string? mensajePerdidaOConflicto = await ObtenerAvisoDeCambiosPendientesAsync(
+                presupuesto.Id, usuario.Id, esperabaCambiosPendientes, cancellationToken);
+
+            if (mensajePerdidaOConflicto != null)
+            {
+                TempData["MensajeError"] = mensajePerdidaOConflicto;
+                return RedirectToAction(nameof(Resumen), new { id });
+            }
+        }
+
+        return View(await PrepararResumenAsync(
+            presupuesto, usuario, puedeEditar, cancellationToken));
     }
 
     [HttpPost]
@@ -894,70 +931,168 @@ public class ConceptosPresupuestoController : Controller
         };
     }
 
-    private async Task<ConceptosPresupuestoViewModel> PrepararPantallaAsync(
-        Presupuesto presupuesto, Usuario usuario, ConceptoManualViewModel entrada,
+    // S3-T21: comprueba que los cambios sin guardar que el usuario esperaba ver sigan
+    // disponibles. Devuelve el aviso que hay que mostrarle, o null si no hay nada que avisar.
+    // La usan la pantalla de elaboración y el resumen.
+    private async Task<string?> ObtenerAvisoDeCambiosPendientesAsync(
+        int presupuestoId, int usuarioId, bool esperabaCambiosPendientes,
         CancellationToken cancellationToken)
     {
-        bool puedeAgregar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
+        // S3-T27-01: no alcanza con lo que diga la dirección. Al volver desde el listado o recargar
+        // no viaja ningún parámetro, así que también miramos la marca de cambios pendientes.
+        bool habiaCambiosPendientes = esperabaCambiosPendientes
+            || _almacenBorrador.QuedoMarcaDeCambiosPendientes(presupuestoId, usuarioId);
 
+        if (!habiaCambiosPendientes)
+        {
+            return null;
+        }
+
+        return await _sincronizador.EjecutarConBloqueoAsync(
+            usuarioId,
+            async () =>
+            {
+                await _almacenBorrador.CargarAsync(cancellationToken);
+                return await ControladorEstadoBorrador.VerificarNavegacionConCambiosPendientesAsync(
+                    presupuestoId, usuarioId, _repositorio, _almacenBorrador, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    private async Task<PresupuestoDetalleDto> ObtenerInformacionGeneralAsync(
+        int presupuestoId, CancellationToken cancellationToken)
+    {
         // UI-presupuestos: la información general (cliente, tipo de proyecto, responsable, fechas
         // y estado) se muestra arriba de la tabla. Es la misma consulta que usaba la pantalla de
         // detalle que se eliminó, así no duplicamos lógica.
         PresupuestoDetalleDto? informacion = await _consultarDetalle.EjecutarAsync(
-            presupuesto.Id, cancellationToken);
+            presupuestoId, cancellationToken);
 
         if (informacion == null)
         {
             // No debería pasar: el presupuesto existe porque lo acabamos de leer. Si igual pasa
             // (por ejemplo, se borró en el medio), preferimos cortar acá con un error claro.
             throw new InvalidOperationException(
-                $"No se encontró la información general del presupuesto {presupuesto.Id}.");
+                $"No se encontró la información general del presupuesto {presupuestoId}.");
         }
 
-        List<FilaConceptoDto> filas;
-        bool tieneCambiosPendientes = false;
-        string? borradorId = null;
-        int versionBorrador = 0;
-        string? huellaEstadoBase = null;
+        return informacion;
+    }
 
+    // S3-T21: devuelve las filas con las que el usuario está trabajando. Si tiene cambios sin
+    // guardar son las del borrador temporal; si no, las guardadas en la base. La pantalla de
+    // elaboración y el resumen usan este mismo método para mostrar exactamente lo mismo.
+    // BorradorPendiente queda en null cuando las filas salen de la base.
+    private async Task<(List<FilaConceptoDto> Filas, BorradorPresupuestoDto? BorradorPendiente)>
+        ObtenerFilasActualesAsync(
+            int presupuestoId, int usuarioId, bool puedeEditar,
+            CancellationToken cancellationToken)
+    {
         // Solo mostramos cambios pendientes cuando el usuario sigue autorizado a editar el
         // presupuesto. En modo solo lectura siempre mostramos los datos efectivamente guardados.
         BorradorPresupuestoDto? borrador = null;
-        if (puedeAgregar)
+        if (puedeEditar)
         {
             borrador = await _sincronizador.EjecutarConBloqueoAsync(
-                usuario.Id,
+                usuarioId,
                 async () =>
                 {
                     await _almacenBorrador.CargarAsync(cancellationToken);
-                    return _almacenBorrador.Obtener(presupuesto.Id, usuario.Id);
+                    return _almacenBorrador.Obtener(presupuestoId, usuarioId);
                 },
                 cancellationToken);
         }
 
         if (borrador != null && borrador.TieneCambiosPendientes)
         {
-            filas = new List<FilaConceptoDto>();
+            var filasDelBorrador = new List<FilaConceptoDto>();
             foreach (ConceptoBorradorDto concepto in borrador.Conceptos)
             {
-                filas.Add(concepto.AFilaDto());
+                filasDelBorrador.Add(concepto.AFilaDto());
             }
 
-            tieneCambiosPendientes = true;
-            borradorId = borrador.BorradorId;
-            versionBorrador = borrador.Version;
-            huellaEstadoBase = borrador.HuellaEstadoBase;
+            return (filasDelBorrador, borrador);
         }
-        else
-        {
-            filas = await _consultarConceptos.ObtenerFilasAsync(
-                presupuesto.Id, cancellationToken);
 
-            if (puedeAgregar)
-            {
-                huellaEstadoBase = await _repositorio.ObtenerHuellaPersistidaAsync(
-                    presupuesto.Id, cancellationToken);
-            }
+        List<FilaConceptoDto> filasGuardadas = await _consultarConceptos.ObtenerFilasAsync(
+            presupuestoId, cancellationToken);
+
+        return (filasGuardadas, null);
+    }
+
+    private async Task<ResumenPresupuestoViewModel> PrepararResumenAsync(
+        Presupuesto presupuesto, Usuario usuario, bool puedeEditar,
+        CancellationToken cancellationToken)
+    {
+        PresupuestoDetalleDto informacion = await ObtenerInformacionGeneralAsync(
+            presupuesto.Id, cancellationToken);
+
+        (List<FilaConceptoDto> filas, BorradorPresupuestoDto? borradorPendiente) =
+            await ObtenerFilasActualesAsync(
+                presupuesto.Id, usuario.Id, puedeEditar, cancellationToken);
+
+        decimal? totalUYU = null;
+        decimal? totalUSD = null;
+        string? mensajeErrorCotizacion = null;
+        CotizacionUsd? cotizacionUtilizada = null;
+
+        // Sin conceptos no hay nada para calcular, así que ni consultamos la cotización.
+        if (filas.Count > 0)
+        {
+            // Es el mismo cálculo de la pantalla de elaboración: completa el subtotal del margen
+            // dentro de la lista de filas y obtiene los totales con una única cotización.
+            var resultadoTotales = await _calcularTotales.EjecutarAsync(filas, cancellationToken);
+
+            totalUYU = resultadoTotales.TotalUYU;
+            totalUSD = resultadoTotales.TotalUSD;
+            mensajeErrorCotizacion = resultadoTotales.MensajeError;
+            cotizacionUtilizada = resultadoTotales.Cotizacion;
+        }
+
+        return new ResumenPresupuestoViewModel
+        {
+            PresupuestoId = presupuesto.Id,
+            Informacion = informacion,
+            PuedeEditar = puedeEditar,
+            TieneCambiosPendientes = borradorPendiente != null,
+            Filas = filas,
+            SubtotalesPorTipo = AgrupadorSubtotalesPorTipo.Agrupar(filas),
+            TotalUYU = totalUYU,
+            TotalUSD = totalUSD,
+            MensajeErrorCotizacion = mensajeErrorCotizacion,
+            CotizacionUtilizada = cotizacionUtilizada
+        };
+    }
+
+    private async Task<ConceptosPresupuestoViewModel> PrepararPantallaAsync(
+        Presupuesto presupuesto, Usuario usuario, ConceptoManualViewModel entrada,
+        CancellationToken cancellationToken)
+    {
+        bool puedeAgregar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
+
+        PresupuestoDetalleDto informacion = await ObtenerInformacionGeneralAsync(
+            presupuesto.Id, cancellationToken);
+
+        (List<FilaConceptoDto> filas, BorradorPresupuestoDto? borradorPendiente) =
+            await ObtenerFilasActualesAsync(
+                presupuesto.Id, usuario.Id, puedeAgregar, cancellationToken);
+
+        bool tieneCambiosPendientes = false;
+        string? borradorId = null;
+        int versionBorrador = 0;
+        string? huellaEstadoBase = null;
+
+        if (borradorPendiente != null)
+        {
+            tieneCambiosPendientes = true;
+            borradorId = borradorPendiente.BorradorId;
+            versionBorrador = borradorPendiente.Version;
+            huellaEstadoBase = borradorPendiente.HuellaEstadoBase;
+        }
+        else if (puedeAgregar)
+        {
+            huellaEstadoBase = await _repositorio.ObtenerHuellaPersistidaAsync(
+                presupuesto.Id, cancellationToken);
         }
 
         // Agrupamos los subtotales por tipo de concepto.
@@ -998,6 +1133,7 @@ public class ConceptosPresupuestoController : Controller
             Codigo = presupuesto.Codigo,
             Informacion = informacion,
             PuedeAgregar = puedeAgregar,
+            PuedeVerResumen = PermisosConceptosPresupuesto.PuedeConsultarResumen(presupuesto, usuario),
             MensajeErrorCotizacion = resultadoTotales.MensajeError,
             CotizacionUtilizada = resultadoTotales.Cotizacion,
             TotalUYU = resultadoTotales.TotalUYU,

@@ -15,6 +15,11 @@ public class ConceptosPresupuestoViewModel
     public required PresupuestoDetalleDto Informacion { get; init; }
 
     public bool PuedeAgregar { get; init; }
+
+    // S3-T21 (US-013): decide si mostramos el acceso al resumen. El servidor lo vuelve a
+    // comprobar cuando se abre esa pantalla.
+    public bool PuedeVerResumen { get; init; }
+
     public string? MensajeErrorCotizacion { get; init; }
     public CotizacionUsd? CotizacionUtilizada { get; init; }
     // Totales generales del presupuesto en ambas monedas.

@@ -70,68 +70,11 @@
         </div>
     }
 
-    @* RNF-19 (docs/diseno-visual/diseno-visual.md sección 19): indicador informativo de etapas del proceso. *@
-    <section class="panel mb-4" aria-label="Etapas del presupuesto">
-        <ol class="etapas">
-            <li class="etapa etapa-actual" aria-current="step">
-                <span class="etapa-marca">1</span>
-                <span class="etapa-nombre">Elaboración<span class="etapa-estado">Etapa actual</span></span>
-            </li>
-            <li class="etapa">
-                <span class="etapa-marca">2</span>
-                <span class="etapa-nombre">Resumen<span class="etapa-estado">Pendiente</span></span>
-            </li>
-            <li class="etapa">
-                <span class="etapa-marca">3</span>
-                <span class="etapa-nombre">Documentos<span class="etapa-estado">Pendiente</span></span>
-            </li>
-            <li class="etapa">
-                <span class="etapa-marca">4</span>
-                <span class="etapa-nombre">Revisión interna<span class="etapa-estado">Pendiente</span></span>
-            </li>
-        </ol>
-    </section>
+    @* S3-T21: las etapas y la información general pasaron a vistas parciales porque también
+       las usa la pantalla de resumen. *@
+    <partial name="_EtapasPresupuesto" model="1" />
 
-    @* Información general del presupuesto (US-001). Son los mismos datos que mostraba la pantalla de
-       detalle, ahora en una tarjeta compacta: en pantallas anchas van en una fila y en un
-       celular se acomodan de a dos o de a uno (RNF-14). Se muestran sin modificarlos. *@
-    <section class="panel mb-4" aria-labelledby="titulo-informacion-general">
-        <h2 id="titulo-informacion-general" class="visually-hidden">Información general</h2>
-        <dl class="datos-generales datos-compactos mb-0">
-            <div class="dato">
-                <dt>Código del presupuesto</dt>
-                <dd class="text-break">@informacion.Codigo</dd>
-            </div>
-            <div class="dato">
-                <dt>Nombre del proyecto</dt>
-                <dd>@informacion.NombreProyecto</dd>
-            </div>
-            <div class="dato">
-                <dt>Cliente</dt>
-                <dd>@informacion.NombreCliente</dd>
-            </div>
-            <div class="dato">
-                <dt>Tipo de proyecto</dt>
-                <dd>@informacion.NombreTipoProyecto</dd>
-            </div>
-            <div class="dato">
-                <dt>Responsable</dt>
-                <dd>@informacion.NombreResponsable</dd>
-            </div>
-            <div class="dato">
-                <dt>Fecha de creación</dt>
-                <dd class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(informacion.FechaCreacion).ToString("dd/MM/yyyy")</dd>
-            </div>
-            <div class="dato">
-                <dt>Plazo de vigencia</dt>
-                <dd class="num">@informacion.PlazoVigenciaDias días</dd>
-            </div>
-            <div class="dato">
-                <dt>Estado actual</dt>
-                <dd><partial name="_EtiquetaEstadoPresupuesto" model="informacion.Estado" /></dd>
-            </div>
-        </dl>
-    </section>
+    <partial name="_InformacionGeneralPresupuesto" model="informacion" />
 
     @if (!Model.PuedeAgregar)
     {
@@ -371,15 +314,37 @@
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado
         </a>
 
-        @* S3-T15: el descarte voluntario solo tiene sentido si hay algo para descartar.
-           El botón no descarta: abre el diálogo de confirmación (RNF-1, guía sección 18.1). *@
-        @if (Model.PuedeAgregar && Model.TieneCambiosPendientes)
-        {
-            <button type="button" class="btn btn-outline-danger"
-                    data-bs-toggle="modal" data-bs-target="#confirmarDescartarCambios">
-                Descartar cambios
-            </button>
-        }
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @* S3-T15: el descarte voluntario solo tiene sentido si hay algo para descartar.
+               El botón no descarta: abre el diálogo de confirmación (RNF-1, guía sección 18.1). *@
+            @if (Model.PuedeAgregar && Model.TieneCambiosPendientes)
+            {
+                <button type="button" class="btn btn-outline-danger"
+                        data-bs-toggle="modal" data-bs-target="#confirmarDescartarCambios">
+                    Descartar cambios
+                </button>
+            }
+
+            @* S3-T21 (US-013): acceso al resumen. Tampoco obliga a guardar: si hay cambios
+               pendientes, el resumen los incluye y avisa que todavía no están guardados. *@
+            @if (Model.PuedeVerResumen)
+            {
+                if (Model.TieneCambiosPendientes)
+                {
+                    <a asp-action="Resumen" asp-route-id="@Model.PresupuestoId"
+                       asp-route-esperabaCambiosPendientes="true"
+                       class="btn btn-outline-secondary">
+                        <i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Ver resumen
+                    </a>
+                }
+                else
+                {
+                    <a asp-action="Resumen" asp-route-id="@Model.PresupuestoId" class="btn btn-outline-secondary">
+                        <i class="bi bi-card-checklist me-1" aria-hidden="true"></i>Ver resumen
+                    </a>
+                }
+            }
+        </div>
     </div>
 
     @if (Model.PuedeAgregar && Model.TieneCambiosPendientes)

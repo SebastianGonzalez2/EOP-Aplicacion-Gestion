@@ -1,0 +1,42 @@
+@model int
+
+@* RNF-19 (docs/diseno-visual/diseno-visual.md sección 19): indicador informativo de etapas del proceso.
+   Recibe el número de la etapa actual (1 = Elaboración, 2 = Resumen). Las anteriores figuran como
+   completadas y las siguientes como pendientes. No tiene enlaces: no permite saltar etapas.
+
+   Uso: <partial name="_EtapasPresupuesto" model="2" /> *@
+
+@{
+    string[] nombresDeEtapas = { "Elaboración", "Resumen", "Documentos", "Revisión interna" };
+}
+
+<section class="panel mb-4" aria-label="Etapas del presupuesto">
+    <ol class="etapas">
+        @for (int indice = 0; indice < nombresDeEtapas.Length; indice++)
+        {
+            int numeroDeEtapa = indice + 1;
+
+            if (numeroDeEtapa < Model)
+            {
+                <li class="etapa etapa-completada">
+                    <span class="etapa-marca"><i class="bi bi-check-lg" aria-hidden="true"></i></span>
+                    <span class="etapa-nombre">@nombresDeEtapas[indice]<span class="etapa-estado">Completada</span></span>
+                </li>
+            }
+            else if (numeroDeEtapa == Model)
+            {
+                <li class="etapa etapa-actual" aria-current="step">
+                    <span class="etapa-marca">@numeroDeEtapa</span>
+                    <span class="etapa-nombre">@nombresDeEtapas[indice]<span class="etapa-estado">Etapa actual</span></span>
+                </li>
+            }
+            else
+            {
+                <li class="etapa">
+                    <span class="etapa-marca">@numeroDeEtapa</span>
+                    <span class="etapa-nombre">@nombresDeEtapas[indice]<span class="etapa-estado">Pendiente</span></span>
+                </li>
+            }
+        }
+    </ol>
+</section>

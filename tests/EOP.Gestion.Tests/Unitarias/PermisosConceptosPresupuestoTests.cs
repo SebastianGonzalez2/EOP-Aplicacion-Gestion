@@ -109,4 +109,38 @@ public class PermisosConceptosPresupuestoTests
 
         Assert.False(puedeEditar);
     }
+
+    // S3-T21 (US-013): consultar el resumen no modifica nada, así que no depende del estado.
+    [Theory]
+    [InlineData(RolUsuario.Operador, 10, true, true)]
+    [InlineData(RolUsuario.Operador, 20, true, false)]
+    [InlineData(RolUsuario.Supervisor, 20, true, true)]
+    [InlineData(RolUsuario.Administrador, 20, true, true)]
+    [InlineData(RolUsuario.Operador, 10, false, false)]
+    [InlineData(RolUsuario.Supervisor, 20, false, false)]
+    [InlineData(RolUsuario.Administrador, 20, false, false)]
+    public void ConsultaDelResumen_DependeDelRolYLaResponsabilidadEnCualquierEstado(
+        RolUsuario rol, int usuarioId, bool activo, bool esperado)
+    {
+        var usuario = new Usuario
+        {
+            Id = usuarioId,
+            Rol = rol,
+            Activo = activo
+        };
+
+        foreach (EstadoPresupuesto estado in Enum.GetValues<EstadoPresupuesto>())
+        {
+            var presupuesto = new Presupuesto
+            {
+                Estado = estado,
+                ResponsableId = 10
+            };
+
+            bool puedeConsultar =
+                PermisosConceptosPresupuesto.PuedeConsultarResumen(presupuesto, usuario);
+
+            Assert.Equal(esperado, puedeConsultar);
+        }
+    }
 }

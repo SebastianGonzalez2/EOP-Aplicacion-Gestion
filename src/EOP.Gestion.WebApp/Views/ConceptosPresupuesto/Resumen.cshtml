@@ -1,0 +1,437 @@
+@using System.Globalization
+@using EOP.Gestion.Core.Comun
+@using EOP.Gestion.Core.DTOs.Presupuestos
+@using EOP.Gestion.Core.Entidades.Presupuestos
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.ResumenPresupuestoViewModel
+
+@{
+    ViewData["Title"] = "Resumen del presupuesto";
+    var cultura = CultureInfo.GetCultureInfo("es-UY");
+    var informacion = Model.Informacion;
+    FilaConceptoDto? margen = Model.Margen;
+
+    // cambios-pendientes.js lee este texto para saber si hay cambios sin guardar.
+    string indicadorPendientes = "false";
+
+    if (Model.TieneCambiosPendientes)
+    {
+        indicadorPendientes = "true";
+    }
+
+    // Los importes de cada concepto y los subtotales se muestran con todos sus decimales,
+    // igual que en la elaboración. Solo los totales finales van con dos decimales (RF-29).
+    string FormatearImporte(Moneda moneda, decimal importe)
+    {
+        return $"{moneda} {importe.ToString("0.##########", cultura)}";
+    }
+
+    string FormatearNumero(decimal numero)
+    {
+        return numero.ToString("0.##########", cultura);
+    }
+}
+
+@* S3-T21 (US-013, RF-31): resumen técnico y económico del presupuesto. De arriba hacia abajo:
+   ruta, encabezado, avisos, etapas, información general, conceptos, subtotales por tipo, margen,
+   totales con su cotización y la acción para volver. Es una pantalla de solo consulta: no tiene
+   formularios, así que abrirla no modifica el presupuesto ni el catálogo. Todos los importes
+   llegan calculados desde el servidor; acá únicamente se les da formato. *@
+
+<div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
+    <nav aria-label="Ruta de navegación">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Presupuestos" asp-action="Index">Presupuestos</a></li>
+            <li class="breadcrumb-item">
+                @if (Model.TieneCambiosPendientes)
+                {
+                    <a asp-action="Index" asp-route-id="@Model.PresupuestoId"
+                       asp-route-esperabaCambiosPendientes="true">@informacion.Codigo</a>
+                }
+                else
+                {
+                    <a asp-action="Index" asp-route-id="@Model.PresupuestoId">@informacion.Codigo</a>
+                }
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Resumen</li>
+        </ol>
+    </nav>
+
+    <div class="encabezado">
+        <div class="encabezado-presupuesto">
+            <h1>Resumen del presupuesto</h1>
+            <p class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-break">@informacion.NombreProyecto · Código: @informacion.Codigo</span>
+                <partial name="_EtiquetaEstadoPresupuesto" model="informacion.Estado" />
+            </p>
+        </div>
+    </div>
+
+    <partial name="_Mensajes" />
+
+    @* RNF-13 y RF-29: sin una cotización válida el resumen se muestra igual, pero avisamos que
+       no hay totales convertidos. *@
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeErrorCotizacion))
+    {
+        <div class="alert mensaje mensaje-advertencia" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">
+                @Model.MensajeErrorCotizacion
+            </div>
+        </div>
+    }
+
+    <partial name="_EtapasPresupuesto" model="2" />
+
+    <partial name="_InformacionGeneralPresupuesto" model="informacion" />
+
+    @if (!Model.PuedeEditar)
+    {
+        <div class="alert mensaje mensaje-info" role="status">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">
+                Estás consultando este presupuesto. Por su estado o por tus permisos, no podés modificarlo.
+            </div>
+        </div>
+    }
+
+    @if (Model.TieneCambiosPendientes)
+    {
+        <partial name="_IndicadorCambiosSinGuardar" />
+    }
+
+    @if (Model.Filas.Count == 0)
+    {
+        <section class="panel mb-4" aria-label="Conceptos del presupuesto">
+            <div class="sin-resultados" role="status">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h2>Todavía no hay conceptos registrados</h2>
+                <p>Cuando el presupuesto tenga conceptos, acá vas a ver sus importes y totales.</p>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="panel mb-4" aria-labelledby="titulo-conceptos">
+            <div class="panel-encabezado">
+                <h2 id="titulo-conceptos">Conceptos del presupuesto</h2>
+            </div>
+
+            @* position-relative: los textos ocultos para lector de pantalla de las celdas vacías usan
+               posición absoluta. Sin esto se salen de la zona con scroll y, en un celular, hacen que
+               se desplace toda la página hacia el costado (RNF-14). *@
+            <div class="table-responsive position-relative" tabindex="0" role="region" aria-label="Tabla de conceptos">
+                <table class="table table-hover tabla mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Tipo</th>
+                            <th scope="col" class="col-principal">Concepto</th>
+                            <th scope="col">Proveedor</th>
+                            <th scope="col" class="text-end">Cantidad</th>
+                            <th scope="col">Unidad</th>
+                            <th scope="col" class="text-end">Precio / Porcentaje</th>
+                            <th scope="col" class="text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaConceptoDto fila in Model.Filas)
+                        {
+                            bool filaMaterial = fila.TipoId == TipoConcepto.MaterialId;
+                            bool filaMargen = fila.TipoId == TipoConcepto.MargenId;
+
+                            <tr>
+                                <td>@fila.Tipo</td>
+                                <td class="col-principal">
+                                    @if (!string.IsNullOrWhiteSpace(fila.Concepto))
+                                    {
+                                        @fila.Concepto
+                                    }
+                                    else if (filaMaterial)
+                                    {
+                                        <span class="text-body-secondary">Sin material seleccionado</span>
+
+                                        @if (!string.IsNullOrWhiteSpace(fila.ConceptoDetectado))
+                                        {
+                                            <span class="d-block small">Concepto detectado: @fila.ConceptoDetectado</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">—<span class="visually-hidden">Sin informar</span></span>
+                                    }
+                                </td>
+                                @* col-texto deja que un nombre largo baje de renglón, así el subtotal
+                                   no queda escondido fuera de la tabla. *@
+                                <td class="col-texto">
+                                    @if (!string.IsNullOrWhiteSpace(fila.Proveedor))
+                                    {
+                                        @fila.Proveedor
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">—<span class="visually-hidden">Sin informar</span></span>
+                                    }
+                                </td>
+                                <td class="text-end num">
+                                    @if (fila.Cantidad.HasValue)
+                                    {
+                                        @FormatearNumero(fila.Cantidad.Value)
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">—<span class="visually-hidden">Sin informar</span></span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (fila.Unidad.HasValue)
+                                    {
+                                        @fila.Unidad.Value
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">—<span class="visually-hidden">Sin informar</span></span>
+                                    }
+                                </td>
+
+                                @* El precio unitario es propio de los materiales. El margen muestra su
+                                   porcentaje, y los conceptos de importe manual solo tienen subtotal. *@
+                                <td class="text-end num">
+                                    @if (filaMargen && fila.PorcentajeMargen.HasValue)
+                                    {
+                                        @(FormatearNumero(fila.PorcentajeMargen.Value) + "%")
+                                    }
+                                    else if (filaMaterial && fila.PrecioUnitario.HasValue && fila.Moneda.HasValue)
+                                    {
+                                        @FormatearImporte(fila.Moneda.Value, fila.PrecioUnitario.Value)
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">—<span class="visually-hidden">No corresponde</span></span>
+                                    }
+                                </td>
+
+                                <td class="text-end num">
+                                    @if (fila.Subtotal.HasValue && fila.Moneda.HasValue)
+                                    {
+                                        @FormatearImporte(fila.Moneda.Value, fila.Subtotal.Value)
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">No disponible</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.CantidadConceptosSinImporte > 0)
+            {
+                <div class="panel-pie small text-body-secondary" role="status">
+                    @if (Model.CantidadConceptosSinImporte == 1)
+                    {
+                        @:Hay 1 concepto sin importe completo. No está incluido en los subtotales ni en los totales.
+                    }
+                    else
+                    {
+                        @:Hay @Model.CantidadConceptosSinImporte conceptos sin importe completo. No están incluidos en los subtotales ni en los totales.
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="row g-4 mb-4">
+            @if (Model.SubtotalesPorTipo.Count > 0)
+            {
+                <div class="col-xl-7">
+                    <section class="panel h-100" aria-labelledby="titulo-subtotales">
+                        <div class="panel-encabezado">
+                            <h2 id="titulo-subtotales">Subtotales por tipo de concepto</h2>
+                        </div>
+
+                        <div class="table-responsive" tabindex="0" role="region" aria-label="Tabla de subtotales por tipo">
+                            <table class="table table-hover tabla mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tipo</th>
+                                        <th scope="col" class="text-end">Subtotal en UYU</th>
+                                        <th scope="col" class="text-end">Subtotal en USD</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (TipoBaseMargenDto tipo in Model.SubtotalesPorTipo)
+                                    {
+                                        <tr>
+                                            <td>@tipo.Nombre</td>
+                                            <td class="text-end num">@FormatearImporte(Moneda.UYU, tipo.SubtotalUYU)</td>
+                                            <td class="text-end num">@FormatearImporte(Moneda.USD, tipo.SubtotalUSD)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="panel-pie small text-body-secondary">
+                            Cada moneda se suma por separado, sin conversiones. El margen se muestra aparte.
+                        </div>
+                    </section>
+                </div>
+            }
+
+            <div class="col-xl-5">
+                <section class="panel h-100" aria-labelledby="titulo-margen">
+                    <div class="panel-encabezado">
+                        <h2 id="titulo-margen">Margen</h2>
+                    </div>
+
+                    @if (margen == null)
+                    {
+                        <div class="panel-cuerpo text-body-secondary">
+                            Este presupuesto no tiene un margen registrado.
+                        </div>
+                    }
+                    else
+                    {
+                        @* Un dato debajo del otro: el margen se muestra con todos sus decimales y en
+                           dos columnas angostas el número quedaba partido. *@
+                        <dl class="datos-compactos mb-0">
+                            <div class="dato">
+                                <dt>Porcentaje</dt>
+                                <dd class="num">
+                                    @if (margen.PorcentajeMargen.HasValue)
+                                    {
+                                        @(FormatearNumero(margen.PorcentajeMargen.Value) + "%")
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">Sin informar</span>
+                                    }
+                                </dd>
+                            </div>
+                            <div class="dato">
+                                <dt>Se calcula sobre</dt>
+                                <dd>
+                                    <ul class="list-unstyled mb-0">
+                                        @foreach (TipoBaseMargenDto tipo in Model.SubtotalesPorTipo)
+                                        {
+                                            if (margen.TiposBaseMargen.Contains(tipo.TipoId))
+                                            {
+                                                <li>@tipo.Nombre</li>
+                                            }
+                                        }
+                                    </ul>
+                                </dd>
+                            </div>
+                            <div class="dato">
+                                <dt>Margen calculado</dt>
+                                <dd class="num">
+                                    @if (margen.Subtotal.HasValue)
+                                    {
+                                        @* RF-27: el margen siempre se expresa en pesos uruguayos. *@
+                                        @FormatearImporte(Moneda.UYU, margen.Subtotal.Value)
+                                    }
+                                    else
+                                    {
+                                        <span class="sin-dato">No disponible</span>
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
+                    }
+                </section>
+            </div>
+        </div>
+
+        @* RF-29: los dos totales representan el mismo presupuesto en cada moneda. Si no se pueden
+           calcular no mostramos ningún número, para que nada parezca un importe definitivo. *@
+        <section class="panel mb-4" aria-labelledby="titulo-totales">
+            <div class="panel-encabezado">
+                <h2 id="titulo-totales">Totales del presupuesto</h2>
+            </div>
+
+            <dl class="datos-generales mb-0">
+                <div class="dato">
+                    <dt>Total en pesos uruguayos</dt>
+                    <dd class="num fs-4">
+                        @if (Model.TotalUYU.HasValue)
+                        {
+                            @("UYU " + Model.TotalUYU.Value.ToString("N2", cultura))
+                        }
+                        else
+                        {
+                            <span class="sin-dato">No disponible</span>
+                        }
+                    </dd>
+                </div>
+                <div class="dato">
+                    <dt>Total en dólares</dt>
+                    <dd class="num fs-4">
+                        @if (Model.TotalUSD.HasValue)
+                        {
+                            @("USD " + Model.TotalUSD.Value.ToString("N2", cultura))
+                        }
+                        else
+                        {
+                            <span class="sin-dato">No disponible</span>
+                        }
+                    </dd>
+                </div>
+            </dl>
+
+            @if (Model.CotizacionUtilizada != null)
+            {
+                <div class="panel-pie small text-body-secondary">
+                    <p class="mb-1">
+                        <strong>Cotización utilizada:</strong>
+                        @FormatearNumero(Model.CotizacionUtilizada.Valor) UYU/USD
+                    </p>
+
+                    <p class="mb-1">
+                        <strong>Fecha de publicación:</strong>
+                        @Model.CotizacionUtilizada.FechaPublicacion.ToString("dd/MM/yyyy")
+                    </p>
+
+                    <p class="mb-1">
+                        Fuente de cotizaciones: BCU —
+                        Datos de
+                        <a href="https://datosuruguay.com/dolar">
+                            datosUruguay.com
+                        </a>.
+                    </p>
+
+                    <p class="mb-0">
+                        Los totales se calculan al abrir el resumen y todavía no están confirmados.
+                    </p>
+                </div>
+            }
+        </section>
+    }
+
+    @* Volver no guarda ni descarta nada, y no cambia el estado del presupuesto (US-013). Solo
+       decimos «Volver a editar» cuando el estado y los permisos lo permiten. *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        @if (Model.PuedeEditar && Model.TieneCambiosPendientes)
+        {
+            <a asp-action="Index" asp-route-id="@Model.PresupuestoId" asp-route-esperabaCambiosPendientes="true"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Volver a editar
+            </a>
+        }
+        else if (Model.PuedeEditar)
+        {
+            <a asp-action="Index" asp-route-id="@Model.PresupuestoId" class="btn btn-outline-secondary">
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Volver a editar
+            </a>
+        }
+        else
+        {
+            <a asp-action="Index" asp-route-id="@Model.PresupuestoId" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al presupuesto
+            </a>
+        }
+
+        <a asp-controller="Presupuestos" asp-action="Index" class="btn btn-link text-decoration-none">
+            Volver al listado
+        </a>
+    </div>
+</div>
