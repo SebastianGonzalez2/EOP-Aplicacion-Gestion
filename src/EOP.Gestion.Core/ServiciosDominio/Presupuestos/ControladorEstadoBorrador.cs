@@ -116,6 +116,9 @@ public static class ControladorEstadoBorrador
                     MensajesBorradorPresupuesto.CambiosDescartadosEnOtraPestana);
             }
 
+            // Ya le vamos a avisar de la pérdida: la marca cumplió su función (se avisa una vez).
+            almacenBorrador.QuitarMarcaDeCambiosPendientes(presupuestoId, usuarioId);
+
             return new ResultadoVerificacionBorrador(
                 null,
                 false,
@@ -165,6 +168,10 @@ public static class ControladorEstadoBorrador
         {
             return null;
         }
+
+        // De acá en adelante siempre devolvemos un aviso, así que quitamos la marca para que no
+        // se repita en la próxima visita.
+        almacenBorrador.QuitarMarcaDeCambiosPendientes(presupuestoId, usuarioId);
 
         string? huellaPersistida = await repositorio.ObtenerHuellaPersistidaAsync(
             presupuestoId, cancellationToken);

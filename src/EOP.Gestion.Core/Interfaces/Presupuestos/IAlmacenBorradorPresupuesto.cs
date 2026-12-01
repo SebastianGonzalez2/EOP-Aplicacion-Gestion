@@ -24,6 +24,14 @@ public interface IAlmacenBorradorPresupuesto
 
     bool TieneCambiosPendientes(int presupuestoId, int usuarioId);
 
+    // S3-T27-01: además del borrador, el almacén deja una marca que sobrevive si se pierde el
+    // almacenamiento temporal. Guardar la pone y Eliminar la quita. Si hay marca pero ya no hay
+    // borrador, el usuario tenía cambios que se perdieron y hay que avisarle (US-003).
+    bool QuedoMarcaDeCambiosPendientes(int presupuestoId, int usuarioId);
+
+    // Se usa después de avisar, para no repetir el mismo aviso en cada visita.
+    void QuitarMarcaDeCambiosPendientes(int presupuestoId, int usuarioId);
+
     // Registra en la sesión la última huella persistida en SQL Server para ese presupuesto.
     // Permite diferenciar si un borrador desapareció porque otra pestaña de la misma sesión lo
     // guardó, o porque se perdió el almacenamiento temporal.
