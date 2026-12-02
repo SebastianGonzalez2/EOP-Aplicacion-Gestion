@@ -220,8 +220,33 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
     // - Verificamos la huella del estado base para detectar ediciones concurrentes sin pisar datos.
     // - Nunca modificamos Presupuestos ni el catálogo (Materiales, MaterialProveedores, Proveedores).
     // - Nunca tocamos filas persistidas que no fueron modificadas, preservando sus valores históricos.
-    public async Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
+    // S3-T23: la única excepción a «nunca modificamos Presupuestos» son los datos de la
+    // confirmación. Si el guardado cambia conceptos de un presupuesto ya confirmado, se marca la
+    // confirmación como desactualizada. El estado, el código y los demás datos no se tocan.
+    public Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
         BorradorPresupuestoDto borrador,
+        Usuario usuario,
+        CancellationToken cancellationToken)
+    {
+        return PersistirAsync(borrador, null, usuario, cancellationToken);
+    }
+
+    // S3-T23 (US-013, RF-31): guarda los cambios pendientes (si los hay) y la confirmación.
+    public Task<ResultadoPersistenciaBorrador> ConfirmarDatosSiPuedeEditarAsync(
+        BorradorPresupuestoDto borrador,
+        DatosConfirmacionPresupuesto datosConfirmacion,
+        Usuario usuario,
+        CancellationToken cancellationToken)
+    {
+        return PersistirAsync(borrador, datosConfirmacion, usuario, cancellationToken);
+    }
+
+    // Guardar y confirmar comparten este método para no repetir las comprobaciones: la única
+    // diferencia es que al confirmar llegan además los datos económicos a conservar.
+    // Si algo falla antes del Commit, la transacción se deshace entera.
+    private async Task<ResultadoPersistenciaBorrador> PersistirAsync(
+        BorradorPresupuestoDto borrador,
+        DatosConfirmacionPresupuesto? datosConfirmacion,
         Usuario usuario,
         CancellationToken cancellationToken)
     {
@@ -279,7 +304,8 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.ConflictoConcurrencia);
         }
 
-        if (!borrador.TieneCambiosPendientes)
+        // Al confirmar seguimos aunque no haya cambios: igual hay que guardar la confirmación.
+        if (!borrador.TieneCambiosPendientes && datosConfirmacion == null)
         {
             return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.SinCambios, huellaActual);
         }
@@ -521,6 +547,31 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         // Calculamos la huella del estado recién guardado dentro de la misma transacción bloqueada.
         string nuevaHuella = await CalcularHuellaActualEnBaseAsync(borrador.PresupuestoId, cancellationToken);
 
+        bool cambiaronLosConceptos = !string.Equals(nuevaHuella, huellaActual, StringComparison.Ordinal);
+
+        if (datosConfirmacion != null || cambiaronLosConceptos)
+        {
+            // La fila se leyó sin seguimiento. Con Attach, EF Core empieza a seguirla y al
+            // guardar actualiza solamente las columnas que cambiemos de acá en adelante.
+            _contexto.Presupuestos.Attach(presupuesto);
+
+            if (datosConfirmacion != null)
+            {
+                presupuesto.ConfirmarDatosEconomicos(
+                    datosConfirmacion.TotalUYU,
+                    datosConfirmacion.TotalUSD,
+                    datosConfirmacion.Cotizacion,
+                    datosConfirmacion.FechaCotizacion,
+                    datosConfirmacion.FechaConfirmacionUtc);
+            }
+            else
+            {
+                presupuesto.MarcarConfirmacionDesactualizada();
+            }
+
+            await _contexto.SaveChangesAsync(cancellationToken);
+        }
+
         await transaccion.CommitAsync(cancellationToken);
         return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.Guardado, nuevaHuella);
     }
@@ -556,6 +607,7 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
 
     // Bloquea la fila del presupuesto durante la transacción con UPDLOCK y sin seguimiento
     // (AsNoTracking): serializa guardados simultáneos y garantiza que nunca se altere el presupuesto.
+    // S3-T23: lo único que después se puede escribir en esta fila son los datos de la confirmación.
     private Task<Presupuesto?> ObtenerPresupuestoBloqueadoAsync(
         int presupuestoId, CancellationToken cancellationToken)
     {

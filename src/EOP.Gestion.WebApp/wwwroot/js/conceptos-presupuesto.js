@@ -33,6 +33,36 @@ if (formularioGuardarBorrador) {
     });
 }
 
+// S3-T23 (RNF-20): mientras el servidor confirma los datos del presupuesto, deshabilitamos el
+// botón y mostramos el indicador de progreso para que no se pueda confirmar dos veces.
+const formularioConfirmarDatos = document.getElementById("formulario-confirmar-datos");
+if (formularioConfirmarDatos) {
+    formularioConfirmarDatos.addEventListener("submit", (evento) => {
+        const botonConfirmar = formularioConfirmarDatos.querySelector("button[type=submit]");
+        if (!botonConfirmar || botonConfirmar.disabled) {
+            evento.preventDefault();
+            return;
+        }
+
+        botonConfirmar.disabled = true;
+
+        const icono = botonConfirmar.querySelector("[data-icono-confirmar]");
+        if (icono) {
+            icono.classList.add("d-none");
+        }
+
+        const indicador = botonConfirmar.querySelector(".spinner-border");
+        if (indicador) {
+            indicador.classList.remove("d-none");
+        }
+
+        const texto = botonConfirmar.querySelector("[data-texto-guardar]");
+        if (texto) {
+            texto.textContent = "Confirmando…";
+        }
+    });
+}
+
 // S3-T15 (RNF-20): al confirmar el descarte, bloqueamos los botones del diálogo y mostramos el
 // indicador de progreso para que no se pueda confirmar dos veces.
 const formularioDescartarCambios = document.getElementById("formulario-descartar-cambios");

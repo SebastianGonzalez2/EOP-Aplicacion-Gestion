@@ -279,8 +279,21 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<bool>("ConfirmacionDesactualizada")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("CotizacionConfirmada")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
                     b.Property<int>("Estado")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("FechaConfirmacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("FechaCotizacionConfirmada")
+                        .HasColumnType("date");
 
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
@@ -302,6 +315,14 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("TipoProyectoId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("TotalUSDConfirmado")
+                        .HasPrecision(38, 2)
+                        .HasColumnType("decimal(38,2)");
+
+                    b.Property<decimal?>("TotalUYUConfirmado")
+                        .HasPrecision(38, 2)
+                        .HasColumnType("decimal(38,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteId");
@@ -320,7 +341,11 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         {
                             t.HasCheckConstraint("CK_Presupuestos_CodigoNoVacio", "TRIM([Codigo]) <> ''");
 
+                            t.HasCheckConstraint("CK_Presupuestos_ConfirmacionCompleta", "([FechaConfirmacion] IS NULL AND [TotalUYUConfirmado] IS NULL AND [TotalUSDConfirmado] IS NULL AND [CotizacionConfirmada] IS NULL AND [FechaCotizacionConfirmada] IS NULL AND [ConfirmacionDesactualizada] = 0) OR ([FechaConfirmacion] IS NOT NULL AND [TotalUYUConfirmado] IS NOT NULL AND [TotalUSDConfirmado] IS NOT NULL AND [CotizacionConfirmada] IS NOT NULL AND [FechaCotizacionConfirmada] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Presupuestos_CorrelativoDeCuatroCifras", "[NumeroCorrelativo] BETWEEN 1 AND 9999");
+
+                            t.HasCheckConstraint("CK_Presupuestos_CotizacionConfirmadaPositiva", "[CotizacionConfirmada] IS NULL OR [CotizacionConfirmada] > 0");
 
                             t.HasCheckConstraint("CK_Presupuestos_EstadoValido", "[Estado] IN (1, 2, 3, 4, 5, 6, 7, 8)");
 

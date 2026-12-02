@@ -35,5 +35,64 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
 
         // Momento en que se creó. El AAAAMMDD del código sale de esta fecha.
         public DateTime FechaCreacion { get; set; }
+
+        // S3-T23 (RF-29, RF-31): la «foto» de los datos económicos que el usuario confirmó.
+        // Son anulables porque un borrador todavía no confirmado no tiene ninguno de estos valores.
+        // Una vez guardados no se recalculan solos, aunque mañana cambie la cotización:
+        // solo se reemplazan cuando alguien vuelve a confirmar.
+        public decimal? TotalUYUConfirmado { get; private set; }
+
+        public decimal? TotalUSDConfirmado { get; private set; }
+
+        // La cotización UYU/USD con la que se calcularon esos dos totales.
+        public decimal? CotizacionConfirmada { get; private set; }
+
+        // El día en que el BCU publicó esa cotización (no el día en que la usamos).
+        public DateOnly? FechaCotizacionConfirmada { get; private set; }
+
+        // Momento de la confirmación, en UTC como todas las fechas del sistema.
+        public DateTime? FechaConfirmacion { get; private set; }
+
+        // Queda en true si después de confirmar se guardaron cambios en los conceptos. Los valores
+        // confirmados se conservan, pero hay que confirmar de nuevo para que vuelvan a estar al día.
+        public bool ConfirmacionDesactualizada { get; private set; }
+
+        public bool TieneDatosConfirmados
+        {
+            get { return FechaConfirmacion.HasValue; }
+        }
+
+        // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.
+        // No toca el estado del presupuesto, porque confirmar no lo envía a revisión (RF-31).
+        public void ConfirmarDatosEconomicos(
+            decimal totalUYU,
+            decimal totalUSD,
+            decimal cotizacion,
+            DateOnly fechaCotizacion,
+            DateTime fechaConfirmacionUtc)
+        {
+            if (cotizacion <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(cotizacion), "La cotización confirmada tiene que ser mayor que cero.");
+            }
+
+            TotalUYUConfirmado = totalUYU;
+            TotalUSDConfirmado = totalUSD;
+            CotizacionConfirmada = cotizacion;
+            FechaCotizacionConfirmada = fechaCotizacion;
+            FechaConfirmacion = fechaConfirmacionUtc;
+            ConfirmacionDesactualizada = false;
+        }
+
+        // Se llama cuando se guardan cambios en los conceptos. Si nunca se confirmó nada,
+        // no hay nada que pueda quedar desactualizado.
+        public void MarcarConfirmacionDesactualizada()
+        {
+            if (TieneDatosConfirmados)
+            {
+                ConfirmacionDesactualizada = true;
+            }
+        }
     }
 }

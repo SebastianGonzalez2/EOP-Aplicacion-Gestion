@@ -198,43 +198,10 @@ public class GuardarBorradorPresupuesto
                 await _almacenBorrador.ConfirmarAsync(cancellationToken);
                 return ResultadoAccionGuardarBorrador.Exito(huboCambiosGuardados: false);
 
-            case ResultadoGuardarBorrador.EdicionNoPermitida:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.EdicionNoPermitida,
-                    "El presupuesto ya no está disponible para edición.");
-
-            case ResultadoGuardarBorrador.DatosInvalidos:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.DatosInvalidos,
-                    "Alguno de los conceptos pendientes contiene datos inválidos. Revisá la tabla antes de guardar.");
-
-            case ResultadoGuardarBorrador.ReferenciaInexistente:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.ReferenciaInexistente,
-                    "Una de las referencias de material seleccionadas ya no existe en el catálogo. Revisá las filas antes de guardar.");
-
-            case ResultadoGuardarBorrador.ReferenciaDuplicada:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.ReferenciaDuplicada,
-                    "Ese material y proveedor ya están en el presupuesto. Conservá la fila existente o seleccioná otra referencia.");
-
-            case ResultadoGuardarBorrador.MargenExistente:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.MargenExistente,
-                    "Este presupuesto ya tiene un margen registrado.");
-
-            case ResultadoGuardarBorrador.TiposBaseMargenNoDisponibles:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.TiposBaseMargenNoDisponibles,
-                    "Seleccioná tipos de concepto que estén presentes en el presupuesto.");
-
-            case ResultadoGuardarBorrador.ConflictoConcurrencia:
-                return ResultadoAccionGuardarBorrador.Error(
-                    ResultadoGuardarBorrador.ConflictoConcurrencia,
-                    MensajesBorradorPresupuesto.PresupuestoModificadoConPendientesConservados);
-
             default:
-                throw new InvalidOperationException("El repositorio devolvió un resultado desconocido.");
+                return ResultadoAccionGuardarBorrador.Error(
+                    persistencia.Estado,
+                    MensajesBorradorPresupuesto.ObtenerMensajeDeRechazo(persistencia.Estado));
         }
     }
 }

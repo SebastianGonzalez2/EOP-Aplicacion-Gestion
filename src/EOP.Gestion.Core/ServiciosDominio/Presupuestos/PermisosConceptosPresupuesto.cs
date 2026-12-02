@@ -21,4 +21,23 @@ public static class PermisosConceptosPresupuesto
 
         return usuario.Rol is RolUsuario.Supervisor or RolUsuario.Administrador;
     }
+
+    // S3-T21 (US-013, RF-73): el resumen lo pueden consultar el Operador responsable del
+    // presupuesto, el Supervisor y el Administrador. Acá no miramos el estado porque consultar
+    // no modifica nada; para volver a editar sigue mandando PuedeEditar.
+    public static bool PuedeConsultarResumen(Presupuesto presupuesto, Usuario usuario)
+    {
+        if (!usuario.Activo)
+        {
+            return false;
+        }
+
+        if (usuario.Rol == RolUsuario.Operador)
+        {
+            return usuario.Id == presupuesto.ResponsableId;
+        }
+
+        return usuario.Rol == RolUsuario.Supervisor
+            || usuario.Rol == RolUsuario.Administrador;
+    }
 }

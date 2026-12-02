@@ -1,0 +1,43 @@
+@using EOP.Gestion.Core.Comun
+@model EOP.Gestion.Core.DTOs.Presupuestos.PresupuestoDetalleDto
+
+@* Información general del presupuesto (US-001). Son los mismos datos que mostraba la pantalla de
+   detalle, ahora en una tarjeta compacta: en pantallas anchas van en una fila y en un
+   celular se acomodan de a dos o de a uno (RNF-14). Se muestran sin modificarlos. *@
+<section class="panel mb-4" aria-labelledby="titulo-informacion-general">
+    <h2 id="titulo-informacion-general" class="visually-hidden">Información general</h2>
+    <dl class="datos-generales datos-compactos mb-0">
+        <div class="dato">
+            <dt>Código del presupuesto</dt>
+            <dd class="text-break">@Model.Codigo</dd>
+        </div>
+        <div class="dato">
+            <dt>Nombre del proyecto</dt>
+            <dd>@Model.NombreProyecto</dd>
+        </div>
+        <div class="dato">
+            <dt>Cliente</dt>
+            <dd>@Model.NombreCliente</dd>
+        </div>
+        <div class="dato">
+            <dt>Tipo de proyecto</dt>
+            <dd>@Model.NombreTipoProyecto</dd>
+        </div>
+        <div class="dato">
+            <dt>Responsable</dt>
+            <dd>@Model.NombreResponsable</dd>
+        </div>
+        <div class="dato">
+            <dt>Fecha de creación</dt>
+            <dd class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(Model.FechaCreacion).ToString("dd/MM/yyyy")</dd>
+        </div>
+        <div class="dato">
+            <dt>Plazo de vigencia</dt>
+            <dd class="num">@Model.PlazoVigenciaDias días</dd>
+        </div>
+        <div class="dato">
+            <dt>Estado actual</dt>
+            <dd><partial name="_EtiquetaEstadoPresupuesto" model="Model.Estado" /></dd>
+        </div>
+    </dl>
+</section>

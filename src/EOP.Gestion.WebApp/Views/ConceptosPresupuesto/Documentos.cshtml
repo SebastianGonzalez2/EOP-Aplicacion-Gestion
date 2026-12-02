@@ -1,0 +1,94 @@
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.DocumentosPresupuestoViewModel
+
+@{
+    ViewData["Title"] = "Documentos del presupuesto";
+    var informacion = Model.Informacion;
+
+    // cambios-pendientes.js lee este texto para saber si hay cambios sin guardar.
+    string indicadorPendientes = "false";
+
+    if (Model.TieneCambiosPendientes)
+    {
+        indicadorPendientes = "true";
+    }
+}
+
+@* S3-T23 (US-013, RF-31): sección Documentos del presupuesto, a la que se llega al confirmar los
+   datos. Por ahora muestra lo confirmado: generar el Excel (US-014) y cargar la propuesta en PDF
+   (US-016) son tareas posteriores, así que todavía no hay acciones sobre documentos. *@
+
+<div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
+    <nav aria-label="Ruta de navegación">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Presupuestos" asp-action="Index">Presupuestos</a></li>
+            <li class="breadcrumb-item">
+                <a asp-action="Index" asp-route-id="@Model.PresupuestoId"
+                   asp-route-esperabaCambiosPendientes="@indicadorPendientes">@informacion.Codigo</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Documentos</li>
+        </ol>
+    </nav>
+
+    <div class="encabezado">
+        <div class="encabezado-presupuesto">
+            <h1>Documentos del presupuesto</h1>
+            <p class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-break">@informacion.NombreProyecto · Código: @informacion.Codigo</span>
+                <partial name="_EtiquetaEstadoPresupuesto" model="informacion.Estado" />
+            </p>
+        </div>
+    </div>
+
+    <partial name="_Mensajes" />
+
+    <partial name="_EtapasPresupuesto" model="3" />
+
+    <partial name="_InformacionGeneralPresupuesto" model="informacion" />
+
+    @if (Model.TieneCambiosPendientes)
+    {
+        <partial name="_IndicadorCambiosSinGuardar" />
+    }
+
+    <partial name="_DatosConfirmados" model="Model.DatosConfirmados" />
+
+    <section class="panel mb-4" aria-labelledby="titulo-documentos">
+        <div class="panel-encabezado">
+            <h2 id="titulo-documentos">Documentos</h2>
+        </div>
+
+        <div class="sin-resultados" role="status">
+            <i class="bi bi-file-earmark" aria-hidden="true"></i>
+            <h2>Todavía no hay documentos disponibles</h2>
+            <p>La planilla Excel y la propuesta comercial en PDF se incorporan en próximas entregas.</p>
+        </div>
+
+        <div class="panel-pie small text-body-secondary">
+            La propuesta comercial se prepara fuera del sistema y tiene que reflejar los valores confirmados.
+        </div>
+    </section>
+
+    @* RF-31: mientras el presupuesto sea editable se puede volver, cambiar datos y confirmar de nuevo. *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Resumen" asp-route-id="@Model.PresupuestoId"
+               asp-route-esperabaCambiosPendientes="@indicadorPendientes"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al resumen
+            </a>
+
+            @if (Model.PuedeEditar)
+            {
+                <a asp-action="Index" asp-route-id="@Model.PresupuestoId"
+                   asp-route-esperabaCambiosPendientes="@indicadorPendientes"
+                   class="btn btn-outline-secondary">
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Volver a editar
+                </a>
+            }
+        </div>
+
+        <a asp-controller="Presupuestos" asp-action="Index" class="btn btn-link text-decoration-none">
+            Volver al listado
+        </a>
+    </div>
+</div>

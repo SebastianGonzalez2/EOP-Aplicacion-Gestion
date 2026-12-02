@@ -29,6 +29,20 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
             // IsRequired solo prohíbe NULL, así que un texto vacío entraría igual.
             tabla.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
             tabla.HasCheckConstraint("CK_Presupuestos_CodigoNoVacio", "TRIM([Codigo]) <> ''");
+
+            // S3-T23 (RF-31): una confirmación tiene los cinco datos o no tiene ninguno. Y solo
+            // puede estar desactualizado algo que alguna vez se confirmó.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_ConfirmacionCompleta",
+                "([FechaConfirmacion] IS NULL AND [TotalUYUConfirmado] IS NULL AND [TotalUSDConfirmado] IS NULL " +
+                "AND [CotizacionConfirmada] IS NULL AND [FechaCotizacionConfirmada] IS NULL AND [ConfirmacionDesactualizada] = 0) " +
+                "OR ([FechaConfirmacion] IS NOT NULL AND [TotalUYUConfirmado] IS NOT NULL AND [TotalUSDConfirmado] IS NOT NULL " +
+                "AND [CotizacionConfirmada] IS NOT NULL AND [FechaCotizacionConfirmada] IS NOT NULL)");
+
+            // RF-29: la cotización utilizada es estrictamente mayor que cero.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_CotizacionConfirmadaPositiva",
+                "[CotizacionConfirmada] IS NULL OR [CotizacionConfirmada] > 0");
         });
 
         builder.HasKey(p => p.Id);
@@ -68,6 +82,21 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
 
         builder.Property(p => p.FechaCreacion)
             .IsRequired();
+
+        // Los totales confirmados ya vienen redondeados a dos decimales (RF-29). Usamos la
+        // precisión máxima porque la suma de muchos conceptos puede ser un número muy grande.
+        builder.Property(p => p.TotalUYUConfirmado)
+            .HasPrecision(38, 2);
+
+        builder.Property(p => p.TotalUSDConfirmado)
+            .HasPrecision(38, 2);
+
+        // La cotización se conserva sin redondear: misma precisión que los precios.
+        builder.Property(p => p.CotizacionConfirmada)
+            .HasPrecision(28, 10);
+
+        // Es una propiedad calculada a partir de FechaConfirmacion: no tiene columna propia.
+        builder.Ignore(p => p.TieneDatosConfirmados);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de
         // proyecto que tenga presupuestos. (Clientes y usuarios de todas formas se inactivan.)
