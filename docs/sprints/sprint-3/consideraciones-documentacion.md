@@ -194,3 +194,15 @@ En la etapa 1, Elaboración del presupuesto, la última columna de la tabla de c
 - **La guía de diseño dice otra cosa.** La [sección 13.2](../../diseno-visual/diseno-visual.md) define `.col-acciones` como fija a la derecha e indica que en pantallas más chicas sigue a la vista. La corrección tiene que registrar en la guía la excepción acordada.
 - **La clase es compartida.** `.col-acciones` (`wwwroot/css/site.css`) también se usa en el listado de usuarios y en el selector de materiales. La observación se refiere solo a la tabla de conceptos de Elaboración (`Views/ConceptosPresupuesto/Index.cshtml`).
 - **Corte entre tablet y computadora.** El corte existente que cambia la distribución general es 992 px. Con ese valor, una tablet apaisada de 992 px o más se comporta como computadora; hay que confirmarlo al probar.
+
+## 8. Incorporación de una tarea adicional — Edición de conceptos del presupuesto
+
+**Fecha:** 02/12/2026  
+**Tarea:** [S3-T37 — Completar edición y eliminación de conceptos del presupuesto](https://trello.com/c/lMvzVpnQ).  
+**Estado:** incorporación autorizada por Sebastián; implementación y pruebas en curso.
+
+Al documentar las pruebas del Sprint 3 (S3-T33), nos dimos cuenta de que podíamos agregar conceptos al presupuesto, pero no editar o eliminar las filas ya cargadas ni cambiar el porcentaje o la base de un margen existente (CP-S3-131 y CP-S3-132). Esto dificultaba corregir un presupuesto y comprobar el recálculo automático previsto en RF-030 y US-012.
+
+Por eso decidimos agregar la tarea S3-T37 para completar la edición de conceptos y márgenes, permitir eliminar filas y actualizar automáticamente los importes. Aunque la edición y eliminación de filas también aparece en el Sprint 6 dentro del flujo de IA, acordamos completar estas operaciones ahora para que la elaboración manual del presupuesto quede funcional. El análisis mediante IA sigue previsto para el Sprint 6.
+
+Al documentar el cierre del sprint, registrar la incorporación de esta tarea al cronograma y sus resultados una vez que se hayan verificado la implementación y las pruebas. No darla por terminada antes de esa verificación.
