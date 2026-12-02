@@ -29,7 +29,7 @@ namespace EOP.Gestion.Tests.Integracion;
 //   Margen 10% sobre Material y Mano de obra = (25 x 40 + 1000) x 10% = UYU 200
 //   Total UYU = 1200 + 125 x 40 = 6200      Total USD = 125 + 1200 / 40 = 155
 // Con un traslado pendiente de UYU 500:   total UYU 6700 y total USD 167,50.
-public class ConfirmarDatosSqlServerTests : IAsyncLifetime
+public partial class ConfirmarDatosSqlServerTests : IAsyncLifetime
 {
     private readonly string _cadenaConexion = ServidorSqlDePrueba.CrearCadenaParaBaseNueva();
     private readonly ProveedorDatosUruguaySimulado _datosUruguay = new();

@@ -170,3 +170,27 @@ RF-031 dice que los valores confirmados se conservan hasta una nueva confirmaci�
 - **Vigencia del PDF comercial (RF-044).** Todavía no existe el PDF en el sistema. Quedan guardadas la fecha de confirmación y la marca de confirmación desactualizada. US-016 deberá definir cómo determina la vigencia, teniendo en cuenta que volver a confirmar actualiza esa fecha y borra la marca. RF-044 habla de datos «modificados» y RF-031 de datos «modificados y confirmados»: conviene precisar cuál de los dos criterios deja desactualizado el PDF. El escenario «PDF comercial desactualizado» de US-013 no se puede probar de punta a punta hasta entonces.
 - US-013 y US-016 se declaran dependencia una de la otra.
 - Se mantiene pendiente la diferencia entre RF-029 y `AGENTS.md` sobre guardar sin cotización ([decisiones del Sprint 3](decisiones-tecnicas-y-dependencias.md), 4.4). S3-T23 siguió RF-029: permite guardar el borrador e impide confirmar.
+
+## 7. Corrección visual pendiente — Columna de acciones en Elaboración
+
+**Fecha:** 02/12/2026  
+**Origen:** observación de las pruebas manuales de [S3-T30](s3-t30-qa-resumen-confirmacion.md).  
+**Estado:** pendiente. Se corrige en una rama independiente; no se modificó código en S3-T30.
+
+### 7.1. Problema
+
+En la etapa 1, Elaboración del presupuesto, la última columna de la tabla de conceptos (acciones, con el botón «Cambiar material») queda fija a la derecha. En celulares y tablets, al desplazar la tabla, ocupa una parte excesiva del espacio disponible.
+
+### 7.2. Comportamiento deseado
+
+- En celulares y tablets, la columna de acciones se desplaza junto con las demás.
+- En computadora se conserva el comportamiento actual.
+- Todas las acciones siguen disponibles.
+- Se respetan la guía de diseño visual y los breakpoints existentes.
+- No se modifican la lógica de negocio ni las reglas del presupuesto.
+
+### 7.3. A tener en cuenta al corregir
+
+- **La guía de diseño dice otra cosa.** La [sección 13.2](../../diseno-visual/diseno-visual.md) define `.col-acciones` como fija a la derecha e indica que en pantallas más chicas sigue a la vista. La corrección tiene que registrar en la guía la excepción acordada.
+- **La clase es compartida.** `.col-acciones` (`wwwroot/css/site.css`) también se usa en el listado de usuarios y en el selector de materiales. La observación se refiere solo a la tabla de conceptos de Elaboración (`Views/ConceptosPresupuesto/Index.cshtml`).
+- **Corte entre tablet y computadora.** El corte existente que cambia la distribución general es 992 px. Con ese valor, una tablet apaisada de 992 px o más se comporta como computadora; hay que confirmarlo al probar.
