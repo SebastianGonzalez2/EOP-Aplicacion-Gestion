@@ -34,6 +34,9 @@ public class ConceptosPresupuestoController : Controller
     private readonly CambiarProveedorDeConcepto _cambiarProveedor;
     private readonly ActualizarReferenciaDeConcepto _actualizarReferencia;
     private readonly RegistrarMargen _registrarMargen;
+    private readonly EditarConcepto _editarConcepto;
+    private readonly EditarMargen _editarMargen;
+    private readonly EliminarConcepto _eliminarConcepto;
     private readonly CalcularTotalesPresupuesto _calcularTotales;
     private readonly GuardarBorradorPresupuesto _guardarBorrador;
     private readonly DescartarCambiosPresupuesto _descartarCambios;
@@ -53,6 +56,9 @@ public class ConceptosPresupuestoController : Controller
         CambiarProveedorDeConcepto cambiarProveedor,
         ActualizarReferenciaDeConcepto actualizarReferencia,
         RegistrarMargen registrarMargen,
+        EditarConcepto editarConcepto,
+        EditarMargen editarMargen,
+        EliminarConcepto eliminarConcepto,
         GuardarBorradorPresupuesto guardarBorrador,
         DescartarCambiosPresupuesto descartarCambios,
         CalcularTotalesPresupuesto calcularTotales,
@@ -71,6 +77,9 @@ public class ConceptosPresupuestoController : Controller
         _cambiarProveedor = cambiarProveedor;
         _actualizarReferencia = actualizarReferencia;
         _registrarMargen = registrarMargen;
+        _editarConcepto = editarConcepto;
+        _editarMargen = editarMargen;
+        _eliminarConcepto = eliminarConcepto;
         _guardarBorrador = guardarBorrador;
         _descartarCambios = descartarCambios;
         _calcularTotales = calcularTotales;
@@ -383,11 +392,11 @@ public class ConceptosPresupuestoController : Controller
             }
         }
 
+        var contextoEdicion = new ContextoEdicionBorrador(
+            esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
+
         if (ModelState.IsValid)
         {
-            var contextoEdicion = new ContextoEdicionBorrador(
-                esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
-
             string? error;
 
             if (entrada.TipoId == TipoConcepto.MargenId)
@@ -445,6 +454,15 @@ public class ConceptosPresupuestoController : Controller
             ModelState.AddModelError(string.Empty, error);
         }
 
+        string? conflicto = await ObtenerConflictoDeEdicionAsync(
+            id, usuario.Id, contextoEdicion, cancellationToken);
+
+        if (conflicto != null)
+        {
+            TempData["MensajeError"] = conflicto;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
         // Volvemos a mostrar la pantalla con el modal «Agregar concepto» abierto y con lo que el
         // usuario escribió, así corrige el error sin tener que cargar todo de nuevo.
         return View(
@@ -453,7 +471,196 @@ public class ConceptosPresupuestoController : Controller
                 presupuesto,
                 usuario,
                 entrada,
-                cancellationToken));
+                cancellationToken,
+                contextoOriginal: contextoEdicion));
+    }
+
+    // S3-T37 (RF-30, US-012): edita una fila que ya está en el presupuesto. El cambio queda pendiente
+    // en el borrador hasta «Guardar borrador». Los importes no viajan: cuando la pantalla se vuelve a
+    // cargar, los subtotales, el margen y los totales se calculan con las filas actuales.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> EditarConcepto(
+        int id,
+        EdicionConceptoViewModel edicion,
+        bool esperabaCambiosPendientes,
+        int versionBorrador,
+        string? huellaEstadoBase,
+        string? borradorId,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        // Leemos la fila solo para saber qué campos interpretar según su tipo. Si no está, seguimos
+        // igual: el caso de uso informa el motivo (por ejemplo, que otra pestaña cambió el borrador).
+        (FilaConceptoDto? fila, _) = await ObtenerFilaYEstadoAsync(
+            id, edicion.ConceptoId, usuario.Id, cancellationToken);
+
+        bool esMargen = fila != null && fila.TipoId == TipoConcepto.MargenId;
+
+        decimal? cantidad = null;
+        decimal? importe = null;
+        decimal? porcentajeMargen = null;
+
+        if (esMargen)
+        {
+            if (!ConceptoManualViewModel.InterpretarDecimal(edicion.PorcentajeMargen, out porcentajeMargen))
+            {
+                ModelState.AddModelError("Edicion.PorcentajeMargen", "Ingresá un porcentaje válido.");
+            }
+        }
+        else if (fila != null && fila.TipoId == TipoConcepto.MaterialId)
+        {
+            if (!ConceptoManualViewModel.InterpretarDecimal(edicion.Cantidad, out cantidad))
+            {
+                ModelState.AddModelError(
+                    "Edicion.Cantidad", "Ingresá una cantidad válida con hasta 10 decimales.");
+            }
+        }
+        else if (fila != null)
+        {
+            if (!ConceptoManualViewModel.InterpretarDecimal(edicion.Importe, out importe))
+            {
+                ModelState.AddModelError(
+                    "Edicion.Importe", "Ingresá un importe válido con hasta 10 decimales.");
+            }
+        }
+
+        var contextoEdicion = new ContextoEdicionBorrador(
+            esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
+
+        if (ModelState.IsValid)
+        {
+            string? error;
+
+            if (esMargen)
+            {
+                error = await _editarMargen.EjecutarAsync(
+                    id, edicion.ConceptoId, porcentajeMargen, edicion.TiposBaseSeleccionados,
+                    usuario, cancellationToken, contextoEdicion);
+            }
+            else
+            {
+                var datos = new DatosEdicionConceptoDto(
+                    cantidad, edicion.Descripcion, importe, edicion.Moneda);
+
+                error = await _editarConcepto.EjecutarAsync(
+                    id, edicion.ConceptoId, datos, usuario, cancellationToken, contextoEdicion);
+            }
+
+            if (error == null)
+            {
+                if (esMargen)
+                {
+                    TempData["MensajeExito"] =
+                        "El margen se modificó en el borrador. Presioná Guardar borrador para confirmar los cambios.";
+                }
+                else
+                {
+                    TempData["MensajeExito"] =
+                        "El concepto se modificó en el borrador. Presioná Guardar borrador para confirmar los cambios.";
+                }
+
+                return RedirectToAction(nameof(Index), new { id });
+            }
+
+            // Sin la fila no hay nada para volver a editar: mostramos el estado real y el motivo.
+            if (fila == null || EsErrorDeEstadoBorrador(error))
+            {
+                TempData["MensajeError"] = error;
+                return RedirectToAction(nameof(Index), new { id });
+            }
+
+            ModelState.AddModelError(string.Empty, error);
+        }
+
+        string? conflicto = await ObtenerConflictoDeEdicionAsync(
+            id, usuario.Id, contextoEdicion, cancellationToken);
+
+        if (conflicto != null)
+        {
+            TempData["MensajeError"] = conflicto;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
+        // Volvemos a mostrar la pantalla con el modal «Editar concepto» abierto y con lo que el
+        // usuario escribió, así corrige sin cargar todo de nuevo.
+        return View(
+            nameof(Index),
+            await PrepararPantallaAsync(
+                presupuesto, usuario, new ConceptoManualViewModel(), cancellationToken, edicion, contextoEdicion));
+    }
+
+    // S3-T37: quita una fila del presupuesto. Se llega desde el diálogo de confirmación, que manda
+    // confirmar = true. Tampoco toca SQL Server hasta «Guardar borrador», ni el catálogo nunca.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> EliminarConcepto(
+        int id,
+        int conceptoId,
+        bool confirmar,
+        bool esperabaCambiosPendientes,
+        int versionBorrador,
+        string? huellaEstadoBase,
+        string? borradorId,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        var contextoEdicion = new ContextoEdicionBorrador(
+            esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
+
+        string? error = await _eliminarConcepto.EjecutarAsync(
+            id, conceptoId, confirmar, usuario, cancellationToken, contextoEdicion);
+
+        if (error != null)
+        {
+            TempData["MensajeError"] = error;
+        }
+        else if (conceptoId < 0)
+        {
+            // La fila todavía no estaba guardada, así que su eliminación no necesita guardarse.
+            TempData["MensajeExito"] = "El concepto se eliminó del borrador.";
+        }
+        else
+        {
+            TempData["MensajeExito"] =
+                "El concepto se eliminó del borrador. Presioná Guardar borrador para confirmar los cambios.";
+        }
+
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     // US-003 (RF-05): guardado explícito de los cambios pendientes del borrador.
@@ -715,11 +922,20 @@ public class ConceptosPresupuestoController : Controller
             return RedirectToAction(nameof(Index), new { id });
         }
 
+        string? conflicto = await ObtenerConflictoDeEdicionAsync(
+            id, usuario.Id, contextoEdicion, cancellationToken);
+
+        if (conflicto != null)
+        {
+            TempData["MensajeError"] = conflicto;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
         // materialId y referenciaId solo sirven para que el selector vuelva a mostrar lo que el
         // usuario había elegido. No deciden nada: el caso de uso ya rechazó esa selección.
         ModelState.AddModelError(string.Empty, error);
         return View(nameof(SeleccionarMaterial), await PrepararSeleccionAsync(
-            presupuesto, borrador, fila, materialId, referenciaId, cancellationToken));
+            presupuesto, borrador, fila, materialId, referenciaId, cancellationToken, contextoEdicion));
     }
 
     // S3-T12 (US-010A, RF-20) + RF-05: el usuario eligió otra referencia de proveedor del material
@@ -783,9 +999,18 @@ public class ConceptosPresupuestoController : Controller
             return RedirectToAction(nameof(Index), new { id });
         }
 
+        string? conflicto = await ObtenerConflictoDeEdicionAsync(
+            id, usuario.Id, contextoEdicion, cancellationToken);
+
+        if (conflicto != null)
+        {
+            TempData["MensajeError"] = conflicto;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
         ModelState.AddModelError(string.Empty, error);
         return View(nameof(SeleccionarMaterial), await PrepararSeleccionAsync(
-            presupuesto, borrador, fila, null, null, cancellationToken));
+            presupuesto, borrador, fila, null, null, cancellationToken, contextoEdicion));
     }
 
     // S3-T12 (RF-020) + RF-05: el usuario pidió, y confirmó en el diálogo, que la fila vuelva a copiar
@@ -848,9 +1073,18 @@ public class ConceptosPresupuestoController : Controller
             return RedirectToAction(nameof(Index), new { id });
         }
 
+        string? conflicto = await ObtenerConflictoDeEdicionAsync(
+            id, usuario.Id, contextoEdicion, cancellationToken);
+
+        if (conflicto != null)
+        {
+            TempData["MensajeError"] = conflicto;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
         ModelState.AddModelError(string.Empty, error);
         return View(nameof(SeleccionarMaterial), await PrepararSeleccionAsync(
-            presupuesto, borrador, fila, null, null, cancellationToken));
+            presupuesto, borrador, fila, null, null, cancellationToken, contextoEdicion));
     }
 
     // UI-presupuestos (US-007, US-011): primer paso del selector de materiales. Devuelve un pedazo
@@ -985,6 +1219,29 @@ public class ConceptosPresupuestoController : Controller
         return PartialView("_ReferenciasMaterialSelector", referencias);
     }
 
+    // S3-T37: se llama antes de volver a mostrar un formulario que tenía datos inválidos.
+    //
+    // Un dato inválido se rechaza antes de mirar el borrador. Si en el medio otra pestaña u otro
+    // usuario lo cambió, volver a mostrar el formulario como si nada dejaría que, al corregir el dato,
+    // se pisara ese cambio sin avisar. Devuelve el aviso, o null si la pantalla sigue al día.
+    private async Task<string?> ObtenerConflictoDeEdicionAsync(
+        int presupuestoId, int usuarioId, ContextoEdicionBorrador contextoEdicion,
+        CancellationToken cancellationToken)
+    {
+        return await _sincronizador.EjecutarConBloqueoAsync(
+            usuarioId,
+            async () =>
+            {
+                await _almacenBorrador.CargarAsync(cancellationToken);
+
+                ResultadoVerificacionBorrador verificacion = await ControladorEstadoBorrador.PrepararParaEdicionAsync(
+                    presupuestoId, usuarioId, contextoEdicion, _repositorio, _almacenBorrador, cancellationToken);
+
+                return verificacion.MensajeError;
+            },
+            cancellationToken);
+    }
+
     private static bool EsErrorDeEstadoBorrador(string error)
     {
         return string.Equals(error, MensajesBorradorPresupuesto.CambiosPendientesPerdidos, StringComparison.Ordinal)
@@ -1063,7 +1320,8 @@ public class ConceptosPresupuestoController : Controller
         FilaConceptoDto fila,
         int? materialElegidoId,
         int? referenciaElegidaId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ContextoEdicionBorrador? contextoOriginal = null)
     {
         // UI-presupuestos: la búsqueda de materiales ya no se hace acá. La pantalla trae el
         // selector de materiales, que pide el listado y las referencias por su cuenta (ver
@@ -1085,6 +1343,14 @@ public class ConceptosPresupuestoController : Controller
         string? huellaEstadoBase = tieneCambiosPendientes
             ? borrador!.HuellaEstadoBase
             : await _repositorio.ObtenerHuellaPersistidaAsync(presupuesto.Id, cancellationToken);
+
+        // S3-T37: si volvemos por un error, el formulario sigue siendo el que el usuario abrió.
+        if (contextoOriginal != null)
+        {
+            borradorId = contextoOriginal.BorradorIdEsperado;
+            versionBorrador = contextoOriginal.VersionBorradorEsperada;
+            huellaEstadoBase = contextoOriginal.HuellaEstadoBaseEsperada;
+        }
 
         return new SeleccionarMaterialViewModel
         {
@@ -1223,6 +1489,8 @@ public class ConceptosPresupuestoController : Controller
 
         decimal? totalUYU = null;
         decimal? totalUSD = null;
+        Core.Comun.ImporteExacto? totalUYUExacto = null;
+        Core.Comun.ImporteExacto? totalUSDExacto = null;
         string? mensajeErrorCotizacion = null;
         CotizacionUsd? cotizacionUtilizada = null;
 
@@ -1231,10 +1499,12 @@ public class ConceptosPresupuestoController : Controller
         {
             // Es el mismo cálculo de la pantalla de elaboración: completa el subtotal del margen
             // dentro de la lista de filas y obtiene los totales con una única cotización.
-            var resultadoTotales = await _calcularTotales.EjecutarAsync(filas, cancellationToken);
+            ResultadoCalculoTotales resultadoTotales = await _calcularTotales.EjecutarAsync(filas, cancellationToken);
 
             totalUYU = resultadoTotales.TotalUYU;
             totalUSD = resultadoTotales.TotalUSD;
+            totalUYUExacto = resultadoTotales.TotalUYUExacto;
+            totalUSDExacto = resultadoTotales.TotalUSDExacto;
             mensajeErrorCotizacion = resultadoTotales.MensajeError;
             cotizacionUtilizada = resultadoTotales.Cotizacion;
         }
@@ -1249,6 +1519,8 @@ public class ConceptosPresupuestoController : Controller
             SubtotalesPorTipo = AgrupadorSubtotalesPorTipo.Agrupar(filas),
             TotalUYU = totalUYU,
             TotalUSD = totalUSD,
+            TotalUYUExacto = totalUYUExacto,
+            TotalUSDExacto = totalUSDExacto,
             MensajeErrorCotizacion = mensajeErrorCotizacion,
             CotizacionUtilizada = cotizacionUtilizada,
             BorradorId = borradorId,
@@ -1260,7 +1532,8 @@ public class ConceptosPresupuestoController : Controller
 
     private async Task<ConceptosPresupuestoViewModel> PrepararPantallaAsync(
         Presupuesto presupuesto, Usuario usuario, ConceptoManualViewModel entrada,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, EdicionConceptoViewModel? edicionRechazada = null,
+        ContextoEdicionBorrador? contextoOriginal = null)
     {
         bool puedeAgregar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
 
@@ -1287,6 +1560,15 @@ public class ConceptosPresupuestoController : Controller
         {
             huellaEstadoBase = await _repositorio.ObtenerHuellaPersistidaAsync(
                 presupuesto.Id, cancellationToken);
+        }
+
+        // S3-T37: si volvemos por un error, los formularios siguen siendo los que el usuario abrió. Si
+        // les pusiéramos la versión actual, podría pisar lo que otra pestaña cambió mientras tanto.
+        if (contextoOriginal != null)
+        {
+            borradorId = contextoOriginal.BorradorIdEsperado;
+            versionBorrador = contextoOriginal.VersionBorradorEsperada;
+            huellaEstadoBase = contextoOriginal.HuellaEstadoBaseEsperada;
         }
 
         // Agrupamos los subtotales por tipo de concepto.
@@ -1332,6 +1614,8 @@ public class ConceptosPresupuestoController : Controller
             CotizacionUtilizada = resultadoTotales.Cotizacion,
             TotalUYU = resultadoTotales.TotalUYU,
             TotalUSD = resultadoTotales.TotalUSD,
+            TotalUYUExacto = resultadoTotales.TotalUYUExacto,
+            TotalUSDExacto = resultadoTotales.TotalUSDExacto,
             TieneCambiosPendientes = tieneCambiosPendientes,
             BorradorId = borradorId,
             VersionBorrador = versionBorrador,
@@ -1339,7 +1623,9 @@ public class ConceptosPresupuestoController : Controller
             Filas = filas,
             TiposBaseMargen = tiposBaseMargen,
             Tipos = tipos,
-            Entrada = entrada
+            Entrada = entrada,
+            Edicion = edicionRechazada ?? new EdicionConceptoViewModel(),
+            VolvioPorErrorDeEdicion = edicionRechazada != null
         };
 
         // UI-presupuestos: los materiales del catálogo ya no se cargan acá. El modal «Agregar

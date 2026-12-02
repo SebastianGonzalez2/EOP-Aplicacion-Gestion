@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
@@ -32,10 +33,12 @@ internal sealed class PuntoDatosUruguay
     [JsonPropertyName("series")]
     public string? Serie { get; set; }
 
-    // El valor en UYU por USD. Usamos decimal y no double: System.Text.Json lee el número tal cual
-    // viene escrito en el JSON (40.697 queda exactamente 40.697), sin los errores de redondeo de double.
+    // El valor en UYU por USD. Lo leemos como JsonElement para revisar primero el texto numérico
+    // original del JSON antes de pasarlo a decimal (S3-T37, tercera auditoría): si el valor tiene
+    // más cifras de las que admite decimal (por ejemplo 40.00000000000000000000000000001), así
+    // detectamos el redondeo o truncamiento silencioso en vez de perderlo al deserializar.
     [JsonPropertyName("value")]
-    public decimal? Valor { get; set; }
+    public JsonElement? Valor { get; set; }
 }
 
 internal sealed class MetaDatosUruguay

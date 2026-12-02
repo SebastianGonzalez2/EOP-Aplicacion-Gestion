@@ -18,4 +18,6 @@ public sealed record PaginaCotizacionesDatosUruguay(
 /// <summary>Una publicación tal como vino del proveedor: su fecha y su valor en UYU por USD.</summary>
 public sealed record RegistroCotizacionDatosUruguay(
     DateOnly Fecha,
-    decimal Valor);
+    decimal Valor,
+    bool PerdioPrecisionAlLeer = false,
+    string? ValorOriginal = null);

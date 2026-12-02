@@ -134,7 +134,7 @@ public class CambiarProveedorDeConceptoTests
     }
 
     private Task<string?> EjecutarAsync(int? referenciaId) =>
-        new CambiarProveedorDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto())
+        new CambiarProveedorDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear())
             .EjecutarAsync(3, 5, referenciaId, _usuario, CancellationToken.None);
 
     private class RepositorioFalso : IRepositorioConceptosPresupuesto

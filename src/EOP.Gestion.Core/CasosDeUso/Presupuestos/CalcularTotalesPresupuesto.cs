@@ -19,11 +19,7 @@ public class CalcularTotalesPresupuesto
         _calcularMargen = calcularMargen;
     }
 
-    public async Task<(
-        decimal? TotalUYU,
-        decimal? TotalUSD,
-        string? MensajeError,
-        CotizacionUsd? Cotizacion)> EjecutarAsync(
+    public async Task<ResultadoCalculoTotales> EjecutarAsync(
             List<FilaConceptoDto> filas,
             CancellationToken cancellationToken = default)
     {
@@ -69,12 +65,12 @@ public class CalcularTotalesPresupuesto
         // Recién retornamos después de intentar calcular el margen.
         if (cotizacion == null)
         {
-            return (null, null, mensajeError, null);
+            return new ResultadoCalculoTotales(null, null, mensajeError, null);
         }
 
         if (resultadoMargen.MensajeError != null)
         {
-            return (
+            return new ResultadoCalculoTotales(
                 null,
                 null,
                 resultadoMargen.MensajeError,
@@ -82,15 +78,99 @@ public class CalcularTotalesPresupuesto
         }
 
         // Una vez calculado el margen, podemos sumar
-        // todos los conceptos y obtener ambos totales.
-        var totales = CalculadorTotales.Calcular(
-            filas,
-            cotizacion.Valor);
+        // todos los conceptos y obtener ambos totales exactos.
+        ImporteExacto? valorCotizacion = cotizacion.ObtenerValorExacto();
 
-        return (
-            totales.TotalUYU,
-            totales.TotalUSD,
+        if (valorCotizacion == null)
+        {
+            return new ResultadoCalculoTotales(
+                null,
+                null,
+                ValidadorConfirmacionPresupuesto.MensajeCotizacionNoGuardable,
+                cotizacion);
+        }
+
+        (ImporteExacto TotalUYU, ImporteExacto TotalUSD)? totales = CalculadorTotales.CalcularExactos(
+            filas,
+            valorCotizacion);
+
+        // S3-T37: con cotización y margen calculado, si no hay totales comprobamos si el problema
+        // vino solo de una cotización extrema no guardable (por ejemplo 10^-28) o de los importes.
+        if (!totales.HasValue)
+        {
+            string? errorCotizacion = ValidadorConfirmacionPresupuesto.ObtenerErrorDeCotizacion(cotizacion);
+
+            if (errorCotizacion != null && ValidadorImportesPresupuesto.SePuedenCalcular(filas, null))
+            {
+                return new ResultadoCalculoTotales(
+                    null,
+                    null,
+                    errorCotizacion,
+                    cotizacion);
+            }
+
+            return new ResultadoCalculoTotales(
+                null,
+                null,
+                ValidadorImportesPresupuesto.MensajeDemasiadoGrandes,
+                cotizacion);
+        }
+
+        return new ResultadoCalculoTotales(
+            totales.Value.TotalUYU,
+            totales.Value.TotalUSD,
             null,
             cotizacion);
+    }
+}
+
+// S3-T37 (tercera auditoría): conserva los totales exactos para mostrarlos sin pérdida silenciosa
+// de precisión, y expone también los decimales redondeados cuando ambos entran exactos en decimal.
+public sealed record ResultadoCalculoTotales(
+    ImporteExacto? TotalUYUExacto,
+    ImporteExacto? TotalUSDExacto,
+    string? MensajeError,
+    CotizacionUsd? Cotizacion)
+{
+    public decimal? TotalUYU
+    {
+        get
+        {
+            if (TotalUYUExacto == null || TotalUSDExacto == null)
+            {
+                return null;
+            }
+
+            decimal? uyu = TotalUYUExacto.Redondear(2);
+            decimal? usd = TotalUSDExacto.Redondear(2);
+
+            if (!uyu.HasValue || !usd.HasValue)
+            {
+                return null;
+            }
+
+            return uyu;
+        }
+    }
+
+    public decimal? TotalUSD
+    {
+        get
+        {
+            if (TotalUYUExacto == null || TotalUSDExacto == null)
+            {
+                return null;
+            }
+
+            decimal? uyu = TotalUYUExacto.Redondear(2);
+            decimal? usd = TotalUSDExacto.Redondear(2);
+
+            if (!uyu.HasValue || !usd.HasValue)
+            {
+                return null;
+            }
+
+            return usd;
+        }
     }
 }

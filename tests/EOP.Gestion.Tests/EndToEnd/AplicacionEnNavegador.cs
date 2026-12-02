@@ -34,6 +34,8 @@ internal sealed class AplicacionEnNavegador : IAsyncDisposable
 
     public string UrlBase { get; }
 
+    public ProveedorDatosUruguaySimulado DatosUruguay { get; } = new();
+
     // Excepciones de JavaScript de cualquier página: ninguna prueba debería producir una.
     public ConcurrentQueue<string> ErroresDeScript { get; } = new();
 
@@ -41,11 +43,10 @@ internal sealed class AplicacionEnNavegador : IAsyncDisposable
     {
         int puerto = BuscarPuertoLibre();
         var app = new AplicacionEnNavegador($"https://localhost:{puerto}");
-        var datosUruguay = new ProveedorDatosUruguaySimulado();
 
         app._fabrica = new FabricaConEntraSimulado(cadenaSqlServer, servicios =>
         {
-            servicios.AddHttpClient<ClienteDatosUruguay>().ConfigurePrimaryHttpMessageHandler(() => datosUruguay);
+            servicios.AddHttpClient<ClienteDatosUruguay>().ConfigurePrimaryHttpMessageHandler(() => app.DatosUruguay);
             servicios.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, opciones =>
             {
                 opciones.Configuration!.AuthorizationEndpoint = app.UrlBase + RutaAutorizacion;

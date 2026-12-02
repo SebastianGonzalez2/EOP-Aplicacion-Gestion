@@ -71,7 +71,8 @@ public record ResultadoVerificacionBorrador(
 public static class ControladorEstadoBorrador
 {
     // Verifica el estado del borrador antes de aplicar una modificación (Agregar, AsignarMaterial,
-    // CambiarProveedor, ActualizarReferencia, RegistrarMargen).
+    // CambiarProveedor, ActualizarReferencia, RegistrarMargen, EditarConcepto, EditarMargen,
+    // EliminarConcepto).
     // Debe ejecutarse dentro del bloqueo del sincronizador y después de CargarAsync().
     public static async Task<ResultadoVerificacionBorrador> PrepararParaEdicionAsync(
         int presupuestoId,

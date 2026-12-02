@@ -110,7 +110,7 @@ public class AgregarConceptoManualValidacionesTests
         decimal? cantidad = null,
         ContextoEdicionBorrador? contextoEdicion = null)
     {
-        var casoDeUso = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador);
+        var casoDeUso = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador, VerificadorImportesDePrueba.Crear());
 
         return casoDeUso.EjecutarAsync(
             1, tipoId, descripcion, importe, moneda,

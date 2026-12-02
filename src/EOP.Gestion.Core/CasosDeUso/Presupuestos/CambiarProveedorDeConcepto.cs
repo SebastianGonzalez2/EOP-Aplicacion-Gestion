@@ -26,15 +26,18 @@ public class CambiarProveedorDeConcepto
     private readonly IRepositorioConceptosPresupuesto _repositorio;
     private readonly IAlmacenBorradorPresupuesto _almacenBorrador;
     private readonly ISincronizadorBorradorPresupuesto _sincronizador;
+    private readonly VerificarImportesBorrador _verificarImportes;
 
     public CambiarProveedorDeConcepto(
         IRepositorioConceptosPresupuesto repositorio,
         IAlmacenBorradorPresupuesto almacenBorrador,
-        ISincronizadorBorradorPresupuesto sincronizador)
+        ISincronizadorBorradorPresupuesto sincronizador,
+        VerificarImportesBorrador verificarImportes)
     {
         _repositorio = repositorio;
         _almacenBorrador = almacenBorrador;
         _sincronizador = sincronizador;
+        _verificarImportes = verificarImportes;
     }
 
     // Devuelve null si se aplicó al borrador, o el mensaje que hay que mostrarle al usuario.
@@ -73,6 +76,7 @@ public class CambiarProveedorDeConcepto
                 }
 
                 BorradorPresupuestoDto borrador = verificacion.BorradorParaEditar;
+                BorradorPresupuestoDto borradorAnterior = borrador.Clonar();
 
                 ConceptoBorradorDto? fila = BuscarFila(borrador, conceptoId);
                 if (fila == null)
@@ -124,6 +128,15 @@ public class CambiarProveedorDeConcepto
                 if (!fila.EsNuevo)
                 {
                     fila.FueModificado = true;
+                }
+
+                // S3-T37: si con este cambio los importes no se pueden calcular, salimos sin guardar nada.
+                string? errorImportes = await _verificarImportes.ObtenerErrorAsync(
+                    borradorAnterior, borrador, cancellationToken);
+
+                if (errorImportes != null)
+                {
+                    return errorImportes;
                 }
 
                 if (!verificacion.EsNuevoBorrador)

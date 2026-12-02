@@ -156,16 +156,32 @@
                             // S3-T19: el margen tiene su propio cálculo y siempre se expresa en UYU.
                             string subtotalTexto = "—";
 
-                            if (fila.Subtotal is decimal subtotal && fila.Moneda.HasValue)
+                            if (fila.Subtotal.HasValue && fila.SubtotalExacto != null && fila.Moneda.HasValue)
                             {
-                                subtotalTexto = $"{fila.Moneda} {subtotal.ToString("0.##########", cultura)}";
+                                subtotalTexto = $"{fila.Moneda} {fila.SubtotalExacto.FormatearHastaDecimales(10, cultura)}";
                             }
 
                             // Si no podemos calcular el margen, no mostramos
                             // un cero que podría interpretarse como un importe válido.
-                            if (filaMargen && !fila.Subtotal.HasValue)
+                            // S3-T37: tampoco si el número es demasiado grande para calcularlo.
+                            if ((filaMargen && !fila.Subtotal.HasValue) || fila.SubtotalFueraDeRango)
                             {
                                 subtotalTexto = "No disponible";
+                            }
+
+                            // S3-T37: con qué nombre identificamos la fila en los botones y diálogos. Una
+                            // fila puede no tener descripción, y ahí usamos lo más parecido que tenga.
+                            string nombreFila = fila.Concepto ?? fila.ConceptoDetectado ?? fila.Tipo;
+
+                            // Qué sección del modal «Editar concepto» le corresponde.
+                            string seccionEdicion = "importe";
+                            if (filaMaterial)
+                            {
+                                seccionEdicion = "material";
+                            }
+                            else if (filaMargen)
+                            {
+                                seccionEdicion = "margen";
                             }
 
                             <tr>
@@ -208,27 +224,64 @@
                                 @if (Model.PuedeAgregar)
                                 {
                                     <td class="col-acciones">
-                                        @if (filaMaterial)
-                                        {
-                                            string textoAccion = fila.MaterialProveedorId == null ? "Seleccionar material" : "Cambiar material";
-                                            if (Model.TieneCambiosPendientes)
+                                        @* S3-T37: Editar y Eliminar van debajo de «Cambiar material», para no hacer la
+                                           tabla más ancha de lo necesario. *@
+                                        <div class="d-flex flex-wrap justify-content-end gap-1">
+                                            @if (filaMaterial)
                                             {
-                                                <a asp-action="SeleccionarMaterial" asp-route-id="@Model.PresupuestoId"
-                                                   asp-route-conceptoId="@fila.Id"
-                                                   asp-route-esperabaCambiosPendientes="true"
-                                                   class="btn btn-outline-secondary btn-sm">
-                                                    <i class="bi bi-search me-1" aria-hidden="true"></i>@textoAccion
-                                                </a>
+                                                string textoAccion = fila.MaterialProveedorId == null ? "Seleccionar material" : "Cambiar material";
+                                                if (Model.TieneCambiosPendientes)
+                                                {
+                                                    <a asp-action="SeleccionarMaterial" asp-route-id="@Model.PresupuestoId"
+                                                       asp-route-conceptoId="@fila.Id"
+                                                       asp-route-esperabaCambiosPendientes="true"
+                                                       class="btn btn-outline-secondary btn-sm">
+                                                        <i class="bi bi-search me-1" aria-hidden="true"></i>@textoAccion
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <a asp-action="SeleccionarMaterial" asp-route-id="@Model.PresupuestoId"
+                                                       asp-route-conceptoId="@fila.Id"
+                                                       class="btn btn-outline-secondary btn-sm">
+                                                        <i class="bi bi-search me-1" aria-hidden="true"></i>@textoAccion
+                                                    </a>
+                                                }
                                             }
-                                            else
-                                            {
-                                                <a asp-action="SeleccionarMaterial" asp-route-id="@Model.PresupuestoId"
-                                                   asp-route-conceptoId="@fila.Id"
-                                                   class="btn btn-outline-secondary btn-sm">
-                                                    <i class="bi bi-search me-1" aria-hidden="true"></i>@textoAccion
-                                                </a>
-                                            }
-                                        }
+
+                                            @* S3-T37: los datos de la fila viajan en el botón y el modal los copia al
+                                               abrirse (conceptos-presupuesto.js). El servidor vuelve a buscar la
+                                               fila y valida todo; estos atributos son solo para mostrar. *@
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm px-2"
+                                                        title="Editar" aria-label="Editar @nombreFila"
+                                                        data-bs-toggle="modal" data-bs-target="#modalEditarConcepto"
+                                                        data-editar-concepto="@fila.Id"
+                                                        data-seccion="@seccionEdicion"
+                                                        data-nombre="@nombreFila"
+                                                        data-tipo="@fila.Tipo"
+                                                        data-unidad="@(fila.Unidad?.ToString() ?? "Unidad")"
+                                                        data-cantidad="@fila.Cantidad?.ToString("0.##########", cultura)"
+                                                        data-descripcion="@fila.Concepto"
+                                                        data-importe="@fila.PrecioUnitario?.ToString("0.##########", cultura)"
+                                                        data-moneda="@fila.Moneda"
+                                                        data-porcentaje="@fila.PorcentajeMargen?.ToString("0.##########", cultura)"
+                                                        data-tipos-base="@string.Join(",", fila.TiposBaseMargen)">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                </button>
+
+                                                <button type="button" class="btn btn-outline-danger btn-sm px-2"
+                                                        title="Eliminar" aria-label="Eliminar @nombreFila"
+                                                        data-bs-toggle="modal" data-bs-target="#confirmarEliminarConcepto"
+                                                        data-eliminar-concepto="@fila.Id"
+                                                        data-nombre="@nombreFila"
+                                                        data-tipo="@fila.Tipo"
+                                                        data-proveedor="@fila.Proveedor"
+                                                        data-subtotal="@subtotalTexto">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                                </button>
+                                            </div>
+                                        </div>
                                     </td>
                                 }
                             </tr>
@@ -248,7 +301,17 @@
                             </th>
 
                             <td class="text-end num">
-                                @if (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)
+                                @if (Model.TotalUYUExacto != null && Model.TotalUSDExacto != null)
+                                {
+                                    <div>
+                                        UYU @Model.TotalUYUExacto.FormatearRedondeado(2, cultura)
+                                    </div>
+
+                                    <div>
+                                        USD @Model.TotalUSDExacto.FormatearRedondeado(2, cultura)
+                                    </div>
+                                }
+                                else if (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)
                                 {
                                     <div>
                                         UYU @Model.TotalUYU.Value.ToString("N2", cultura)
@@ -286,7 +349,8 @@
                 <div class="small text-body-secondary p-3">
                     <p class="mb-1">
                         <strong>Cotización utilizada:</strong>
-                        @Model.CotizacionUtilizada.Valor.ToString("0.##########", cultura)
+                        @* S3-T37: con todos sus decimales, sin ocultar cifras cuando exceden a decimal. *@
+                        @Model.CotizacionUtilizada.FormatearValor(cultura)
                         UYU/USD
                     </p>
 
@@ -388,6 +452,12 @@
     @if (Model.PuedeAgregar)
     {
         <partial name="_ModalAgregarConcepto" />
+
+        if (Model.Filas.Count > 0)
+        {
+            <partial name="_ModalEditarConcepto" />
+            <partial name="_ModalEliminarConcepto" />
+        }
     }
 </div>
 

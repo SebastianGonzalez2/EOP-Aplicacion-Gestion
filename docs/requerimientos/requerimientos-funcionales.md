@@ -674,7 +674,11 @@ Por sus permisos base, el Operador podrá realizar esta acción en Presupuestos 
 **Reglas de negocio**
 
 
-La eliminación de un elemento de la tabla durante la elaboración del presupuesto deberá afectar únicamente a dicha fila y no requerirá una confirmación adicional.
+> **Aclaración autorizada el 02/12/2026 (S3-T37).** Se precisó que la excepción de confirmación alcanza solo a las filas propuestas por la IA. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **El anteproyecto original en Word todavía no la refleja.**
+
+La eliminación de un elemento propuesto por el análisis mediante inteligencia artificial deberá afectar únicamente a dicha fila y no requerirá una confirmación adicional.
+
+La eliminación de conceptos agregados manualmente no está alcanzada por esta excepción: requerirá confirmación explícita conforme a RNF-1.
 
 Proceso de negocio al que responde: Validación del relevamiento.
 
@@ -1022,6 +1026,10 @@ Si el presupuesto ya posee un concepto de tipo Margen, el sistema no deberá per
 
 El concepto Margen no deberá utilizarse como base de cálculo de otro margen.
 
+> **Modificación autorizada el 02/12/2026 (S3-T37).** Se agregó la regla siguiente. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **El anteproyecto original en Word todavía no la refleja.**
+
+No podrá eliminarse el último concepto de un tipo seleccionado como base del margen. El sistema deberá impedirlo e informar que primero debe quitarse ese tipo de la base o eliminarse el margen. La base no se modificará automáticamente.
+
 Proceso de negocio al que responde: Elaboración económica del presupuesto.
 
 Dependencias: RF-16; RF-24; RF-25; RF-26; RF-28; RF-29.
@@ -1092,6 +1100,8 @@ El cálculo durante la elaboración utilizará los conceptos actualmente registr
 Para la conversión entre USD y UYU durante la elaboración del presupuesto, el sistema deberá utilizar la cotización diaria del dólar publicada por el Banco Central del Uruguay, obtenida mediante datosUruguay API y expresada en pesos uruguayos por dólar estadounidense (UYU/USD). La cotización utilizada deberá ser estrictamente mayor que cero.
 
 Cuando no exista una cotización publicada para la fecha actual, por ejemplo durante fines de semana o feriados, el sistema deberá utilizar la última cotización válida publicada con anterioridad. No deberá utilizar cotizaciones posteriores, valores estimados ni promedios. Una falla temporal de datosUruguay no deberá interpretarse automáticamente como ausencia de publicación. Si no se puede obtener una cotización válida, el sistema deberá informar la situación, permitir guardar y continuar editando el borrador, pero no presentar importes convertidos como definitivos ni permitir confirmar los datos económicos (RF-31) sin una cotización válida.
+
+Si la cotización diaria positiva publicada no puede representarse ni conservarse con exactitud (por ejemplo, por exceder la precisión de guardado de hasta 18 dígitos enteros y 10 decimales o por perder precisión al interpretarse desde la respuesta del proveedor), el sistema no deberá redondearla, truncarla ni sustituirla por una publicación anterior; deberá informar el motivo, permitir continuar editando y guardar el borrador del presupuesto, e impedir confirmar los datos económicos (RF-31) hasta disponer de una cotización válida representable con exactitud.
 
 Los cálculos económicos deberán realizarse conservando la precisión de los precios unitarios, cantidades, porcentajes y cotización, sin aplicar redondeos intermedios que alteren los resultados. Los totales finales del presupuesto deberán expresarse en USD y UYU con dos decimales, aplicando redondeo matemático habitual: cuando el tercer decimal sea 5 o superior, el segundo decimal se incrementará. El redondeo no deberá modificar los valores originales registrados para los conceptos.
 
