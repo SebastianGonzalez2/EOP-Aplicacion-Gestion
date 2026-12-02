@@ -512,11 +512,30 @@ El prototipo dejaba la última columna cortada a 1440 px. La regla aprobada es:
      nunca se cortan.
    - `.col-acciones` — última columna: ancho mínimo, **fija a la derecha**
      (`position: sticky; right: 0`) con borde izquierdo, así las acciones quedan siempre
-     visibles aunque la tabla se desplace.
+     visibles aunque la tabla se desplace. Excepción: la tabla de conceptos (punto 5).
 3. A 1440 px, el listado de proyectos (7 columnas) entra completo sin desplazamiento.
    En pantallas más chicas aparece el desplazamiento interno y la columna de acciones sigue a la vista.
 4. Las columnas y su orden son los que indica cada user story; no se quitan columnas
    para ganar espacio.
+5. **Excepción — tabla de conceptos de la etapa Elaboración (`.tabla-conceptos`).** Su acción
+   es un botón con texto («Seleccionar material» / «Cambiar material») que, fijo, ocupa una
+   parte excesiva de una pantalla chica:
+   - Por debajo de 992 px (celulares y tablets) la columna de acciones **no queda fija**: se
+     desplaza horizontalmente junto con las demás.
+   - Desde 992 px (computadora) se mantiene fija a la derecha, como indica el punto 2.
+   - 992 px es el mismo corte en el que aparece el menú lateral (sección 6). Una tablet
+     apaisada de 992 px o más se comporta como computadora.
+   - La excepción no se aplica a otras tablas que usan `.col-acciones`.
+
+   ```css
+   @media (max-width: 991.98px) {
+     .tabla-conceptos .col-acciones { position: relative; }
+   }
+   ```
+
+   Se usa `relative` y no `static` porque el encabezado de la columna tiene un texto
+   `.visually-hidden` (posición absoluta): sin un contenedor posicionado, ese texto sale de
+   `.table-responsive` y la página entera se desplaza de costado.
 
 ### 13.3 Paginación
 
