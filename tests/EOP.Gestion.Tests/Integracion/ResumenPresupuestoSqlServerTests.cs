@@ -348,6 +348,80 @@ public class ResumenPresupuestoSqlServerTests : IAsyncLifetime
         Assert.Equal(antes, await FotoDeLaBaseAsync());
     }
 
+    [TheoryConSqlServer]
+    [InlineData(EstadoPresupuesto.Borrador)]
+    [InlineData(EstadoPresupuesto.ParaRevisionInterna)]
+    [InlineData(EstadoPresupuesto.SolicitudDeModificacionDelCliente)]
+    public async Task Resumen_VolverAEditar_ConservaCambiosPendientesYEstado(
+    EstadoPresupuesto estado)
+    {
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Presupuesto presupuesto = await contexto.Presupuestos
+                .SingleAsync(p => p.Id == _presupuestoId);
+
+            presupuesto.Estado = estado;
+            await contexto.SaveChangesAsync();
+        }
+
+        PublicarCotizacion();
+
+        await using var fabrica = CrearFabrica();
+
+        var navegador = await IniciarSesionAsync(
+            fabrica, RolUsuario.Operador, esResponsable: true);
+
+        string elaboracion = await LeerPaginaAsync(
+            navegador, RutaElaboracion(_presupuestoId));
+
+        var alta = new Dictionary<string, string>(CamposOcultos(elaboracion))
+        {
+            ["Entrada.TipoId"] = TipoConcepto.TrasladoId.ToString(),
+            ["Entrada.Descripcion"] = "Prueba retorno a edicion",
+            ["Entrada.Importe"] = "500",
+            ["Entrada.Moneda"] = "UYU"
+        };
+
+        HttpResponseMessage respuesta = await navegador.PostAsync(
+            $"/ConceptosPresupuesto/Agregar/{_presupuestoId}", alta);
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+        string antes = await FotoDeLaBaseAsync();
+
+        string resumen = await LeerPaginaAsync(
+            navegador,
+            RutaResumen(_presupuestoId) + "?esperabaCambiosPendientes=true");
+
+        Assert.Contains("Volver a editar", TextoVisible(resumen));
+        Assert.Contains("Prueba retorno a edicion", TextoVisible(resumen));
+
+        // Obtenemos el destino real del botón Volver a editar.
+        Match enlace = Regex.Match(
+            resumen,
+            "<a\\b[^>]*href=\"([^\"]+)\"[^>]*>(?:(?!</a>).)*Volver a editar\\s*</a>",
+            RegexOptions.Singleline);
+
+        Assert.True(enlace.Success);
+
+        string regreso = await LeerPaginaAsync(
+            navegador, enlace.Groups[1].Value);
+
+        Assert.Contains("Prueba retorno a edicion", TextoVisible(regreso));
+        Assert.Contains("Agregar concepto", TextoVisible(regreso));
+        Assert.Contains("data-indicador-cambios-sin-guardar", regreso);
+
+        Assert.Equal(antes, await FotoDeLaBaseAsync());
+
+        using EopDbContext comprobacion = CrearContexto();
+
+        Presupuesto presupuestoFinal = await comprobacion.Presupuestos
+            .SingleAsync(p => p.Id == _presupuestoId);
+
+        Assert.Equal(estado, presupuestoFinal.Estado);
+    }
+
+
     [FactConSqlServer]
     public async Task Resumen_SiLosCambiosPendientesYaNoEstan_LoAvisa()
     {
