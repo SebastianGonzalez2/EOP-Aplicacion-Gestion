@@ -266,6 +266,40 @@ public class ConfirmarDatosPresupuestoTests
         Assert.Equal(0, _sincronizador.CantidadBloqueosActivos);
     }
 
+    // ----- Monedas y cotización (S3-T30) -----
+
+    // Aunque ningún concepto esté en dólares, el total en USD sale de convertir los pesos: la
+    // confirmación guarda siempre los dos totales y la cotización con la que se calcularon.
+    [Theory]
+    [InlineData(Moneda.UYU, 1000, 25)]
+    [InlineData(Moneda.USD, 4000, 100)]
+    public async Task ConConceptosEnUnaSolaMoneda_ConfirmaAmbosTotalesConvertidos(
+        Moneda monedaQueSeConserva, int totalUyuEsperado, int totalUsdEsperado)
+    {
+        _repositorio.ConceptosGuardados.RemoveAll(concepto => concepto.Moneda != monedaQueSeConserva);
+
+        ResultadoAccionConfirmarDatos resultado = await ConfirmarAsync(SinPendientes());
+
+        Assert.Equal(ResultadoConfirmarDatos.Confirmado, resultado.Estado);
+        Assert.Equal(
+            new DatosConfirmacionPresupuesto(totalUyuEsperado, totalUsdEsperado, 40m, FechaPublicacion, Ahora),
+            Assert.Single(_repositorio.Confirmaciones).Datos);
+    }
+
+    // US-013: sin cotización válida no se confirma, tampoco cuando todos los importes están en pesos.
+    [Fact]
+    public async Task ConConceptosSoloEnPesos_SinCotizacionValida_NoConfirma()
+    {
+        _repositorio.ConceptosGuardados.RemoveAll(concepto => concepto.Moneda == Moneda.USD);
+        _cotizaciones.Valor = null;
+
+        ResultadoAccionConfirmarDatos resultado = await ConfirmarAsync(SinPendientes());
+
+        Assert.Equal(ResultadoConfirmarDatos.CotizacionNoDisponible, resultado.Estado);
+        Assert.Equal(ConfirmarDatosPresupuesto.MensajeSinCotizacion, resultado.MensajeError);
+        Assert.Empty(_repositorio.Confirmaciones);
+    }
+
     // ----- Reglas de validación para confirmar -----
 
     [Fact]
