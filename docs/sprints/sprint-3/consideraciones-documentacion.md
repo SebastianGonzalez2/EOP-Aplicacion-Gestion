@@ -203,7 +203,7 @@ La auditoría de S3-T37 comprobó que desde 992 px la columna fija también tapa
 
 **Fecha:** 02/12/2026  
 **Tarea:** [S3-T37 — Completar edición y eliminación de conceptos del presupuesto](https://trello.com/c/lMvzVpnQ).  
-**Estado:** incorporación autorizada por Sebastián; implementación, pruebas y correcciones de la primera, segunda y tercera auditorías realizadas en la rama `feat/S3-T37-edicion-conceptos-presupuesto`; copias Markdown de los artefactos afectados (incluido RF-029) actualizadas, pendientes de traslado al anteproyecto en Word. Pendiente nueva verificación de cierre.
+**Estado:** incorporación autorizada por Sebastián; implementación, pruebas y correcciones de la primera, segunda y tercera auditorías realizadas en la rama `feat/S3-T37-edicion-conceptos-presupuesto`; copias Markdown de los artefactos afectados (incluido RF-029) actualizadas, pendientes de traslado al anteproyecto en Word. El 03/12/2026 se decidió finalizar S3-T37 tras las últimas correcciones y sus pruebas automatizadas, sin una cuarta auditoría ni aprobación final de Codex. Pendiente de revisión e integración del PR #125.
 
 Al documentar las pruebas del Sprint 3 (S3-T33), nos dimos cuenta de que podíamos agregar conceptos al presupuesto, pero no editar o eliminar las filas ya cargadas ni cambiar el porcentaje o la base de un margen existente (CP-S3-131 y CP-S3-132). Esto dificultaba corregir un presupuesto y comprobar el recálculo automático previsto en RF-030 y US-012.
 
