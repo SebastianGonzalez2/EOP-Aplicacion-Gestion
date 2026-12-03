@@ -1095,7 +1095,7 @@ El sistema calculará dos subtotales internos a partir de los importes de los co
 
 Al final de la tabla deberá mostrarse una fila Total con los totales actualizados en USD y UYU.
 
-El cálculo durante la elaboración utilizará los conceptos actualmente registrados y la única cotización actual consultada. Al confirmar los datos económicos mediante Confirmar datos y continuar (RF-31) se conservarán los Totales USD y UYU y la cotización utilizados, con su fecha de publicación, y la propuesta comercial elaborada externamente deberá reflejarlos; al registrar correctamente su envío se conservarán esos mismos valores sin sustituirlos por una cotización nueva por el mero tiempo transcurrido, ni se modificarán posteriormente por fluctuaciones de cotización. Si se modifican los datos económicos y vuelven a confirmarse, se conservarán los nuevos valores confirmados y el PDF comercial elaborado externamente deberá actualizarse y cargarse de nuevo mediante RF-44, manteniendo las reglas de vigencia y revisión.
+El cálculo durante la elaboración utilizará los conceptos actualmente registrados y la única cotización actual consultada. Al confirmar los datos económicos mediante Confirmar datos y continuar (RF-31) se conservarán los Totales USD y UYU y la cotización utilizados, con su fecha de publicación, y la propuesta comercial elaborada externamente deberá reflejarlos; al registrar correctamente su envío se conservarán esos mismos valores sin sustituirlos por una cotización nueva por el mero tiempo transcurrido, ni se modificarán posteriormente por fluctuaciones de cotización. Si se modifican los datos económicos y vuelven a confirmarse, se conservarán los nuevos valores confirmados. La vigencia y la necesidad de actualizar y cargar nuevamente el PDF comercial elaborado externamente se regirán por RF-44, incluida la pérdida de vigencia desde el guardado de modificaciones, sin esperar una nueva confirmación.
 
 Para la conversión entre USD y UYU durante la elaboración del presupuesto, el sistema deberá utilizar la cotización diaria del dólar publicada por el Banco Central del Uruguay, obtenida mediante datosUruguay API y expresada en pesos uruguayos por dólar estadounidense (UYU/USD). La cotización utilizada deberá ser estrictamente mayor que cero.
 
@@ -1173,11 +1173,17 @@ El usuario autorizado podrá volver a la edición mientras el estado del presupu
 
 Confirmar datos y continuar guardará los datos técnicos y económicos del presupuesto sin pasar automáticamente a Para revisión interna.
 
-Al confirmar se conservarán los Totales USD y UYU, la cotización aplicada y su fecha de publicación, junto con la fecha de confirmación. Esos valores son los que debe reflejar la propuesta comercial elaborada externamente y los que se conservarán al registrar el envío (RF-29, RF-34). Si no se dispone de una cotización válida, no se permitirá confirmar los datos económicos.
+Al confirmar se conservarán los Totales USD y UYU, la cotización aplicada y su fecha de publicación, junto con la fecha de confirmación. Esos valores son los que debe reflejar la propuesta comercial elaborada externamente y los que se conservarán al registrar el envío (RF-29, RF-34).
+
+No se permitirá confirmar un presupuesto sin conceptos, con conceptos que no aporten al total por falta de importe, cantidad, precio o moneda según corresponda, con datos inválidos conforme a las reglas del borrador (incluido el margen), o sin una cotización válida representable con exactitud conforme a RF-29. El sistema deberá informar el motivo del rechazo sin producir cambios parciales. El usuario podrá conservar el borrador conforme a sus propias validaciones.
+
+Si la cotización cambia entre la consulta del resumen y la confirmación, no se confirmarán los datos: se mostrarán los totales actualizados para que el usuario los revise y confirme nuevamente.
+
+Si después de confirmar se guardan modificaciones en los datos económicos, se conservarán los últimos valores confirmados, se indicará que la confirmación está desactualizada en el resumen y en Documentos y se solicitará una nueva confirmación. Guardar sin cambios no deberá activar esta indicación. Una nueva confirmación exitosa actualizará los valores confirmados y eliminará la indicación.
 
 La confirmación no aplicará cambios pendientes a precios ni monedas del catálogo, ni creará nuevas relaciones material-proveedor; esas operaciones se administran exclusivamente desde Catálogo de Materiales.
 
-Si se modifican y confirman datos económicos después de cargar el PDF comercial, su vigencia deberá revisarse conforme a RF-44. La propuesta comercial se elabora externamente; no se generará un Word mediante IA.
+Si se guardan modificaciones técnicas o económicas después de cargar el PDF comercial, este deberá considerarse desactualizado conforme a RF-44, aunque aún no se hayan confirmado nuevamente los datos económicos. Una nueva confirmación no restablecerá por sí sola la vigencia del PDF desactualizado. La propuesta comercial se elabora externamente; no se generará un Word mediante IA.
 
 Mientras sea editable, el usuario podrá regresar desde la etapa Documentos al resumen y a la tabla, realizar cambios permitidos y volver a confirmarlos.
 
@@ -1672,7 +1678,7 @@ El archivo PDF deberá quedar asociado al presupuesto correspondiente.
 
 La carga del documento PDF no deberá modificar automáticamente la información técnica o económica registrada en el presupuesto. La propuesta final utilizará los importes y la cotización conservados al confirmar los datos económicos conforme a RF-31; al registrar su envío se conservarán esos mismos valores, sin recalcularlos por el tiempo transcurrido ni realizar una verificación automática del contenido del PDF.
 
-La última propuesta cargada deberá considerarse la versión vigente.
+La última propuesta cargada conforme a este requerimiento deberá considerarse vigente mientras no quede desactualizada según las reglas siguientes.
 
 Cuando se cargue un nuevo PDF final para el mismo presupuesto, este deberá reemplazar al documento final anteriormente almacenado.
 
@@ -1682,7 +1688,9 @@ El PDF final vigente deberá estar disponible para descarga por el usuario, que 
 
 No podrá enviarse el presupuesto a revisión interna mientras no exista una propuesta comercial final vigente en formato PDF.
 
-Si luego de cargar el PDF final se modifican datos técnicos o económicos del presupuesto, el documento final deberá considerarse desactualizado y deberá cargarse nuevamente un PDF actualizado antes de volver a enviarlo a revisión interna.
+Si luego de cargar el PDF final se guardan modificaciones en los datos técnicos o económicos del presupuesto, el documento final deberá considerarse desactualizado desde el guardado, aun si los nuevos datos económicos todavía no fueron confirmados. Los cambios meramente temporales, su descarte y un guardado sin modificaciones no alterarán por sí solos la vigencia del PDF. Una nueva confirmación que modifique los valores económicos confirmados también exigirá revisar la vigencia conforme a esta regla; el mero transcurso del tiempo o una nueva publicación de la cotización no modificarán por sí solos los valores confirmados ni invalidarán el PDF.
+
+El PDF desactualizado no se eliminará por ese motivo, pero no podrá utilizarse para continuar hacia la revisión interna. Una nueva confirmación no restablecerá por sí sola su vigencia: deberá cargarse un PDF actualizado que refleje los datos del presupuesto y los valores económicos confirmados. Se mantendrán las reglas de sustitución del archivo y registro del envío.
 
 La propuesta comercial final vigente deberá denominarse Pres. AAAAMMDD - Nombre del Proyecto.pdf, utilizando la fecha de creación y el nombre del proyecto registrados en el presupuesto.
 

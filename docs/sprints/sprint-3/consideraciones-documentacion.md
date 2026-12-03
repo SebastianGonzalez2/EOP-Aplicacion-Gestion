@@ -165,11 +165,13 @@ RF-031 dice que los valores confirmados se conservan hasta una nueva confirmaci�
 - La sección Documentos muestra por ahora solo los valores confirmados. La planilla Excel (US-014) y la carga del PDF comercial (US-016) quedan para sus tareas.
 - Confirmar no cambia el estado del presupuesto ni escribe en el catálogo.
 
-### 6.4. Puntos pendientes
+### 6.4. Puntos identificados durante S3-T23
 
 - **Vigencia del PDF comercial (RF-044).** Todavía no existe el PDF en el sistema. Quedan guardadas la fecha de confirmación y la marca de confirmación desactualizada. US-016 deberá definir cómo determina la vigencia, teniendo en cuenta que volver a confirmar actualiza esa fecha y borra la marca. RF-044 habla de datos «modificados» y RF-031 de datos «modificados y confirmados»: conviene precisar cuál de los dos criterios deja desactualizado el PDF. El escenario «PDF comercial desactualizado» de US-013 no se puede probar de punta a punta hasta entonces.
 - US-013 y US-016 se declaran dependencia una de la otra.
 - Se mantiene pendiente la diferencia entre RF-029 y `AGENTS.md` sobre guardar sin cotización ([decisiones del Sprint 3](decisiones-tecnicas-y-dependencias.md), 4.4). S3-T23 siguió RF-029: permite guardar el borrador e impide confirmar.
+
+**Actualización documental del 03/12/2026:** ver sección 10 para la resolución de estas diferencias. La verificación integrada de vigencia del PDF continúa pendiente de US-016 en el Sprint 4.
 
 ## 7. Corrección visual — Columna de acciones en Elaboración
 
@@ -316,3 +318,33 @@ Para los próximos sprints queremos ir haciendo la documentación a medida que a
 
 Al documentar la retrospectiva, registrar este desvío como una oportunidad de mejora del equipo. Confirmar con ambos integrantes las causas, las medidas acordadas y los resultados de la revisión antes de presentarlos como acuerdos definitivos. Conservar las evidencias de Trello y GitHub y actualizar el seguimiento del cronograma sin modificar retroactivamente la planificación original.
 
+## 10. Sincronización de requerimientos y cierre de definiciones del Sprint 3
+
+**Fecha:** 03/12/2026.  
+**Alcance:** documentación, sin cambios en el código ni adelanto de la implementación de US-016.
+
+Durante la preparación del cierre del Sprint 3 se revisaron los cambios pendientes de trasladar al anteproyecto en Word. Se mantienen las modificaciones ya registradas en las secciones 2 y 8. El equipo trasladó los cambios al Word en dos etapas el 03/12/2026; se revisaron las exportaciones a PDF de ambas etapas. Véase 10.4.
+
+### 10.1. Confirmación económica
+
+Se incorporan en RF-031 y US-013 las precisiones registradas en la sección 6: condiciones de confirmación, conservación de los últimos valores confirmados ante modificaciones guardadas, indicación de confirmación desactualizada y revisión de los totales si cambia la cotización entre consulta y confirmación. No se cambia el comportamiento implementado en S3-T23 y S3-T37.
+
+### 10.2. Vigencia de la propuesta comercial
+
+El 03/12/2026 Sebastián aprobó el criterio de que el PDF comercial quede desactualizado desde que se guardan modificaciones técnicas o económicas del presupuesto, sin esperar una nueva confirmación. Los cambios temporales, su descarte y los guardados sin modificaciones no alteran por sí solos su vigencia. El PDF desactualizado se conserva, pero no permite avanzar a revisión interna; una nueva confirmación no recupera por sí sola su vigencia, y será necesario cargar un PDF actualizado. Se mantiene la conservación de los valores económicos confirmados frente al mero paso del tiempo o a nuevas publicaciones de cotización. Se alinea RF-031 con RF-044 y se aclara la referencia de RF-029 a este último.
+
+Se actualizan también US-013 y US-016. US-013 depende de US-012; la comprobación integrada del escenario de vigencia del PDF requiere US-016, pero esto no constituye una dependencia para implementar la confirmación económica. US-016 mantiene su dependencia de US-013.
+
+La definición de negocio queda registrada; falta la revisión del otro integrante y, si corresponde conforme al procedimiento de cambios, la validación de EOP. La implementación de carga y vigencia del PDF y la prueba integrada correspondiente pertenecen al Sprint 4. No se declara ejecutada ni aprobada esa prueba.
+
+### 10.3. Consistencia de instrucciones técnicas
+
+Se corrige la regla de monedas de AGENTS.md para reconocer la excepción específica de RF-029 y RF-031: puede editarse y guardarse el borrador de presupuesto sin una cotización válida representable, pero no confirmarse ni presentar los totales convertidos como definitivos. Se mantiene el tratamiento general de las operaciones que requieren una conversión válida. También se precisa la excepción de confirmación destructiva de RNF-001 y RF-018, limitada a filas propuestas por IA.
+
+### 10.4. Verificación documental y pendientes
+
+El 03/12/2026 se revisó la segunda exportación del anteproyecto (455 páginas) y se contrastaron RF-029, RF-031, RF-044, US-013 y US-016 con la rama de sincronización. La comparación del texto normalizado de las fichas respecto de la primera exportación (452 páginas) confirmó que únicamente cambiaron esos cinco elementos y se mantuvieron los identificadores de las demás fichas. Se ajustaron las copias Markdown para recoger las precisiones de redacción del Word, sin introducir reglas nuevas. La revisión se limita a las fichas afectadas; no constituye una auditoría integral del documento ni una validación funcional de US-016.
+
+- Revisar el [PR #129](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/129) y obtener autorización antes de integrarlo en main.
+- Incorporar la evidencia de revisión y las aprobaciones que correspondan.
+- Mantener pendiente la prueba integrada de vigencia del PDF y las cuestiones todavía abiertas de la sección 8.5 que no fueron objeto de esta decisión.
