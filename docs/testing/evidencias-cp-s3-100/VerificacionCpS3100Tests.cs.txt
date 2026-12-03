@@ -1,0 +1,228 @@
+using System.Net;
+using System.Text;
+using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Tests.Compartido;
+using EOP.Gestion.WebApp.Controllers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Xunit.Abstractions;
+
+namespace EOP.Gestion.Tests.Integracion;
+
+// Verificación temporal de CP-S3-100. Vive solo en la copia de main del scratchpad.
+public partial class GestionCambiosPendientesSqlServerTests
+{
+    private static readonly string CategoriaCuenta = typeof(CuentaController).FullName!;
+    private const string Canario1 = "CANARIO-CONCEPTO-UNO";
+    private const string Canario2 = "CANARIO-CONCEPTO-DOS";
+
+    // Camino 1: falla inesperada al guardar UN presupuesto (error real de SQL Server).
+    [FactConSqlServer]
+    public async Task CpS3100_ErrorAlGuardarUnPresupuesto_QuedaRegistradoSinDatosPersonales()
+    {
+        var consola = new StringWriter();
+        TextWriter original = Console.Out;
+        Console.SetOut(consola);
+        try
+        {
+            await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+            var sesion = await IniciarSesionAsync(fabrica, RolUsuario.Supervisor);
+            var navegador = sesion.Navegador;
+            await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, Canario1);
+            await AgregarManoDeObraAsync(navegador, _segundoPresupuestoId, Canario2);
+
+            using (var contexto = CrearContexto())
+            {
+                string sql = "ALTER TABLE ConceptosPresupuesto WITH NOCHECK ADD CONSTRAINT CK_QA_FalloSimulado CHECK (PresupuestoId <> "
+                    + _segundoPresupuestoId + ")";
+                await contexto.Database.ExecuteSqlRawAsync(sql);
+            }
+
+            string inicio = await LeerPaginaAsync(navegador, "/");
+            var formulario = FormularioDecisionCierre(inicio, "guardar");
+            var secretos = Secretos(sesion, formulario, navegador);
+            int previas = fabrica.Logs.Entradas.Count;
+
+            HttpResponseMessage intento = await navegador.PostAsync("/Cuenta/CerrarSesion", formulario);
+            var delIntento = fabrica.Logs.Entradas.Skip(previas).ToList();
+
+            AssertNoCerroSesion(intento, navegador);
+            string pantalla = await LeerPaginaAsync(navegador, "/Cuenta/CambiosPendientes");
+
+            var registro = Assert.Single(delIntento, e => e.Categoria == CategoriaCuenta);
+            Volcar("camino1", delIntento, intento, pantalla, consola, secretos);
+
+            Assert.Equal(LogLevel.Error, registro.Nivel);
+            Assert.StartsWith("No se pudo guardar un borrador al cerrar sesión. Tipo de error: DbUpdateException. Id de solicitud: ", registro.Mensaje);
+            Assert.Matches(@"Id de solicitud: \S+", registro.Mensaje);
+            Assert.Null(registro.Excepcion);
+            AssertSinSecretos(delIntento, secretos);
+            AssertSinSecretosEnTexto(consola.ToString(), secretos);
+            Assert.Contains(ResolverCambiosPendientesAlCerrarSesion.MensajeErrorInesperado, pantalla);
+            Assert.Contains(ResolverCambiosPendientesAlCerrarSesion.MensajeGuardado, pantalla);
+            AssertPantallaSinDetalleTecnico(pantalla);
+            Assert.Equal([Canario1], await ConceptosGuardadosAsync(_primerPresupuestoId));
+            Assert.Empty(await ConceptosGuardadosAsync(_segundoPresupuestoId));
+            Assert.Contains(Canario2, await LeerPaginaAsync(navegador, RutaConceptos(_segundoPresupuestoId)));
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+    }
+
+    // Camino 2: falla fuera del guardado individual (catch general del Controller).
+    [TheoryConSqlServer]
+    [InlineData("guardar")]
+    [InlineData("descartar")]
+    public async Task CpS3100_ErrorGeneralAlResolverPendientes_QuedaRegistradoSinDatosPersonales(string decision)
+    {
+        var consola = new StringWriter();
+        TextWriter original = Console.Out;
+        Console.SetOut(consola);
+        try
+        {
+            await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+            var sesion = await IniciarSesionAsync(fabrica, RolUsuario.Supervisor);
+            var navegador = sesion.Navegador;
+            await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, Canario1);
+
+            string inicio = await LeerPaginaAsync(navegador, "/");
+            var formulario = FormularioDecisionCierre(inicio, decision);
+            var secretos = Secretos(sesion, formulario, navegador);
+
+            using (var contexto = CrearContexto())
+            {
+                await contexto.Database.ExecuteSqlRawAsync("EXEC sp_rename 'Presupuestos', 'Presupuestos_QA'");
+            }
+
+            int previas = fabrica.Logs.Entradas.Count;
+            HttpResponseMessage intento = await navegador.PostAsync("/Cuenta/CerrarSesion", formulario);
+            var delIntento = fabrica.Logs.Entradas.Skip(previas).ToList();
+
+            using (var contexto = CrearContexto())
+            {
+                await contexto.Database.ExecuteSqlRawAsync("EXEC sp_rename 'Presupuestos_QA', 'Presupuestos'");
+            }
+
+            AssertNoCerroSesion(intento, navegador);
+            string pantalla = await LeerPaginaAsync(navegador, "/Cuenta/CambiosPendientes");
+
+            var registro = Assert.Single(delIntento, e => e.Categoria == CategoriaCuenta);
+            Volcar("camino2-" + decision, delIntento, intento, pantalla, consola, secretos);
+
+            Assert.Equal(LogLevel.Error, registro.Nivel);
+            Assert.StartsWith("No se pudieron resolver los cambios pendientes al cerrar sesión. Tipo de error: SqlException. Id de solicitud: ", registro.Mensaje);
+            Assert.Matches(@"Id de solicitud: \S+", registro.Mensaje);
+            Assert.Null(registro.Excepcion);
+            AssertSinSecretos(delIntento, secretos);
+            AssertSinSecretosEnTexto(consola.ToString(), secretos);
+            Assert.Contains("No se cerró la sesión por un error inesperado.", pantalla);
+            AssertPantallaSinDetalleTecnico(pantalla);
+            Assert.Empty(await ConceptosGuardadosAsync(_primerPresupuestoId));
+            Assert.Contains(Canario1, await LeerPaginaAsync(navegador, RutaConceptos(_primerPresupuestoId)));
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+    }
+
+    // Control: sin error provocado no aparece ningún registro de error del cierre.
+    [FactConSqlServer]
+    public async Task CpS3100_Control_CierreSinFallaNoRegistraErrores()
+    {
+        await using var fabrica = new FabricaConEntraSimulado(_cadenaConexion);
+        var navegador = (await IniciarSesionAsync(fabrica, RolUsuario.Supervisor)).Navegador;
+        await AgregarManoDeObraAsync(navegador, _primerPresupuestoId, Canario1);
+        string inicio = await LeerPaginaAsync(navegador, "/");
+        int previas = fabrica.Logs.Entradas.Count;
+
+        AssertCerroSesionEnEopYEntra(
+            await navegador.PostAsync("/Cuenta/CerrarSesion", FormularioDecisionCierre(inicio, "guardar")), navegador);
+
+        Assert.DoesNotContain(fabrica.Logs.Entradas.Skip(previas), e => e.Nivel >= LogLevel.Error);
+    }
+
+    private static Dictionary<string, string> Secretos(
+        SesionDePrueba sesion, Dictionary<string, string> formulario, FabricaConEntraSimulado.Navegador navegador)
+    {
+        var secretos = new Dictionary<string, string>
+        {
+            ["correo del usuario"] = (string)sesion.Claims["preferred_username"],
+            ["object id de Entra"] = (string)sesion.Claims["oid"],
+            ["nombre del usuario"] = "Usuario de prueba",
+            ["nombre del cliente"] = "Cliente Pendientes",
+            ["RUT del cliente"] = "215521750017",
+            ["correo del cliente"] = "cliente@ejemplo.com",
+            ["WhatsApp del cliente"] = "+59899123456",
+            ["concepto 1"] = Canario1,
+            ["concepto 2"] = Canario2,
+            ["client secret"] = "secreto-ficticio-que-no-sale-de-la-prueba",
+            ["token antifalsificación"] = formulario["__RequestVerificationToken"]
+        };
+
+        int numero = 0;
+        foreach (string cookie in navegador.CookiesActuales.Split("; "))
+        {
+            string valor = cookie[(cookie.IndexOf('=') + 1)..];
+            if (valor.Length > 20)
+            {
+                secretos[$"valor de cookie {++numero}"] = valor;
+            }
+        }
+
+        return secretos;
+    }
+
+    private static void AssertSinSecretos(IEnumerable<EntradaDeLog> entradas, Dictionary<string, string> secretos)
+    {
+        foreach (EntradaDeLog e in entradas)
+        {
+            AssertSinSecretosEnTexto($"{e.Mensaje}\n{e.Valores}\n{e.Excepcion}", secretos);
+        }
+    }
+
+    private static void AssertSinSecretosEnTexto(string texto, Dictionary<string, string> secretos)
+    {
+        string[] hallados = secretos.Where(s => texto.Contains(s.Value, StringComparison.OrdinalIgnoreCase)).Select(s => s.Key).ToArray();
+        Assert.True(hallados.Length == 0, "Datos sensibles en el registro: " + string.Join(", ", hallados));
+    }
+
+    private static void AssertPantallaSinDetalleTecnico(string pantalla)
+    {
+        foreach (string detalle in new[] { "SqlException", "DbUpdateException", "CK_QA_FalloSimulado", "Invalid object name", "   at " + "EOP." })
+        {
+            Assert.DoesNotContain(detalle, pantalla);
+        }
+    }
+
+    private static void Volcar(
+        string nombre, List<EntradaDeLog> entradas, HttpResponseMessage respuesta, string pantalla,
+        StringWriter consola, Dictionary<string, string> secretos)
+    {
+        string carpeta = Environment.GetEnvironmentVariable("EOP_EVIDENCIA")!;
+        var texto = new StringBuilder();
+        texto.AppendLine($"CP-S3-100 — {nombre} — {DateTime.UtcNow:O}");
+        texto.AppendLine($"Respuesta del POST /Cuenta/CerrarSesion: {(int)respuesta.StatusCode} -> {respuesta.Headers.Location}");
+        texto.AppendLine($"Entradas de log durante el POST: {entradas.Count}");
+        foreach (EntradaDeLog e in entradas)
+        {
+            texto.AppendLine("----");
+            texto.AppendLine($"[{e.Nivel}] {e.Categoria}");
+            texto.AppendLine($"Mensaje: {e.Mensaje}");
+            texto.AppendLine($"Valores: {e.Valores}");
+            texto.AppendLine($"Excepción adjunta: {(e.Excepcion == null ? "(ninguna)" : e.Excepcion.ToString())}");
+        }
+
+        texto.AppendLine("====");
+        texto.AppendLine("Datos buscados (por tipo, sin imprimir valores): " + string.Join(", ", secretos.Keys));
+        string todo = string.Join("\n", entradas.Select(e => $"{e.Mensaje}\n{e.Valores}\n{e.Excepcion}")) + consola;
+        string[] hallados = secretos.Where(s => todo.Contains(s.Value, StringComparison.OrdinalIgnoreCase)).Select(s => s.Key).ToArray();
+        texto.AppendLine("Datos hallados en los registros: " + (hallados.Length == 0 ? "ninguno" : string.Join(", ", hallados)));
+        File.WriteAllText(Path.Combine(carpeta, nombre + "-logs.txt"), texto.ToString());
+        File.WriteAllText(Path.Combine(carpeta, nombre + "-consola.txt"), consola.ToString());
+        File.WriteAllText(Path.Combine(carpeta, nombre + "-pantalla.html"), pantalla);
+    }
+}
