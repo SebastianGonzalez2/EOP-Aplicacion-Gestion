@@ -93,6 +93,8 @@ Se identificó una diferencia respecto a la redacción de la regla transversal d
 
 Esta diferencia queda pendiente de aclaración por el equipo. No se modifica ninguna regla en esta tarea.
 
+**Actualización documental del 03/12/2026:** se alinea `AGENTS.md` con RF-29 y RF-31 en la rama de sincronización documental. Se mantiene la excepción de guardado de borradores de presupuesto sin cotización válida representable, sin permitir confirmar los datos económicos. No se modifica el comportamiento implementado. La revisión e integración del cambio y la comprobación del traslado al Word se registran en [consideraciones de documentación](consideraciones-documentacion.md), sección 10.
+
 ## 5. Dependencias funcionales
 
 | Funcionalidad | Dependencia |
