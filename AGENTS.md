@@ -153,7 +153,7 @@ Vienen de los requerimientos no funcionales. No son sugerencias.
 - **RNF-10 / RNF-18** — Toda validación se hace del lado del servidor. La validación en el navegador es comodidad, no control.
 - **RNF-21** — Todo RUT ingresado o modificado se valida en el servidor con la misma regla para todos los módulos: 12 dígitos, prefijo 01–22, serie distinta de 000000, sufijo 001 y dígito verificador correcto. No afirmar que esta validación certifica la existencia del RUT.
 - **RNF-6** — Los archivos van a Blob Storage. En la base quedan los datos estructurados y la referencia. Nunca el binario.
-- **RNF-1** — Toda acción destructiva pide confirmación explícita.
+- **RNF-1** — Toda acción destructiva pide confirmación explícita cuando corresponde según los requerimientos. La excepción de RF-18 se aplica exclusivamente a las filas propuestas por el análisis mediante IA; eliminar conceptos agregados manualmente al presupuesto, incluido el margen, sí requiere confirmación.
 
 **Integraciones**
 
@@ -203,7 +203,7 @@ Editables: Borrador, Para revisión interna, Solicitud de modificación del clie
 
 **Facturas.** Toda factura activa pertenece a exactamente un proyecto. No se editan los datos de una factura ya guardada ni se reasigna a otro proyecto. El PDF original es obligatorio.
 
-**Monedas.** Importes y monedas originales se conservan siempre. Las conversiones usan cotización histórica válida de datosUruguay. Si no hay cotización utilizable, se rechaza el guardado y se informa el motivo — no se guardan conversiones pendientes.
+**Monedas.** Importes y monedas originales se conservan siempre. Las conversiones usan la cotización válida de datosUruguay que corresponda a la operación según sus requerimientos. Como regla general, si no hay cotización utilizable, se rechaza el guardado de la operación que requiere la conversión y se informa el motivo; no se guardan conversiones pendientes como definitivas. **Excepción para borradores de presupuesto (RF-29 y RF-31):** si no hay cotización válida o la publicada no puede representarse o conservarse con exactitud, se permite editar y guardar el borrador conforme a sus propias validaciones, sin presentar totales convertidos como definitivos ni confirmar los datos económicos. No se redondea, trunca ni sustituye por una publicación anterior una cotización positiva que no se pueda conservar con exactitud. Se conservan los valores económicos previamente confirmados hasta una nueva confirmación exitosa.
 
 **Precios del catálogo.** Al tomar un precio para un presupuesto, se copia como valor histórico de ese presupuesto. Actualizar el catálogo después no modifica presupuestos anteriores. EOP aprobó que el concepto conserve cuatro datos históricos: nombre del material, unidad, precio unitario y moneda (DT-11).
 
