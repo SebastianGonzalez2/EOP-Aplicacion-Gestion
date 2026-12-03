@@ -206,7 +206,7 @@ public class GuardarBorradorPresupuestoTests
         _almacen.Guardar(10, _usuario.Id, CrearBorradorConCambios(version: 1, borradorId: "borrador-nuevo-2"));
         var contextoViejo = new ContextoEdicionBorrador(true, 1, "HUELLA-BASE", "borrador-viejo-1");
 
-        var agregar = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador);
+        var agregar = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador, VerificadorImportesDePrueba.Crear());
         string? errorEditar = await agregar.EjecutarAsync(
             10, TipoConcepto.AlquilerId, "No debe entrar", 300m, Moneda.UYU, null, null,
             _usuario, CancellationToken.None, contextoViejo);
@@ -279,7 +279,7 @@ public class GuardarBorradorPresupuestoTests
         };
 
         var guardar = new GuardarBorradorPresupuesto(_repositorio, _almacen, _sincronizador);
-        var agregar = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador);
+        var agregar = new AgregarConceptoManual(_repositorio, _almacen, _sincronizador, VerificadorImportesDePrueba.Crear());
 
         Task<ResultadoAccionGuardarBorrador> tareaGuardar = guardar.EjecutarAsync(
             10, new ContextoEdicionBorrador(true, 1, "HUELLA-BASE", BorradorIdInicial), _usuario, CancellationToken.None);

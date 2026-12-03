@@ -220,6 +220,7 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
     // - Verificamos la huella del estado base para detectar ediciones concurrentes sin pisar datos.
     // - Nunca modificamos Presupuestos ni el catálogo (Materiales, MaterialProveedores, Proveedores).
     // - Nunca tocamos filas persistidas que no fueron modificadas, preservando sus valores históricos.
+    // - S3-T37: borramos solo las filas que el usuario eliminó (nunca registros del catálogo).
     // S3-T23: la única excepción a «nunca modificamos Presupuestos» son los datos de la
     // confirmación. Si el guardado cambia conceptos de un presupuesto ya confirmado, se marca la
     // confirmación como desactualizada. El estado, el código y los demás datos no se tocan.
@@ -326,15 +327,36 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         var conceptosModificados = new List<ConceptoBorradorDto>();
         var conceptosNuevosSinMargen = new List<ConceptoBorradorDto>();
         ConceptoBorradorDto? margenNuevo = null;
+        ConceptoBorradorDto? margenModificado = null;
+        var conceptosEliminados = new List<ConceptoPresupuesto>();
 
         var referenciasAValidar = new Dictionary<int, int>();
         var referenciasFinalesDeCambios = new HashSet<int>();
         var referenciasFinalesDelPresupuesto = new HashSet<int>();
         var tiposPresentesSinMargen = new HashSet<int>();
 
+        // S3-T37: filas guardadas que el usuario eliminó. Las buscamos entre las de este presupuesto,
+        // así nunca se puede borrar una fila de otro.
+        foreach (int idEliminado in borrador.IdsEliminados)
+        {
+            if (!persistidosPorId.TryGetValue(idEliminado, out ConceptoPresupuesto? entidadEliminada))
+            {
+                return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.ConflictoConcurrencia);
+            }
+
+            conceptosEliminados.Add(entidadEliminada);
+        }
+
         bool yaExisteMargenPersistido = false;
         foreach (ConceptoPresupuesto persistido in conceptosPersistidos)
         {
+            // Lo que se va a borrar ya no cuenta: si se elimina el margen se puede agregar otro, y un
+            // tipo sin conceptos no puede ser base del margen.
+            if (conceptosEliminados.Contains(persistido))
+            {
+                continue;
+            }
+
             if (persistido.TipoConceptoId == TipoConcepto.MargenId)
             {
                 yaExisteMargenPersistido = true;
@@ -385,15 +407,23 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
                     return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.ConflictoConcurrencia);
                 }
 
-                // Actualmente solo las filas de tipo Material se modifican al seleccionar o cambiar
-                // su referencia de proveedor o actualizar sus valores históricos.
-                if (entidadExistente.TipoConceptoId != TipoConcepto.MaterialId
-                    || fila.TipoConceptoId != TipoConcepto.MaterialId)
+                // Las filas de tipo Material se modifican al seleccionar o cambiar su referencia de
+                // proveedor o al actualizar sus valores históricos. Desde S3-T37 también se editan la
+                // cantidad, los conceptos con importe manual y el margen.
+                // Lo que nunca cambia es el tipo de una fila.
+                if (entidadExistente.TipoConceptoId != fila.TipoConceptoId)
                 {
                     return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.DatosInvalidos);
                 }
 
-                conceptosModificados.Add(fila);
+                if (fila.TipoConceptoId == TipoConcepto.MargenId)
+                {
+                    margenModificado = fila;
+                }
+                else
+                {
+                    conceptosModificados.Add(fila);
+                }
 
                 if (fila.MaterialProveedorId.HasValue && fila.MaterialId.HasValue)
                 {
@@ -403,10 +433,17 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             }
         }
 
-        // Validamos que los tipos seleccionados como base del margen nuevo existan en el presupuesto.
-        if (margenNuevo != null)
+        // Validamos que los tipos seleccionados como base del margen nuevo o modificado existan en el
+        // presupuesto.
+        ConceptoBorradorDto? margenAValidar = margenNuevo;
+        if (margenModificado != null)
         {
-            foreach (int tipoBaseId in margenNuevo.TiposBaseMargen)
+            margenAValidar = margenModificado;
+        }
+
+        if (margenAValidar != null)
+        {
+            foreach (int tipoBaseId in margenAValidar.TiposBaseMargen)
             {
                 if (!tiposPresentesSinMargen.Contains(tipoBaseId))
                 {
@@ -457,6 +494,15 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
 
         try
         {
+            // S3-T37: primero borramos las filas eliminadas, para liberar su referencia o el lugar del
+            // margen por si otra fila del mismo borrador los pasa a usar. La base del margen eliminado
+            // se borra con él (clave foránea en cascada).
+            if (conceptosEliminados.Count > 0)
+            {
+                _contexto.ConceptosPresupuesto.RemoveRange(conceptosEliminados);
+                await _contexto.SaveChangesAsync(cancellationToken);
+            }
+
             if (filasParaDespejar.Count > 0)
             {
                 foreach (ConceptoPresupuesto entidad in filasParaDespejar)
@@ -469,16 +515,24 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             }
 
             // Aplicamos las actualizaciones sobre las filas persistidas que cambiaron.
-            // Conservamos ConceptoDetectado y Cantidad sin tocarlos.
+            // Conservamos ConceptoDetectado sin tocarlo. La cantidad se puede editar desde S3-T37.
             foreach (ConceptoBorradorDto filaModificada in conceptosModificados)
             {
                 ConceptoPresupuesto entidad = persistidosPorId[filaModificada.Id];
                 entidad.MaterialId = filaModificada.MaterialId;
                 entidad.MaterialProveedorId = filaModificada.MaterialProveedorId;
                 entidad.Concepto = filaModificada.Concepto;
+                entidad.Cantidad = filaModificada.Cantidad;
                 entidad.Unidad = filaModificada.Unidad;
                 entidad.PrecioUnitario = filaModificada.PrecioUnitario;
                 entidad.Moneda = filaModificada.Moneda;
+            }
+
+            // S3-T37: el margen conserva su fila; cambian su porcentaje y los tipos de su base.
+            if (margenModificado != null)
+            {
+                persistidosPorId[margenModificado.Id].PorcentajeMargen = margenModificado.PorcentajeMargen;
+                await ActualizarBaseDelMargenAsync(margenModificado, cancellationToken);
             }
 
             // Insertamos las filas nuevas que no son Margen.
@@ -574,6 +628,40 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
 
         await transaccion.CommitAsync(cancellationToken);
         return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.Guardado, nuevaHuella);
+    }
+
+    // Deja en la base solamente los tipos que el usuario eligió: borra los que sacó, agrega los que
+    // sumó y no toca los demás.
+    private async Task ActualizarBaseDelMargenAsync(
+        ConceptoBorradorDto margen, CancellationToken cancellationToken)
+    {
+        List<MargenBaseTipo> baseGuardada = await _contexto.MargenesBaseTipo
+            .Where(baseMargen => baseMargen.ConceptoPresupuestoId == margen.Id)
+            .ToListAsync(cancellationToken);
+
+        var tiposGuardados = new HashSet<int>();
+
+        foreach (MargenBaseTipo tipoGuardado in baseGuardada)
+        {
+            tiposGuardados.Add(tipoGuardado.TipoConceptoId);
+
+            if (!margen.TiposBaseMargen.Contains(tipoGuardado.TipoConceptoId))
+            {
+                _contexto.MargenesBaseTipo.Remove(tipoGuardado);
+            }
+        }
+
+        foreach (int tipoBaseId in margen.TiposBaseMargen)
+        {
+            if (!tiposGuardados.Contains(tipoBaseId))
+            {
+                _contexto.MargenesBaseTipo.Add(new MargenBaseTipo
+                {
+                    ConceptoPresupuestoId = margen.Id,
+                    TipoConceptoId = tipoBaseId
+                });
+            }
+        }
     }
 
     private async Task<string> CalcularHuellaActualEnBaseAsync(

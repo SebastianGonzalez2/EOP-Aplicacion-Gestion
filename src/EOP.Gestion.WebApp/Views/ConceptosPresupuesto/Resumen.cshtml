@@ -25,6 +25,15 @@
         return $"{moneda} {importe.ToString("0.##########", cultura)}";
     }
 
+    string FormatearImporteExacto(Moneda moneda, ImporteExacto importe)
+    {
+        return $"{moneda} {importe.FormatearHastaDecimales(10, cultura)}";
+    }
+
+    bool mostrarAvisoNoConfirmable = Model.PuedeEditar && Model.MotivoNoConfirmable != null;
+    bool avisoCoincideConErrorCotizacion = mostrarAvisoNoConfirmable
+        && string.Equals(Model.MensajeErrorCotizacion, Model.MotivoNoConfirmable, StringComparison.Ordinal);
+
     string FormatearNumero(decimal numero)
     {
         return numero.ToString("0.##########", cultura);
@@ -75,10 +84,22 @@
        no hay totales convertidos. *@
     @if (!string.IsNullOrWhiteSpace(Model.MensajeErrorCotizacion))
     {
-        <div class="alert mensaje mensaje-advertencia" role="alert">
+        <div id="@(avisoCoincideConErrorCotizacion ? "aviso-no-confirmable" : null)"
+             class="alert mensaje mensaje-advertencia" role="alert">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
             <div class="mensaje-cuerpo">
                 @Model.MensajeErrorCotizacion
+            </div>
+        </div>
+    }
+
+    @* S3-T37: avisamos antes de que intente confirmar si existe algún impedimento económico. *@
+    @if (mostrarAvisoNoConfirmable && !avisoCoincideConErrorCotizacion)
+    {
+        <div id="aviso-no-confirmable" class="alert mensaje mensaje-advertencia" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">
+                @Model.MotivoNoConfirmable
             </div>
         </div>
     }
@@ -213,9 +234,9 @@
                                 </td>
 
                                 <td class="text-end num">
-                                    @if (fila.Subtotal.HasValue && fila.Moneda.HasValue)
+                                    @if (fila.Subtotal.HasValue && fila.SubtotalExacto != null && fila.Moneda.HasValue)
                                     {
-                                        @FormatearImporte(fila.Moneda.Value, fila.Subtotal.Value)
+                                        @FormatearImporteExacto(fila.Moneda.Value, fila.SubtotalExacto)
                                     }
                                     else
                                     {
@@ -266,8 +287,15 @@
                                     {
                                         <tr>
                                             <td>@tipo.Nombre</td>
-                                            <td class="text-end num">@FormatearImporte(Moneda.UYU, tipo.SubtotalUYU)</td>
-                                            <td class="text-end num">@FormatearImporte(Moneda.USD, tipo.SubtotalUSD)</td>
+                                            @if (tipo.FueraDeRango)
+                                            {
+                                                <td class="text-end" colspan="2"><span class="sin-dato">No disponible</span></td>
+                                            }
+                                            else
+                                            {
+                                                <td class="text-end num">@FormatearImporteExacto(Moneda.UYU, tipo.SubtotalUYU)</td>
+                                                <td class="text-end num">@FormatearImporteExacto(Moneda.USD, tipo.SubtotalUSD)</td>
+                                            }
                                         </tr>
                                     }
                                 </tbody>
@@ -328,10 +356,10 @@
                             <div class="dato">
                                 <dt>Margen calculado</dt>
                                 <dd class="num">
-                                    @if (margen.Subtotal.HasValue)
+                                    @if (margen.Subtotal.HasValue && margen.SubtotalExacto != null)
                                     {
                                         @* RF-27: el margen siempre se expresa en pesos uruguayos. *@
-                                        @FormatearImporte(Moneda.UYU, margen.Subtotal.Value)
+                                        @FormatearImporteExacto(Moneda.UYU, margen.SubtotalExacto)
                                     }
                                     else
                                     {
@@ -356,7 +384,11 @@
                 <div class="dato">
                     <dt>Total en pesos uruguayos</dt>
                     <dd class="num fs-4">
-                        @if (Model.TotalUYU.HasValue)
+                        @if (Model.TotalUYUExacto != null && Model.TotalUSDExacto != null)
+                        {
+                            @("UYU " + Model.TotalUYUExacto.FormatearRedondeado(2, cultura))
+                        }
+                        else if (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)
                         {
                             @("UYU " + Model.TotalUYU.Value.ToString("N2", cultura))
                         }
@@ -369,7 +401,11 @@
                 <div class="dato">
                     <dt>Total en dólares</dt>
                     <dd class="num fs-4">
-                        @if (Model.TotalUSD.HasValue)
+                        @if (Model.TotalUYUExacto != null && Model.TotalUSDExacto != null)
+                        {
+                            @("USD " + Model.TotalUSDExacto.FormatearRedondeado(2, cultura))
+                        }
+                        else if (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)
                         {
                             @("USD " + Model.TotalUSD.Value.ToString("N2", cultura))
                         }
@@ -386,7 +422,7 @@
                 <div class="panel-pie small text-body-secondary">
                     <p class="mb-1">
                         <strong>Cotización utilizada:</strong>
-                        @FormatearNumero(Model.CotizacionUtilizada.Valor) UYU/USD
+                        @Model.CotizacionUtilizada.FormatearValor(cultura) UYU/USD
                     </p>
 
                     <p class="mb-1">
@@ -477,7 +513,9 @@
 
                     @* Solo mandamos la cotización si realmente se mostraron totales. Va con punto
                        decimal y fecha ISO, que es como la lee el servidor. *@
-                    @if (Model.CotizacionUtilizada != null && Model.TotalUYU.HasValue)
+                    @if (Model.CotizacionUtilizada != null
+                        && ((Model.TotalUYUExacto != null && Model.TotalUSDExacto != null)
+                            || (Model.TotalUYU.HasValue && Model.TotalUSD.HasValue)))
                     {
                         <input type="hidden" name="cotizacionValor"
                                value="@Model.CotizacionUtilizada.Valor.ToString(CultureInfo.InvariantCulture)" />
@@ -485,7 +523,9 @@
                                value="@Model.CotizacionUtilizada.FechaPublicacion.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
                     }
 
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="btn btn-primary"
+                            disabled="@(Model.MotivoNoConfirmable != null)"
+                            aria-describedby="@(Model.MotivoNoConfirmable != null ? "aviso-no-confirmable" : null)">
                         <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
                         <i class="bi bi-check2 me-1" data-icono-confirmar aria-hidden="true"></i>
                         <span data-texto-guardar>Confirmar datos y continuar</span>

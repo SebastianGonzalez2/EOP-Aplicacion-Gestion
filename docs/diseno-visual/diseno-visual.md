@@ -517,20 +517,18 @@ El prototipo dejaba la última columna cortada a 1440 px. La regla aprobada es:
    En pantallas más chicas aparece el desplazamiento interno y la columna de acciones sigue a la vista.
 4. Las columnas y su orden son los que indica cada user story; no se quitan columnas
    para ganar espacio.
-5. **Excepción — tabla de conceptos de la etapa Elaboración (`.tabla-conceptos`).** Su acción
-   es un botón con texto («Seleccionar material» / «Cambiar material») que, fijo, ocupa una
-   parte excesiva de una pantalla chica:
-   - Por debajo de 992 px (celulares y tablets) la columna de acciones **no queda fija**: se
-     desplaza horizontalmente junto con las demás.
-   - Desde 992 px (computadora) se mantiene fija a la derecha, como indica el punto 2.
-   - 992 px es el mismo corte en el que aparece el menú lateral (sección 6). Una tablet
-     apaisada de 992 px o más se comporta como computadora.
+5. **Excepción — tabla de conceptos de la etapa Elaboración (`.tabla-conceptos`).** Sus
+   acciones incluyen un botón con texto («Seleccionar material» / «Cambiar material»). Fija, la
+   columna tapa los importes al desplazar la tabla:
+   - La columna de acciones **no queda fija en ninguna resolución**: se desplaza
+     horizontalmente junto con las demás (desde S3-T37; antes, solo por debajo de 992 px).
+   - Todas las acciones siguen disponibles al final de cada fila. «Editar» (`bi-pencil`) y
+     «Eliminar» (`bi-trash`, `btn-outline-danger`) son botones de solo ícono y van debajo del
+     botón con texto, para no ensanchar la tabla.
    - La excepción no se aplica a otras tablas que usan `.col-acciones`.
 
    ```css
-   @media (max-width: 991.98px) {
-     .tabla-conceptos .col-acciones { position: relative; }
-   }
+   .tabla-conceptos .col-acciones { position: relative; }
    ```
 
    Se usa `relative` y no `static` porque el encabezado de la columna tiene un texto
@@ -761,9 +759,11 @@ radio `.6rem`, sin sombra; fondo de la página oscurecido con `--eop-bosque` al 
   `btn-primary` en los demás casos.
 - **Qué acciones lo usan:** las que indica RNF-1 y sus referencias (RF-33, RF-34, RF-35,
   RF-36, RF-56, RF-61, RF-64, RF-75, RF-78, RF-91, RF-103).
-- **Excepción de RNF-1:** quitar una fila de la tabla durante la elaboración de un presupuesto
-  (RF-18) **no pide confirmación**. Se usa un botón de solo ícono (`bi-trash`, `aria-label`
-  con el concepto) sin diálogo.
+- **Conceptos manuales del presupuesto (US-011):** eliminarlos **pide confirmación**, incluido el
+  Margen. El botón de la fila es de solo ícono (`bi-trash`, `btn-outline-danger`, `aria-label` con
+  el concepto) y abre el diálogo.
+- **Excepción de RNF-1:** quitar una fila **propuesta por la IA** durante la elaboración de un
+  presupuesto (RF-18) **no pide confirmación**. Se usa el mismo botón de solo ícono, sin diálogo.
 - La confirmación es comodidad visual; el servidor vuelve a validar la operación.
 
 ### 18.2 Procesamiento y carga (RNF-20)
@@ -1048,7 +1048,8 @@ tarea, siguiendo los requerimientos y usando los componentes de la Parte A:
 - **Qué columna es `.col-principal` y cuáles `.col-texto`** en cada tabla nueva.
 - **Textos exactos** de mensajes, confirmaciones y estados vacíos de cada operación, a partir
   de lo que dice su requerimiento (secciones 16 a 18).
-- **Qué acciones abren confirmación:** las referenciadas por RNF-1, con su excepción de RF-18.
+- **Qué acciones abren confirmación:** las referenciadas por RNF-1, con su excepción de RF-18
+  (solo filas propuestas por la IA).
 - **Qué operaciones muestran el bloque de procesamiento** (generación de Excel, subida de
   archivos, transcripción, análisis con IA, consulta de cotizaciones) y cuáles solo el botón.
 - **Cómo se calcula la etapa actual** del indicador de presupuestos a partir del estado y el
@@ -1076,7 +1077,7 @@ tarea, siguiendo los requerimientos y usando los componentes de la Parte A:
 - [ ] Campos con etiqueta visible, borde `#869790` sobre fondo blanco, errores del servidor con `.is-invalid` y resumen de errores.
 - [ ] Estados con `.estado-*` por tono y el nombre exacto del estado.
 - [ ] Mensajes con `.mensaje-*`; estado vacío con `.sin-resultados`; datos ausentes con `.sin-dato`.
-- [ ] Acciones destructivas con confirmación (RNF-1, salvo RF-18); operaciones que demoran con botón deshabilitado y spinner (RNF-20).
+- [ ] Acciones destructivas con confirmación (RNF-1, salvo las filas propuestas por la IA de RF-18); operaciones que demoran con botón deshabilitado y spinner (RNF-20).
 - [ ] Probada a 375 px, 768 px y 1440 px sin desplazamiento horizontal de la página.
 - [ ] Recorrible con teclado y con foco siempre visible.
 - [ ] Permisos verificados en el servidor, no solo ocultando botones.

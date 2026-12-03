@@ -171,11 +171,11 @@ RF-031 dice que los valores confirmados se conservan hasta una nueva confirmaci�
 - US-013 y US-016 se declaran dependencia una de la otra.
 - Se mantiene pendiente la diferencia entre RF-029 y `AGENTS.md` sobre guardar sin cotización ([decisiones del Sprint 3](decisiones-tecnicas-y-dependencias.md), 4.4). S3-T23 siguió RF-029: permite guardar el borrador e impide confirmar.
 
-## 7. Corrección visual pendiente — Columna de acciones en Elaboración
+## 7. Corrección visual — Columna de acciones en Elaboración
 
 **Fecha:** 02/12/2026  
 **Origen:** observación de las pruebas manuales de [S3-T30](s3-t30-qa-resumen-confirmacion.md).  
-**Estado:** pendiente. Se corrige en una rama independiente; no se modificó código en S3-T30.
+**Estado:** corregida en dos pasos: por debajo de 992 px en el [PR #122](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/122), ya integrado, y en todas las resoluciones en S3-T37 (ver 7.4), verificada en la segunda auditoría.
 
 ### 7.1. Problema
 
@@ -195,17 +195,94 @@ En la etapa 1, Elaboración del presupuesto, la última columna de la tabla de c
 - **La clase es compartida.** `.col-acciones` (`wwwroot/css/site.css`) también se usa en el listado de usuarios y en el selector de materiales. La observación se refiere solo a la tabla de conceptos de Elaboración (`Views/ConceptosPresupuesto/Index.cshtml`).
 - **Corte entre tablet y computadora.** El corte existente que cambia la distribución general es 992 px. Con ese valor, una tablet apaisada de 992 px o más se comporta como computadora; hay que confirmarlo al probar.
 
+### 7.4. Ampliación a todas las resoluciones (S3-T37, 02/12/2026)
+
+La auditoría de S3-T37 comprobó que desde 992 px la columna fija también tapaba parte de los importes. Se decidió que **no quede fija en ninguna resolución**, solo en la tabla de conceptos de Elaboración. Esto reemplaza el punto «En computadora se conserva el comportamiento actual» de 7.2. El listado de usuarios y el selector de materiales no cambian. La excepción quedó en la sección 13.2 de la guía de diseño.
+
 ## 8. Incorporación de una tarea adicional — Edición de conceptos del presupuesto
 
 **Fecha:** 02/12/2026  
 **Tarea:** [S3-T37 — Completar edición y eliminación de conceptos del presupuesto](https://trello.com/c/lMvzVpnQ).  
-**Estado:** incorporación autorizada por Sebastián; implementación y pruebas en curso.
+**Estado:** incorporación autorizada por Sebastián; implementación, pruebas y correcciones de la primera, segunda y tercera auditorías realizadas en la rama `feat/S3-T37-edicion-conceptos-presupuesto`; copias Markdown de los artefactos afectados (incluido RF-029) actualizadas, pendientes de traslado al anteproyecto en Word. El 03/12/2026 se decidió finalizar S3-T37 tras las últimas correcciones y sus pruebas automatizadas, sin una cuarta auditoría ni aprobación final de Codex. Pendiente de revisión e integración del PR #125.
 
 Al documentar las pruebas del Sprint 3 (S3-T33), nos dimos cuenta de que podíamos agregar conceptos al presupuesto, pero no editar o eliminar las filas ya cargadas ni cambiar el porcentaje o la base de un margen existente (CP-S3-131 y CP-S3-132). Esto dificultaba corregir un presupuesto y comprobar el recálculo automático previsto en RF-030 y US-012.
 
 Por eso decidimos agregar la tarea S3-T37 para completar la edición de conceptos y márgenes, permitir eliminar filas y actualizar automáticamente los importes. Aunque la edición y eliminación de filas también aparece en el Sprint 6 dentro del flujo de IA, acordamos completar estas operaciones ahora para que la elaboración manual del presupuesto quede funcional. El análisis mediante IA sigue previsto para el Sprint 6.
 
 Al documentar el cierre del sprint, registrar la incorporación de esta tarea al cronograma y sus resultados una vez que se hayan verificado la implementación y las pruebas. No darla por terminada antes de esa verificación.
+
+### 8.1. Decisiones funcionales (02/12/2026)
+
+Tomadas por Sebastián durante la tarea. La aprobación del cliente, si corresponde, no consta en este registro.
+
+1. **Confirmación al eliminar.** RNF-001, RF-018, US-006 y la guía de diseño (18.1) decían que quitar una fila durante la elaboración no pide confirmación. Se acordó que eliminar un concepto manual, incluido el margen, **sí la pide**, también en el servidor. La excepción queda solo para las filas propuestas por la IA.
+2. **Último concepto de un tipo usado como base del margen.** RF-027 no definía qué pasa al eliminarlo. Se acordó **impedirlo y explicar el motivo**: primero hay que sacar ese tipo de la base o eliminar el margen. La base no cambia sola.
+
+### 8.2. Comportamientos de implementación
+
+- De un Material se edita solo la cantidad. De los conceptos con importe manual, la descripción, el importe y la moneda. Del margen, el porcentaje y los tipos base. El tipo de una fila no cambia.
+- Los cambios quedan pendientes hasta «Guardar borrador» o «Confirmar datos y continuar». Cualquiera de los dos los guarda en la base y recién ahí se borran las filas eliminadas. Hasta entonces, «Descartar cambios» las recupera.
+- **Guardar borrador** acepta un presupuesto a medio completar y no necesita cotización. **Confirmar datos y continuar** guarda los cambios pendientes junto con la confirmación, en una sola operación, y solo si se cumplen las condiciones de 6.1 y 8.3. Si no, no guarda nada y los cambios siguen pendientes.
+- Guardar una edición o eliminación después de confirmar marca la confirmación como desactualizada, según 6.2.
+
+### 8.3. Auditorías independientes y restricciones numéricas
+
+**Restricciones numéricas efectivas.** Son límites técnicos, no comerciales.
+
+| Dato | Límite | Si no se cumple |
+|---|---|---|
+| Cantidad, precio e importe | 18 cifras enteras y 10 decimales (`decimal(28,10)`) | No se acepta el cambio |
+| Porcentaje de margen | De 0 a 99999,9999, con 4 decimales (`decimal(9,4)`) | No se acepta el cambio |
+| Subtotal de una fila, suma de un tipo, margen y totales | Unos 7,9 × 10²⁸ (el mayor `decimal` de C#) | No se acepta el cambio |
+| Total en UYU y total en USD, para confirmar | 792.281.625.142.643.375.935.439.503,35, positivo o negativo | Se puede guardar el borrador, pero no confirmar |
+| Cotización, para confirmar | Representable con exactitud al leerse y hasta 18 cifras enteras y 10 decimales (`decimal(28,10)`) | Se puede guardar el borrador, pero no confirmar |
+
+La columna de los totales es `decimal(38,2)` y admite más, pero SqlClient los envía como un `decimal` de C# con dos decimales. Por eso el máximo real es `decimal.MaxValue / 100`. Cuando existe cualquier impedimento económico para confirmar (faltan conceptos o datos, falta cotización válida, la cotización no es representable o guardable con exactitud, los totales no se pueden calcular o superan el límite de guardado), el resumen informa el motivo y mantiene deshabilitado el botón de confirmación; el servidor también rechaza la operación.
+
+Las cuentas se hacen con fracciones exactas (`ImporteExacto`) y se redondea una sola vez, al final, como pide RF-029. Para mostrar importes en pantalla se formatea directamente desde `ImporteExacto` con aritmética exacta, evitando cualquier pérdida silenciosa de precisión cuando un valor supera lo que `decimal` puede expresar con escala 2.
+
+**Decisión aprobada sobre cotizaciones positivas no representables (02/12/2026).** Aprobada por Sebastián e incorporada expresamente a la copia Markdown de **RF-029**: las cotizaciones positivas que no pueden representarse o conservarse con exactitud (ya sea por perder precisión al leer el JSON o por superar `decimal(28,10)`) no se redondean, truncan ni sustituyen por una publicación anterior; impiden confirmar el presupuesto, pero permiten editar y conservar el borrador.
+
+**Tercera auditoría (02/12/2026).** Confirmó la resolución de los hallazgos anteriores y detectó tres defectos técnicos y una omisión documental, ya corregidos:
+
+1. **Pérdida silenciosa de precisión al presentar totales (`UYU 10²⁷ + 0,01`).** `ImporteExacto.Redondear(2)` reducía la escala para forzar la conversión a `decimal` y la pantalla mostraba `,00` en lugar de `,01`. Se corrigió `ImporteExacto.Redondear` para no reducir la escala con pérdida de precisión (devuelve `null` si no entra exacto) y se formatean los importes desde `ImporteExacto` con aritmética exacta (`FormatearRedondeado` / `FormatearHastaDecimales`), manteniendo bloqueada la confirmación y permitiendo guardar y corregir el borrador.
+2. **Botón de confirmación habilitado con cotización `10⁻²⁸`.** Cuando la cotización extrema impedía calcular ambos totales, el resumen mostraba una advertencia genérica y dejaba habilitado el botón porque `MotivoNoConfirmable` exigía ambos totales. Se corrigió la condición en `ResumenPresupuestoViewModel` y en la validación del servidor (`ConfirmarDatosPresupuesto` / `ValidadorConfirmacionPresupuesto`) para deshabilitar el botón ante cualquier impedimento económico e informar el motivo correspondiente (`MensajeCotizacionNoGuardable`), verificado además mediante prueba de navegador.
+3. **Lectura de cotizaciones JSON con pérdida de precisión (`40,00000000000000000000000000001`).** Al deserializar directamente a `decimal`, el valor se redondeaba a `40` antes de validarse. `ClienteDatosUruguay` ahora inspecciona el texto numérico crudo del JSON (`JsonElement.GetRawText()`) antes de convertirlo, marca la pérdida de precisión (`PerdioPrecisionAlLeer` y `ValorOriginal`) en `CotizacionUsd` sin alterar las reglas de otros módulos y rechaza positivos truncados a cero (por ejemplo `10⁻²⁹`) sin sustituirlos por fechas anteriores. El flujo completo impide confirmar y permite conservar el borrador.
+4. **Omisión documental en RF-029 y secciones 8.3–8.5.** Se incorporó expresamente en la copia Markdown de **RF-029** la decisión aprobada sobre cotizaciones no representables y se actualizó este registro con su estado aprobado y traslado pendiente al anteproyecto en Word.
+
+**Segunda auditoría (02/12/2026).** Resultado de Codex: **no aprobado**. La sobrescritura entre pestañas, la columna de acciones, la edición y la eliminación quedaron verificadas. Hallazgos:
+
+1. **Total que se mostraba pero no se podía confirmar.** Con un total de 1,1 × 10²⁷, SqlClient fallaba al preparar el dato. Ahora se comprueba antes, según la tabla.
+2. **Redondeo del margen.** Un `decimal` redondea solo a unas 28 cifras. Un total apenas menor que UYU 0,005 podía mostrarse como 0,01 en vez de 0,00. Se corrigió con las cuentas exactas, que también evitan los desbordes en pasos intermedios.
+3. **Cotización distinta de la usada.** Una de 40,12345678901 se guardaba como 40,1234567890, y una de 10¹⁸ hacía fallar la confirmación. RF-029 no define este caso. **Decisión aprobada por Sebastián (02/12/2026): bloquear solo la confirmación.** Se conserva la cotización publicada sin redondearla ni reemplazarla por una anterior, y se puede guardar el borrador. Incorporada a la copia Markdown de RF-029.
+
+**Primera auditoría (02/12/2026).** Resultado de Codex: **no aprobado**. Hallazgos:
+
+1. **Sobrescritura entre pestañas.** Después de un dato inválido, el formulario volvía con la versión actual del borrador y al corregirlo se pisaba el cambio de otra pestaña. Ahora se comprueba primero si la pantalla quedó vieja y el formulario conserva su versión original. El mismo problema estaba en «Agregar concepto» y en el cambio de material, de proveedor y de valores, y también se corrigió.
+2. **Números que no se pueden calcular.** Un precio de 10¹² con una cantidad de 10¹⁷ daba error 500 y dejaba inaccesible la pantalla. Ahora el cambio se rechaza con un mensaje y el borrador queda como estaba. Se controla en todas las operaciones que cambian conceptos, incluida «Agregar concepto». Un presupuesto que ya tuviera guardado un importe así se puede abrir y corregir, pero no confirmar.
+3. **Columna de acciones.** Ver 7.4.
+
+### 8.4. Cambios a trasladar al anteproyecto en Word
+
+Se actualizaron solamente las copias Markdown. **El documento original en Word no se modificó.** Falta trasladar:
+
+| Artefacto | Cambio |
+|---|---|
+| RNF-001 | La excepción de confirmación alcanza solo a las filas propuestas por la IA. |
+| RF-018 | Ídem; los conceptos manuales piden confirmación. |
+| RF-027 | No se puede eliminar el último concepto de un tipo base del margen. |
+| RF-029 | Cotizaciones positivas no representables o no guardables con exactitud: no se redondean, truncan ni sustituyen por una publicación anterior; permiten editar y guardar el borrador, pero impiden confirmar los datos económicos (RF-31). |
+| US-003 | Guardar y descartar modificaciones y eliminaciones de conceptos. |
+| US-006 | El escenario «eliminar fila» se refiere a las filas propuestas por la IA. |
+| US-011 | Reglas y escenarios para editar y eliminar conceptos manuales. |
+| US-012 | Recálculo al eliminar y restricción del último concepto de un tipo base. |
+
+### 8.5. Puntos a definir
+
+- **Filas propuestas por la IA (Sprint 6).** Falta definir si una fila propuesta por la IA sigue sin pedir confirmación después de guardarla o de corregirla a mano. Hoy no existen filas así y la pantalla pide confirmación para todas.
+- ~~**RF-029 y la cotización que no se puede guardar exacta.**~~ **Aprobado y resuelto (02/12/2026):** la decisión quedó incorporada expresamente en la copia Markdown de **RF-029** y registrada en 8.4 para su traslado pendiente al anteproyecto en Word.
+- ~~**Cotización con más de 28 cifras.**~~ **Resuelto en la tercera auditoría (02/12/2026):** se inspecciona el valor numérico crudo del JSON antes de convertirlo a `decimal`, detectando cualquier pérdida silenciosa de precisión; impide confirmar el presupuesto y permite conservar el borrador.
+- **Importes negativos.** Se siguen aceptando en los conceptos con importe manual, como al agregarlos. Ningún requerimiento lo define.
 
 ## 9. Desvío en la duración del Sprint 3 y aprendizaje para los próximos sprints
 
@@ -217,6 +294,7 @@ El Sprint 3 comenzó el miércoles 18 de noviembre y estaba previsto que termina
 Llegada la fecha de cierre, todavía quedaban actividades pendientes. Decidimos seguir trabajando para completar el sprint, en lugar de cerrarlo el día previsto. Al 3 de diciembre quedan tareas de documentación y cierre que queremos terminar durante la jornada. También hay que tener en cuenta que el 2 de diciembre se incorporó S3-T37, que figura en Done ese mismo día en Trello (ver punto 8). Por eso, al reconstruir el avance, no corresponde afirmar que desde el 1 de diciembre solamente se trabajó en documentación: hay que distinguir el trabajo funcional adicional de las actividades de cierre.
 
 Al revisar lo ocurrido, entendimos que lo correcto hubiera sido cerrar el sprint en la fecha establecida, evaluar el objetivo alcanzado y devolver las tareas no terminadas al Product Backlog para replanificarlas. Esto es lo que habíamos definido en el apartado 2.10.1 del anteproyecto y coincide con la recomendación del tutor de mantener fija la duración de los sprints. No se trata de cambiar ahora las fechas para que coincidan con la planificación, sino de dejar constancia de lo que realmente pasó y aprender de ello.
+
 
 ### 9.1. Datos para el seguimiento del cronograma
 
@@ -237,3 +315,4 @@ Las duraciones se cuentan incluyendo las fechas de inicio y cierre. Al preparar 
 Para los próximos sprints queremos ir haciendo la documentación a medida que avanzamos, sin dejar todo para los últimos días. También tenemos que contemplar las actividades de revisión y cierre dentro del período del sprint. Si al llegar la fecha de finalización todavía hay tareas pendientes, lo correcto es cerrar el sprint igualmente, registrar lo que se alcanzó y lo que quedó pendiente, y replanificar esas tareas según su prioridad. No extender el sprint para terminar todo.
 
 Al documentar la retrospectiva, registrar este desvío como una oportunidad de mejora del equipo. Confirmar con ambos integrantes las causas, las medidas acordadas y los resultados de la revisión antes de presentarlos como acuerdos definitivos. Conservar las evidencias de Trello y GitHub y actualizar el seguimiento del cronograma sin modificar retroactivamente la planificación original.
+

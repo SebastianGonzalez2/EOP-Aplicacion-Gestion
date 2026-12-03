@@ -238,6 +238,13 @@ public sealed class ClienteDatosUruguay
             throw RespuestaInvalida(ruta, "hay una publicación sin fecha o sin valor");
         }
 
+        JsonElement elementoValor = punto.Valor.Value;
+
+        if (elementoValor.ValueKind != JsonValueKind.Number)
+        {
+            throw RespuestaInvalida(ruta, "hay una publicación cuyo valor no es un número JSON");
+        }
+
         if (!string.Equals(punto.Serie, SerieEsperada, StringComparison.OrdinalIgnoreCase))
         {
             throw RespuestaInvalida(ruta, "hay una publicación que no es del dólar");
@@ -255,9 +262,43 @@ public sealed class ClienteDatosUruguay
             throw RespuestaInvalida(ruta, "hay una publicación con una fecha que no tiene el formato AAAA-MM-DD");
         }
 
+        // S3-T37 (tercera auditoría): revisamos el texto numérico crudo antes de quedarnos con el
+        // decimal, para detectar cualquier redondeo o truncamiento silencioso.
+        string textoCrudo = elementoValor.GetRawText();
+
+        if (!elementoValor.TryGetDecimal(out decimal valorDecimal))
+        {
+            throw RespuestaInvalida(ruta, "hay una publicación con un valor que no entra en decimal");
+        }
+
+        bool coincideExacto = ImporteExacto.CoincideExactamenteConDecimal(textoCrudo, valorDecimal);
+
+        if (!coincideExacto)
+        {
+            // Un número positivo demasiado pequeño (por ejemplo 1e-29) se trunca a 0 al pasar a
+            // decimal. No lo dejamos seguir como 0 para no confundirlo con una publicación inválida
+            // ni sustituirlo por una fecha anterior.
+            if (valorDecimal == 0m && !textoCrudo.TrimStart().StartsWith('-'))
+            {
+                throw RespuestaInvalida(
+                    ruta,
+                    "hay una publicación positiva demasiado pequeña que se truncó a cero al convertirse a decimal");
+            }
+
+            if (valorDecimal > 0m)
+            {
+                _logger.LogWarning(
+                    "La cotización del {FechaPublicacion} ({ValorOriginal}) perdió precisión al convertirse a decimal ({ValorDecimal}).",
+                    fecha, textoCrudo, valorDecimal);
+
+                return new RegistroCotizacionDatosUruguay(
+                    fecha, valorDecimal, PerdioPrecisionAlLeer: true, ValorOriginal: textoCrudo);
+            }
+        }
+
         // Acá NO descartamos valores cero o negativos: la página es válida igual, y esa decisión
         // le corresponde al buscador (que además lo deja registrado).
-        return new RegistroCotizacionDatosUruguay(fecha, punto.Valor.Value);
+        return new RegistroCotizacionDatosUruguay(fecha, valorDecimal);
     }
 
     private CotizacionNoDisponibleException RespuestaInvalida(string ruta, string problema)

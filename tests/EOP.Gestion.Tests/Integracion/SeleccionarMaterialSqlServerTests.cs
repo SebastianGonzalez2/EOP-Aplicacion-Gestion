@@ -675,7 +675,7 @@ public partial class SeleccionarMaterialSqlServerTests : IAsyncLifetime
             var repositorio = new RepositorioConceptosPresupuesto(contexto);
             var almacen = new AlmacenBorradorEnMemoria();
             var sincronizador = new SincronizadorBorradorPresupuesto();
-            var seleccionar = new SeleccionarMaterialDeConcepto(repositorio, almacen, sincronizador);
+            var seleccionar = new SeleccionarMaterialDeConcepto(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
             Assert.Null(await seleccionar.EjecutarAsync(_presupuestoId, conceptoId, _cableProveedorAId, responsable, CancellationToken.None));
 
             var borradorActual = almacen.Obtener(_presupuestoId, responsable.Id)!;
@@ -706,7 +706,7 @@ public partial class SeleccionarMaterialSqlServerTests : IAsyncLifetime
             var repositorio = new RepositorioConceptosPresupuesto(contexto);
             var almacen = new AlmacenBorradorEnMemoria();
             var sincronizador = new SincronizadorBorradorPresupuesto();
-            var seleccionar = new SeleccionarMaterialDeConcepto(repositorio, almacen, sincronizador);
+            var seleccionar = new SeleccionarMaterialDeConcepto(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
             Assert.Null(await seleccionar.EjecutarAsync(_presupuestoId, _filaSinMaterialId, referenciaId, responsable, CancellationToken.None));
 
             var borradorActual = almacen.Obtener(_presupuestoId, responsable.Id)!;
@@ -1292,7 +1292,7 @@ public partial class SeleccionarMaterialSqlServerTests : IAsyncLifetime
             var repositorio = new RepositorioConceptosPresupuesto(contexto);
             var almacen = new AlmacenBorradorEnMemoria();
             var sincronizador = new SincronizadorBorradorPresupuesto();
-            var cambiar = new CambiarProveedorDeConcepto(repositorio, almacen, sincronizador);
+            var cambiar = new CambiarProveedorDeConcepto(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
             Assert.Null(await cambiar.EjecutarAsync(_presupuestoId, filaId, _cableProveedorBId, responsable, CancellationToken.None));
 
             var borradorActual = almacen.Obtener(_presupuestoId, responsable.Id)!;
@@ -1586,7 +1586,7 @@ public partial class SeleccionarMaterialSqlServerTests : IAsyncLifetime
             var repositorio = new RepositorioConceptosPresupuesto(contexto);
             var almacen = new AlmacenBorradorEnMemoria();
             var sincronizador = new SincronizadorBorradorPresupuesto();
-            var actualizar = new ActualizarReferenciaDeConcepto(repositorio, almacen, sincronizador);
+            var actualizar = new ActualizarReferenciaDeConcepto(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
             Assert.Null(await actualizar.EjecutarAsync(_presupuestoId, filaId, true, responsable, CancellationToken.None));
 
             var borradorActual = almacen.Obtener(_presupuestoId, responsable.Id)!;

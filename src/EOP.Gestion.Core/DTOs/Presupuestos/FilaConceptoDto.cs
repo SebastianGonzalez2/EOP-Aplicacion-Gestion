@@ -24,7 +24,8 @@ public record FilaConceptoDto(
     public IReadOnlyCollection<int> TiposBaseMargen { get; init; }
         = Array.Empty<int>();
 
-    public decimal? SubtotalMargen { get; init; }
+    // S3-T37: se guarda exacto, porque después se suma en los totales.
+    public ImporteExacto? SubtotalMargen { get; init; }
 
     // El subtotal se calcula con los valores históricos de la fila.
     // No necesitamos consultar nuevamente el catálogo.
@@ -36,11 +37,40 @@ public record FilaConceptoDto(
             // Su importe depende de los otros conceptos seleccionados.
             if (TipoId == TipoConcepto.MargenId)
             {
-                return SubtotalMargen;
+                return SubtotalMargen?.ADecimal();
             }
 
             return CalculadorSubtotales.Calcular(
                 TipoId, Cantidad, PrecioUnitario);
+        }
+    }
+
+    // S3-T37: el mismo subtotal, pero sin redondear. Es el que se usa para sumar (RF-29).
+    public ImporteExacto? SubtotalExacto
+    {
+        get
+        {
+            if (TipoId == TipoConcepto.MargenId)
+            {
+                return SubtotalMargen;
+            }
+
+            return CalculadorSubtotales.CalcularExacto(
+                TipoId, Cantidad, PrecioUnitario);
+        }
+    }
+
+    // S3-T37: true si el material tiene cantidad y precio, pero al multiplicarlos da un número que
+    // no entra en un decimal. No es lo mismo que un concepto incompleto: este no se puede ignorar
+    // en los totales.
+    public bool SubtotalFueraDeRango
+    {
+        get
+        {
+            return TipoId == TipoConcepto.MaterialId
+                && Cantidad.HasValue
+                && PrecioUnitario.HasValue
+                && !Subtotal.HasValue;
         }
     }
 }

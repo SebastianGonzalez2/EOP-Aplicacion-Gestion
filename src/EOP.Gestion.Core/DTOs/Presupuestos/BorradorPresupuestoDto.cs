@@ -128,12 +128,21 @@ public class BorradorPresupuestoDto
 
     public List<ConceptoBorradorDto> Conceptos { get; set; } = [];
 
-    // True si existe al menos una fila nueva o modificada pendiente de persistencia definitiva.
+    // S3-T37: Id de las filas guardadas en SQL Server que el usuario eliminó y todavía no guardó.
+    // Ya no están en Conceptos, así que hace falta anotarlas aparte para borrarlas al guardar.
+    public List<int> IdsEliminados { get; set; } = [];
+
+    // True si existe al menos una fila nueva, modificada o eliminada pendiente de persistencia definitiva.
     // También deja preparada la detección de cambios sin guardar para la advertencia de S3-T15.
     public bool TieneCambiosPendientes
     {
         get
         {
+            if (IdsEliminados.Count > 0)
+            {
+                return true;
+            }
+
             foreach (ConceptoBorradorDto concepto in Conceptos)
             {
                 if (concepto.EsNuevo || concepto.FueModificado)
@@ -144,6 +153,33 @@ public class BorradorPresupuestoDto
 
             return false;
         }
+    }
+
+    // Devuelve la fila con ese Id, o null si no está en el borrador.
+    public ConceptoBorradorDto? BuscarConcepto(int conceptoId)
+    {
+        foreach (ConceptoBorradorDto concepto in Conceptos)
+        {
+            if (concepto.Id == conceptoId)
+            {
+                return concepto;
+            }
+        }
+
+        return null;
+    }
+
+    public bool TieneConceptosDeTipo(int tipoConceptoId)
+    {
+        foreach (ConceptoBorradorDto concepto in Conceptos)
+        {
+            if (concepto.TipoConceptoId == tipoConceptoId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public int ObtenerSiguienteIdTemporal()
@@ -166,7 +202,8 @@ public class BorradorPresupuestoDto
             BorradorId = BorradorId,
             HuellaEstadoBase = HuellaEstadoBase,
             Version = Version,
-            SiguienteIdTemporal = SiguienteIdTemporal
+            SiguienteIdTemporal = SiguienteIdTemporal,
+            IdsEliminados = new List<int>(IdsEliminados)
         };
 
         foreach (ConceptoBorradorDto concepto in Conceptos)

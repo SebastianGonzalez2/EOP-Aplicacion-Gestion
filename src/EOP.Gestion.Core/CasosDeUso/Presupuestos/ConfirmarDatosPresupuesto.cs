@@ -135,7 +135,7 @@ public class ConfirmarDatosPresupuesto
 
         // Es el mismo cálculo que usan la elaboración y el resumen: una sola cotización para el
         // margen y los totales, y redondeo recién al final (RF-29).
-        var totales = await _calcularTotales.EjecutarAsync(filas, cancellationToken);
+        ResultadoCalculoTotales totales = await _calcularTotales.EjecutarAsync(filas, cancellationToken);
 
         if (totales.Cotizacion == null)
         {
@@ -143,12 +143,42 @@ public class ConfirmarDatosPresupuesto
                 ResultadoConfirmarDatos.CotizacionNoDisponible, MensajeSinCotizacion);
         }
 
-        if (!totales.TotalUYU.HasValue || !totales.TotalUSD.HasValue)
+        // S3-T37 (tercera auditoría): revisamos primero la cotización, para informar el motivo
+        // exacto aunque también haya impedido calcular los totales (por ejemplo con 10^-28) o
+        // haya perdido precisión al leer el JSON (por ejemplo 40,00000000000000000000000000001).
+        string? errorDeCotizacion = ValidadorConfirmacionPresupuesto.ObtenerErrorDeCotizacion(
+            totales.Cotizacion);
+
+        if (errorDeCotizacion != null)
         {
             return ResultadoAccionConfirmarDatos.Error(
-                ResultadoConfirmarDatos.DatosInvalidos,
-                "No se pudieron calcular los totales. Revisá los conceptos del presupuesto.");
+                ResultadoConfirmarDatos.DatosInvalidos, errorDeCotizacion);
         }
+
+        if (totales.TotalUYUExacto == null || totales.TotalUSDExacto == null)
+        {
+            string mensajeSinTotales = "No se pudieron calcular los totales. Revisá los conceptos del presupuesto.";
+            if (!string.IsNullOrWhiteSpace(totales.MensajeError))
+            {
+                mensajeSinTotales = totales.MensajeError;
+            }
+
+            return ResultadoAccionConfirmarDatos.Error(
+                ResultadoConfirmarDatos.DatosInvalidos, mensajeSinTotales);
+        }
+
+        // S3-T37: antes de intentar guardar, comprobamos que los valores entren exactos en la base.
+        string? errorDeGuardado = ValidadorConfirmacionPresupuesto.ObtenerErrorDeGuardado(
+            totales.TotalUYUExacto, totales.TotalUSDExacto, totales.Cotizacion);
+
+        if (errorDeGuardado != null)
+        {
+            return ResultadoAccionConfirmarDatos.Error(
+                ResultadoConfirmarDatos.DatosInvalidos, errorDeGuardado);
+        }
+
+        decimal totalUYUConfirmado = totales.TotalUYU!.Value;
+        decimal totalUSDConfirmado = totales.TotalUSD!.Value;
 
         // No confirmamos importes que el usuario no vio: si entre que abrió el resumen y apretó
         // el botón cambió la cotización, primero tiene que revisar los totales nuevos.
@@ -161,8 +191,8 @@ public class ConfirmarDatosPresupuesto
         }
 
         var datosConfirmacion = new DatosConfirmacionPresupuesto(
-            totales.TotalUYU.Value,
-            totales.TotalUSD.Value,
+            totalUYUConfirmado,
+            totalUSDConfirmado,
             totales.Cotizacion.Valor,
             totales.Cotizacion.FechaPublicacion,
             _reloj.GetUtcNow().UtcDateTime);

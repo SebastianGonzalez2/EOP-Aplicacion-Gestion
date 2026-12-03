@@ -1,3 +1,5 @@
+using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.DTOs.Cotizaciones;
 using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
@@ -30,8 +32,65 @@ public class ResumenPresupuestoViewModel
     public decimal? TotalUYU { get; init; }
     public decimal? TotalUSD { get; init; }
 
+    // S3-T37 (tercera auditoría): totales exactos para mostrarlos sin pérdida silenciosa de precisión.
+    public ImporteExacto? TotalUYUExacto { get; init; }
+    public ImporteExacto? TotalUSDExacto { get; init; }
+
     public string? MensajeErrorCotizacion { get; init; }
     public CotizacionUsd? CotizacionUtilizada { get; init; }
+
+    // S3-T37 (tercera auditoría): devuelve el motivo por el que el presupuesto no se puede confirmar,
+    // o null si cumple todas las condiciones económicas para confirmar. El botón de confirmación
+    // queda deshabilitado siempre que exista algún impedimento.
+    public string? MotivoNoConfirmable
+    {
+        get
+        {
+            string? errorConceptos = ValidadorConfirmacionPresupuesto.ObtenerError(Filas);
+            if (errorConceptos != null)
+            {
+                return errorConceptos;
+            }
+
+            if (CotizacionUtilizada == null)
+            {
+                return ConfirmarDatosPresupuesto.MensajeSinCotizacion;
+            }
+
+            string? errorCotizacion = ValidadorConfirmacionPresupuesto.ObtenerErrorDeCotizacion(
+                CotizacionUtilizada);
+
+            if (errorCotizacion != null)
+            {
+                return errorCotizacion;
+            }
+
+            ImporteExacto? totalUYU = TotalUYUExacto;
+            if (totalUYU == null && TotalUYU.HasValue)
+            {
+                totalUYU = TotalUYU.Value;
+            }
+
+            ImporteExacto? totalUSD = TotalUSDExacto;
+            if (totalUSD == null && TotalUSD.HasValue)
+            {
+                totalUSD = TotalUSD.Value;
+            }
+
+            if (totalUYU == null || totalUSD == null)
+            {
+                if (!string.IsNullOrWhiteSpace(MensajeErrorCotizacion))
+                {
+                    return MensajeErrorCotizacion;
+                }
+
+                return ValidadorImportesPresupuesto.MensajeDemasiadoGrandes;
+            }
+
+            return ValidadorConfirmacionPresupuesto.ObtenerErrorDeGuardado(
+                totalUYU, totalUSD, CotizacionUtilizada);
+        }
+    }
 
     // S3-T23: identifican exactamente lo que se está mostrando. El formulario de confirmación los
     // devuelve para que el servidor rechace una pantalla que haya quedado vieja.

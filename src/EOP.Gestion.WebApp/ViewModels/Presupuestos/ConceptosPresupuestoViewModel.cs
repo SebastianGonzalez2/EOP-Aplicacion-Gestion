@@ -26,6 +26,11 @@ public class ConceptosPresupuestoViewModel
     // Pueden ser null cuando no disponemos de una cotización válida.
     public decimal? TotalUYU { get; init; }
     public decimal? TotalUSD { get; init; }
+
+    // S3-T37 (tercera auditoría): totales exactos para presentar siempre el resultado redondeado a
+    // dos decimales sin perder precisión cuando supera el límite de decimal con escala 2.
+    public ImporteExacto? TotalUYUExacto { get; init; }
+    public ImporteExacto? TotalUSDExacto { get; init; }
     public bool TieneCambiosPendientes { get; init; }
     public string? BorradorId { get; init; }
     public int VersionBorrador { get; init; }
@@ -34,6 +39,40 @@ public class ConceptosPresupuestoViewModel
     public IReadOnlyList<TipoBaseMargenDto> TiposBaseMargen { get; init; } = [];
     public IReadOnlyList<TipoConceptoOpcionDto> Tipos { get; init; } = [];
     public ConceptoManualViewModel Entrada { get; init; } = new();
+
+    // S3-T37: datos del modal «Editar concepto». Solo importan cuando el servidor rechazó la edición
+    // y hay que volver a mostrar lo que el usuario había escrito.
+    public EdicionConceptoViewModel Edicion { get; init; } = new();
+
+    // S3-T37: true cuando la pantalla vuelve con errores del modal «Editar concepto». Así sabemos
+    // cuál de los dos modales hay que reabrir.
+    public bool VolvioPorErrorDeEdicion { get; init; }
+}
+
+// S3-T37: lo que manda el modal «Editar concepto». Los números llegan como texto y los interpreta el
+// servidor, igual que en «Agregar concepto». El tipo no viaja: sale siempre de la fila.
+public class EdicionConceptoViewModel
+{
+    public int ConceptoId { get; set; }
+    public string? Cantidad { get; set; }
+    public string? Descripcion { get; set; }
+    public string? Importe { get; set; }
+    public Moneda? Moneda { get; set; }
+    public string? PorcentajeMargen { get; set; }
+    public List<int> TiposBaseSeleccionados { get; set; } = [];
+}
+
+// S3-T37: datos de la tabla para elegir la base del margen, que comparten «Agregar concepto» y
+// «Editar concepto».
+public class TablaBaseMargenViewModel
+{
+    public required IReadOnlyList<TipoBaseMargenDto> Tipos { get; init; }
+    public required IReadOnlyCollection<int> Seleccionados { get; init; }
+
+    // Nombre del campo que se envía y comienzo del id de cada casilla. Cambian en cada modal para
+    // que no haya dos elementos con el mismo id en la página.
+    public required string NombreCampo { get; init; }
+    public required string PrefijoId { get; init; }
 }
 
 public class ConceptoManualViewModel

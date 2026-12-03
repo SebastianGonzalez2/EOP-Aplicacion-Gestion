@@ -134,7 +134,7 @@ public class S3T07MargenTests
             }
         };
         var almacen = new AlmacenBorradorEnMemoria();
-        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
         var usuario = new Usuario { Id = 1 };
 
         string? error = await casoDeUso.EjecutarAsync(
@@ -159,7 +159,7 @@ public class S3T07MargenTests
     {
         var repositorio = new RepositorioConceptosFalso();
         var almacen = new AlmacenBorradorEnMemoria();
-        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
 
         string? error = await casoDeUso.EjecutarAsync(
             10,
@@ -178,7 +178,7 @@ public class S3T07MargenTests
     {
         var repositorio = new RepositorioConceptosFalso { PuedeEditar = false };
         var almacen = new AlmacenBorradorEnMemoria();
-        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
 
         string? error = await casoDeUso.EjecutarAsync(
             10, 20m, [TipoConcepto.MaterialId], new Usuario { Id = 1 }, CancellationToken.None);
@@ -203,7 +203,7 @@ public class S3T07MargenTests
             }
         };
         var almacen = new AlmacenBorradorEnMemoria();
-        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
 
         string? error = await casoDeUso.EjecutarAsync(
             10, 20m, [TipoConcepto.MaterialId], new Usuario { Id = 1 }, CancellationToken.None);
@@ -227,7 +227,7 @@ public class S3T07MargenTests
             }
         };
         var almacen = new AlmacenBorradorEnMemoria();
-        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var casoDeUso = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
 
         string? error = await casoDeUso.EjecutarAsync(
             10, 20m, [TipoConcepto.MaterialId], new Usuario { Id = 1 }, CancellationToken.None);

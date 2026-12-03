@@ -1,0 +1,50 @@
+@using System.Globalization
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.TablaBaseMargenViewModel
+
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-UY");
+}
+
+@* S3-T07 y S3-T37 (RF-27): tabla para elegir qué tipos de concepto forman la base del margen. La usan
+   los modales «Agregar concepto» y «Editar concepto». Los subtotales van separados por moneda. *@
+<div class="table-responsive">
+    <table class="table tabla tabla-compacta mb-0">
+        <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">Incluir</span></th>
+                <th scope="col">Tipo de concepto</th>
+                <th scope="col" class="text-end">Subtotal USD</th>
+                <th scope="col" class="text-end">Subtotal UYU</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var tipo in Model.Tipos)
+            {
+                string identificador = $"{Model.PrefijoId}-{tipo.TipoId}";
+
+                <tr>
+                    <td class="text-center">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="@identificador"
+                               name="@Model.NombreCampo"
+                               value="@tipo.TipoId"
+                               checked="@(Model.Seleccionados.Contains(tipo.TipoId))" />
+                    </td>
+                    <td>
+                        <label class="form-check-label" for="@identificador">@tipo.Nombre</label>
+                    </td>
+                    @if (tipo.FueraDeRango)
+                    {
+                        <td class="text-end text-body-secondary" colspan="2">No disponible</td>
+                    }
+                    else
+                    {
+                        <td class="text-end num">USD @tipo.SubtotalUSD.FormatearHastaDecimales(10, cultura)</td>
+                        <td class="text-end num">UYU @tipo.SubtotalUYU.FormatearHastaDecimales(10, cultura)</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

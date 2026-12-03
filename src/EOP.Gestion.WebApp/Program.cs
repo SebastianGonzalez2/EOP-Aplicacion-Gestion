@@ -141,6 +141,14 @@ builder.Services.AddScoped<ConsultarPresupuestos>();
 
 builder.Services.AddScoped<RegistrarMargen>();
 
+// S3-T37: editar y eliminar conceptos que ya están en el presupuesto.
+builder.Services.AddScoped<EditarConcepto>();
+builder.Services.AddScoped<EditarMargen>();
+builder.Services.AddScoped<EliminarConcepto>();
+
+// S3-T37: comprueba que los importes se puedan calcular antes de aceptar un cambio en el borrador.
+builder.Services.AddScoped<VerificarImportesBorrador>();
+
 // Registramos la consulta que obtiene la información
 // de un presupuesto seleccionado.
 builder.Services.AddScoped<ConsultarPresupuestoDetalle>();

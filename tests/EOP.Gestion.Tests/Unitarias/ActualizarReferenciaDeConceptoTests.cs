@@ -109,7 +109,7 @@ public class ActualizarReferenciaDeConceptoTests
     }
 
     private Task<string?> EjecutarAsync(bool confirmado) =>
-        new ActualizarReferenciaDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto())
+        new ActualizarReferenciaDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear())
             .EjecutarAsync(3, 5, confirmado, _usuario, CancellationToken.None);
 
     private class RepositorioFalso : IRepositorioConceptosPresupuesto
