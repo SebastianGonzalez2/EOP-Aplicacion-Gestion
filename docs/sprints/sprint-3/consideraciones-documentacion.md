@@ -6,7 +6,7 @@
 
 ## 1. Propósito del registro
 
-Conservar las decisiones, modificaciones de requerimientos y observaciones surgidas durante el desarrollo del sprint para incorporarlas posteriormente al apartado «Nuevos requerimientos funcionales surgidos y modificaciones de requerimientos» de la documentación del Sprint 3.
+Conservar las decisiones, modificaciones de requerimientos y observaciones surgidas durante el desarrollo del sprint para incorporarlas posteriormente a los apartados correspondientes de la documentación del Sprint 3: modificaciones de requerimientos, seguimiento del cronograma y del trabajo, pruebas, revisión y retrospectiva, según corresponda.
 
 Este archivo es un registro de trabajo acumulativo. No sustituye el anteproyecto en Word ni modifica por sí mismo los requerimientos aprobados. Para cada cambio se deberá verificar su aprobación por el procedimiento de gestión de cambios del proyecto, su implementación real y sus evidencias antes de presentar la documentación final. Se podrán incorporar nuevas entradas conforme avance el sprint.
 
@@ -283,3 +283,36 @@ Se actualizaron solamente las copias Markdown. **El documento original en Word n
 - ~~**RF-029 y la cotización que no se puede guardar exacta.**~~ **Aprobado y resuelto (02/12/2026):** la decisión quedó incorporada expresamente en la copia Markdown de **RF-029** y registrada en 8.4 para su traslado pendiente al anteproyecto en Word.
 - ~~**Cotización con más de 28 cifras.**~~ **Resuelto en la tercera auditoría (02/12/2026):** se inspecciona el valor numérico crudo del JSON antes de convertirlo a `decimal`, detectando cualquier pérdida silenciosa de precisión; impide confirmar el presupuesto y permite conservar el borrador.
 - **Importes negativos.** Se siguen aceptando en los conceptos con importe manual, como al agregarlos. Ningún requerimiento lo define.
+
+## 9. Desvío en la duración del Sprint 3 y aprendizaje para los próximos sprints
+
+**Fecha de registro:** 03/12/2026  
+**Estado:** cierre previsto para hoy, pendiente de confirmar.
+
+El Sprint 3 comenzó el miércoles 18 de noviembre y estaba previsto que terminara el martes 1 de diciembre. La preparación de las tarjetas comenzó la noche anterior y el inicio del trabajo del día 18 se puede comprobar en el [historial de S3-T05](https://trello.com/c/Lc1Y7F3P).
+
+Llegada la fecha de cierre, todavía quedaban actividades pendientes. Decidimos seguir trabajando para completar el sprint, en lugar de cerrarlo el día previsto. Al 3 de diciembre quedan tareas de documentación y cierre que queremos terminar durante la jornada. También hay que tener en cuenta que el 2 de diciembre se incorporó S3-T37, que figura en Done ese mismo día en Trello (ver punto 8). Por eso, al reconstruir el avance, no corresponde afirmar que desde el 1 de diciembre solamente se trabajó en documentación: hay que distinguir el trabajo funcional adicional de las actividades de cierre.
+
+Al revisar lo ocurrido, entendimos que lo correcto hubiera sido cerrar el sprint en la fecha establecida, evaluar el objetivo alcanzado y devolver las tareas no terminadas al Product Backlog para replanificarlas. Esto es lo que habíamos definido en el apartado 2.10.1 del anteproyecto y coincide con la recomendación del tutor de mantener fija la duración de los sprints. No se trata de cambiar ahora las fechas para que coincidan con la planificación, sino de dejar constancia de lo que realmente pasó y aprender de ello.
+
+
+### 9.1. Datos para el seguimiento del cronograma
+
+| Concepto | Fecha o valor |
+|---|---|
+| Inicio real | 18/11/2026 |
+| Cierre previsto | 01/12/2026 |
+| Cierre real | Pendiente de confirmar (previsto para el 03/12/2026) |
+| Duración prevista | 14 días calendario |
+| Duración real si se cierra el 03/12 | 16 días calendario |
+| Desvío si se cierra el 03/12 | +2 días (+14,29 %) |
+| Inicio propuesto del Sprint 4 | 04/12/2026, sujeto al cierre efectivo del Sprint 3 |
+
+Las duraciones se cuentan incluyendo las fechas de inicio y cierre. Al preparar la documentación definitiva, confirmar las fechas reales, identificar qué tareas estaban terminadas al cierre previsto y cuáles se completaron después, y evaluar si se alcanzó el objetivo del sprint. No dar por cumplida una historia de usuario solo porque su implementación esté lista: también debe cumplir los criterios de aceptación y calidad que correspondan. Distinguir la documentación de gestión del sprint de la documentación necesaria para considerar terminado el incremento.
+
+### 9.2. Consideraciones para la retrospectiva
+
+Para los próximos sprints queremos ir haciendo la documentación a medida que avanzamos, sin dejar todo para los últimos días. También tenemos que contemplar las actividades de revisión y cierre dentro del período del sprint. Si al llegar la fecha de finalización todavía hay tareas pendientes, lo correcto es cerrar el sprint igualmente, registrar lo que se alcanzó y lo que quedó pendiente, y replanificar esas tareas según su prioridad. No extender el sprint para terminar todo.
+
+Al documentar la retrospectiva, registrar este desvío como una oportunidad de mejora del equipo. Confirmar con ambos integrantes las causas, las medidas acordadas y los resultados de la revisión antes de presentarlos como acuerdos definitivos. Conservar las evidencias de Trello y GitHub y actualizar el seguimiento del cronograma sin modificar retroactivamente la planificación original.
+
