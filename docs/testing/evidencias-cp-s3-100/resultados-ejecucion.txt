@@ -1,0 +1,13 @@
+Resumen de las ejecuciones del 03/12/2026 (extraído de la salida de dotnet test)
+
+Pruebas de CP-S3-100:
+  Passed EOP.Gestion.Tests.Integracion.GestionCambiosPendientesSqlServerTests.CpS3100_ErrorGeneralAlResolverPendientes_QuedaRegistradoSinDatosPersonales(decision: "guardar") [2 s]
+  Passed EOP.Gestion.Tests.Integracion.GestionCambiosPendientesSqlServerTests.CpS3100_ErrorGeneralAlResolverPendientes_QuedaRegistradoSinDatosPersonales(decision: "descartar") [1 s]
+  Passed EOP.Gestion.Tests.Integracion.GestionCambiosPendientesSqlServerTests.CpS3100_Control_CierreSinFallaNoRegistraErrores [854 ms]
+  Passed EOP.Gestion.Tests.Integracion.GestionCambiosPendientesSqlServerTests.CpS3100_ErrorAlGuardarUnPresupuesto_QuedaRegistradoSinDatosPersonales [829 ms]
+Test Run Successful.
+Total tests: 4
+     Passed: 4
+
+Regresión (filtro FullyQualifiedName~GestionCambiosPendientes|FullyQualifiedName~CuentaControllerTests):
+Passed!  - Failed:     0, Passed:    74, Skipped:     0, Total:    74, Duration: 32 s - EOP.Gestion.Tests.dll (net10.0)

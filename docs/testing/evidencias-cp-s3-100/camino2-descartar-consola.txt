@@ -1,0 +1,226 @@
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Testing
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: <copia-main>\src\EOP.Gestion.WebApp
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@p0='?' (DbType = Boolean), @p1='?' (Size = 254), @p2='?' (Size = 36), @p3='?' (Size = 150), @p4='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SET IMPLICIT_TRANSACTIONS OFF;
+      SET NOCOUNT ON;
+      INSERT INTO [Usuarios] ([Activo], [CorreoCorporativo], [EntraObjectId], [NombreCompleto], [Rol])
+      OUTPUT INSERTED.[Id]
+      VALUES (@p0, @p1, @p2, @p3, @p4);
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (5ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(1) [p].[Id], [p].[Codigo], [p].[NombreProyecto], [c].[Nombre] AS [NombreCliente], [t].[Nombre] AS [NombreTipoProyecto], [u].[NombreCompleto] AS [NombreResponsable], [p].[FechaCreacion], [p].[Estado], [p].[PlazoVigenciaDias]
+      FROM [Presupuestos] AS [p]
+      INNER JOIN [Clientes] AS [c] ON [p].[ClienteId] = [c].[Id]
+      INNER JOIN [TiposProyecto] AS [t] ON [p].[TipoProyectoId] = [t].[Id]
+      INNER JOIN [Usuarios] AS [u] ON [p].[ResponsableId] = [u].[Id]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (4ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [c].[Id], [t].[Id], [t].[Nombre], [c].[ConceptoDetectado], [c].[Concepto], [c].[MaterialId], [c].[MaterialProveedorId], (
+          SELECT TOP(1) [p].[Nombre]
+          FROM [MaterialProveedores] AS [m]
+          INNER JOIN [Proveedores] AS [p] ON [m].[ProveedorId] = [p].[Id]
+          WHERE [m].[Id] = [c].[MaterialProveedorId]), [c].[Cantidad], [c].[Unidad], [c].[PrecioUnitario], [c].[Moneda], [c].[PorcentajeMargen], [m0].[TipoConceptoId], [m0].[ConceptoPresupuestoId]
+      FROM [ConceptosPresupuesto] AS [c]
+      INNER JOIN [TiposConcepto] AS [t] ON [c].[TipoConceptoId] = [t].[Id]
+      LEFT JOIN [MargenesBaseTipo] AS [m0] ON [c].[Id] = [m0].[ConceptoPresupuestoId]
+      WHERE [c].[PresupuestoId] = @presupuestoId
+      ORDER BY [c].[Id], [t].[Id], [m0].[ConceptoPresupuestoId]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Presupuestos] AS [p]
+              WHERE [p].[Id] = @presupuestoId) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+      FROM [ConceptosPresupuesto] AS [c]
+      WHERE [c].[PresupuestoId] = @presupuestoId
+      ORDER BY [c].[Id]
+info: EOP.Gestion.Infrastructure.Integraciones.DatosUruguay.ClienteDatosUruguay[0]
+      Consultando cotizaciones en datosUruguay: exchange-rates/usd?from=2026-11-19&to=2026-12-03&limit=100&offset=0
+info: System.Net.Http.HttpClient.ClienteDatosUruguay.LogicalHandler[100]
+      Start processing HTTP request GET https://datosuruguay.com/api/v1/exchange-rates/usd?*
+info: System.Net.Http.HttpClient.ClienteDatosUruguay.ClientHandler[100]
+      Sending HTTP request GET https://datosuruguay.com/api/v1/exchange-rates/usd?*
+info: System.Net.Http.HttpClient.ClienteDatosUruguay.ClientHandler[101]
+      Received HTTP response headers after 526.0845ms - 200
+info: System.Net.Http.HttpClient.ClienteDatosUruguay.LogicalHandler[101]
+      End processing HTTP request after 526.1642ms - 200
+info: EOP.Gestion.Infrastructure.Integraciones.DatosUruguay.ServicioCotizacionesDatosUruguay[0]
+      Cotización para el 12/03/2026 guardada en caché por 00:15:00: 40.916 UYU/USD publicada el 12/02/2026.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [t].[Id], [t].[Nombre]
+      FROM [TiposConcepto] AS [t]
+      ORDER BY [t].[Id]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@usuario_Id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[Id] = @usuario_Id
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT CASE
+          WHEN EXISTS (
+              SELECT 1
+              FROM [Presupuestos] AS [p]
+              WHERE [p].[Id] = @presupuestoId) THEN CAST(1 AS bit)
+          ELSE CAST(0 AS bit)
+      END
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+      FROM [ConceptosPresupuesto] AS [c]
+      WHERE [c].[PresupuestoId] = @presupuestoId
+      ORDER BY [c].[Id]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT [t].[Id], [t].[Nombre]
+      FROM [TiposConcepto] AS [t]
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@tipoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [t].[Nombre]
+      FROM [TiposConcepto] AS [t]
+      WHERE [t].[Id] = @tipoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+fail: Microsoft.EntityFrameworkCore.Database.Command[20102]
+      Failed executing DbCommand (1ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+fail: Microsoft.EntityFrameworkCore.Query[10100]
+      An exception occurred while iterating over the results of a query for context type 'EOP.Gestion.Infrastructure.Persistencia.EopDbContext'.
+      Microsoft.Data.SqlClient.SqlException (0x80131904): Invalid object name 'Presupuestos'.
+         at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+         at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+      --- End of stack trace from previous location ---
+         at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+         at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+      --- End of stack trace from previous location ---
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+      ClientConnectionId:e91dc942-6f9d-49cf-ac11-c0ded648989b
+      Error Number:208,State:1,Class:16
+      Microsoft.Data.SqlClient.SqlException (0x80131904): Invalid object name 'Presupuestos'.
+         at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+         at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+      --- End of stack trace from previous location ---
+         at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+         at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+      --- End of stack trace from previous location ---
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+         at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+      ClientConnectionId:e91dc942-6f9d-49cf-ac11-c0ded648989b
+      Error Number:208,State:1,Class:16
+fail: EOP.Gestion.WebApp.Controllers.CuentaController[0]
+      No se pudieron resolver los cambios pendientes al cerrar sesión. Tipo de error: SqlException. Id de solicitud: 0HNQH82G3A2C5
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+      FROM [Usuarios] AS [u]
+      WHERE [u].[EntraObjectId] = @entraObjectId
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+      FROM [Presupuestos] AS [p]
+      WHERE [p].[Id] = @presupuestoId

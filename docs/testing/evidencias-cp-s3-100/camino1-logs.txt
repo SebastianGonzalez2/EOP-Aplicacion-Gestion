@@ -1,0 +1,279 @@
+CP-S3-100 — camino1 — 2026-12-03T13:23:59.4891963Z
+Respuesta del POST /Cuenta/CerrarSesion: 302 -> /Cuenta/CambiosPendientes
+Entradas de log durante el POST: 16
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId
+Valores: elapsed=0 | parameters=@entraObjectId='?' (Size = 36) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId
+Valores: elapsed=0 | parameters=@entraObjectId='?' (Size = 36) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId
+Valores: elapsed=0 | parameters=@presupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId
+Valores: elapsed=0 | parameters=@presupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (1ms) [Parameters=[p0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [e].[Id], [e].[ClienteId], [e].[Codigo], [e].[ConfirmacionDesactualizada], [e].[CotizacionConfirmada], [e].[Estado], [e].[FechaConfirmacion], [e].[FechaCotizacionConfirmada], [e].[FechaCreacion], [e].[NombreProyecto], [e].[NumeroCorrelativo], [e].[PlazoVigenciaDias], [e].[ResponsableId], [e].[TipoProyectoId], [e].[TotalUSDConfirmado], [e].[TotalUYUConfirmado]
+FROM (
+    SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = @p0
+) AS [e]
+Valores: elapsed=1 | parameters=p0='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [e].[Id], [e].[ClienteId], [e].[Codigo], [e].[ConfirmacionDesactualizada], [e].[CotizacionConfirmada], [e].[Estado], [e].[FechaConfirmacion], [e].[FechaCotizacionConfirmada], [e].[FechaCreacion], [e].[NombreProyecto], [e].[NumeroCorrelativo], [e].[PlazoVigenciaDias], [e].[ResponsableId], [e].[TipoProyectoId], [e].[TotalUSDConfirmado], [e].[TotalUYUConfirmado]
+FROM (
+    SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = @p0
+) AS [e] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@usuario_Id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[Id] = @usuario_Id
+Valores: elapsed=0 | parameters=@usuario_Id='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[Id] = @usuario_Id | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (2ms) [Parameters=[@borrador_PresupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @borrador_PresupuestoId
+ORDER BY [c].[Id]
+Valores: elapsed=2 | parameters=@borrador_PresupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @borrador_PresupuestoId
+ORDER BY [c].[Id] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (3ms) [Parameters=[@p0='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p1='?' (Size = 200), @p2='?' (Size = 200), @p3='?' (DbType = Int32), @p4='?' (DbType = Int32), @p5='?' (DbType = Int32), @p6='?' (Precision = 9) (Scale = 4) (DbType = Decimal), @p7='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p8='?' (DbType = Int32), @p9='?' (DbType = Int32), @p10='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [ConceptosPresupuesto] ([Cantidad], [Concepto], [ConceptoDetectado], [MaterialId], [MaterialProveedorId], [Moneda], [PorcentajeMargen], [PrecioUnitario], [PresupuestoId], [TipoConceptoId], [Unidad])
+OUTPUT INSERTED.[Id]
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10);
+Valores: elapsed=3 | parameters=@p0='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p1='?' (Size = 200), @p2='?' (Size = 200), @p3='?' (DbType = Int32), @p4='?' (DbType = Int32), @p5='?' (DbType = Int32), @p6='?' (Precision = 9) (Scale = 4) (DbType = Decimal), @p7='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p8='?' (DbType = Int32), @p9='?' (DbType = Int32), @p10='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [ConceptosPresupuesto] ([Cantidad], [Concepto], [ConceptoDetectado], [MaterialId], [MaterialProveedorId], [Moneda], [PorcentajeMargen], [PrecioUnitario], [PresupuestoId], [TipoConceptoId], [Unidad])
+OUTPUT INSERTED.[Id]
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10); | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (2ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @presupuestoId
+ORDER BY [c].[Id]
+Valores: elapsed=2 | parameters=@presupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @presupuestoId
+ORDER BY [c].[Id] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (1ms) [Parameters=[@idsConceptos1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT [m].[ConceptoPresupuestoId], [m].[TipoConceptoId], [m].[TipoConceptoDuenoId]
+FROM [MargenesBaseTipo] AS [m]
+WHERE [m].[ConceptoPresupuestoId] = @idsConceptos1
+ORDER BY [m].[ConceptoPresupuestoId], [m].[TipoConceptoId]
+Valores: elapsed=1 | parameters=@idsConceptos1='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT [m].[ConceptoPresupuestoId], [m].[TipoConceptoId], [m].[TipoConceptoDuenoId]
+FROM [MargenesBaseTipo] AS [m]
+WHERE [m].[ConceptoPresupuestoId] = @idsConceptos1
+ORDER BY [m].[ConceptoPresupuestoId], [m].[TipoConceptoId] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[p0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [e].[Id], [e].[ClienteId], [e].[Codigo], [e].[ConfirmacionDesactualizada], [e].[CotizacionConfirmada], [e].[Estado], [e].[FechaConfirmacion], [e].[FechaCotizacionConfirmada], [e].[FechaCreacion], [e].[NombreProyecto], [e].[NumeroCorrelativo], [e].[PlazoVigenciaDias], [e].[ResponsableId], [e].[TipoProyectoId], [e].[TotalUSDConfirmado], [e].[TotalUYUConfirmado]
+FROM (
+    SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = @p0
+) AS [e]
+Valores: elapsed=0 | parameters=p0='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [e].[Id], [e].[ClienteId], [e].[Codigo], [e].[ConfirmacionDesactualizada], [e].[CotizacionConfirmada], [e].[Estado], [e].[FechaConfirmacion], [e].[FechaCotizacionConfirmada], [e].[FechaCreacion], [e].[NombreProyecto], [e].[NumeroCorrelativo], [e].[PlazoVigenciaDias], [e].[ResponsableId], [e].[TipoProyectoId], [e].[TotalUSDConfirmado], [e].[TotalUYUConfirmado]
+FROM (
+    SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = @p0
+) AS [e] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@usuario_Id='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[Id] = @usuario_Id
+Valores: elapsed=0 | parameters=@usuario_Id='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[Id] = @usuario_Id | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (1ms) [Parameters=[@borrador_PresupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @borrador_PresupuestoId
+ORDER BY [c].[Id]
+Valores: elapsed=1 | parameters=@borrador_PresupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT [c].[Id], [c].[Cantidad], [c].[Concepto], [c].[ConceptoDetectado], [c].[MaterialId], [c].[MaterialProveedorId], [c].[Moneda], [c].[PorcentajeMargen], [c].[PrecioUnitario], [c].[PresupuestoId], [c].[TipoConceptoId], [c].[Unidad]
+FROM [ConceptosPresupuesto] AS [c]
+WHERE [c].[PresupuestoId] = @borrador_PresupuestoId
+ORDER BY [c].[Id] | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@p0='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p1='?' (Size = 200), @p2='?' (Size = 200), @p3='?' (DbType = Int32), @p4='?' (DbType = Int32), @p5='?' (DbType = Int32), @p6='?' (Precision = 9) (Scale = 4) (DbType = Decimal), @p7='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p8='?' (DbType = Int32), @p9='?' (DbType = Int32), @p10='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [ConceptosPresupuesto] ([Cantidad], [Concepto], [ConceptoDetectado], [MaterialId], [MaterialProveedorId], [Moneda], [PorcentajeMargen], [PrecioUnitario], [PresupuestoId], [TipoConceptoId], [Unidad])
+OUTPUT INSERTED.[Id]
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10);
+Valores: elapsed=0 | parameters=@p0='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p1='?' (Size = 200), @p2='?' (Size = 200), @p3='?' (DbType = Int32), @p4='?' (DbType = Int32), @p5='?' (DbType = Int32), @p6='?' (Precision = 9) (Scale = 4) (DbType = Decimal), @p7='?' (Precision = 28) (Scale = 10) (DbType = Decimal), @p8='?' (DbType = Int32), @p9='?' (DbType = Int32), @p10='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SET IMPLICIT_TRANSACTIONS OFF;
+SET NOCOUNT ON;
+INSERT INTO [ConceptosPresupuesto] ([Cantidad], [Concepto], [ConceptoDetectado], [MaterialId], [MaterialProveedorId], [Moneda], [PorcentajeMargen], [PrecioUnitario], [PresupuestoId], [TipoConceptoId], [Unidad])
+OUTPUT INSERTED.[Id]
+VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10); | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Error] Microsoft.EntityFrameworkCore.Update
+Mensaje: An exception occurred in the database while saving changes for context type 'EOP.Gestion.Infrastructure.Persistencia.EopDbContext'.
+Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.
+ ---> Microsoft.Data.SqlClient.SqlException (0x80131904): The INSERT statement conflicted with the CHECK constraint "CK_QA_FalloSimulado". The conflict occurred in database "EOP_Pruebas_T14_4b754c19aa744fa7b3f4cbc51edea972", table "dbo.ConceptosPresupuesto", column 'PresupuestoId'.
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryHasMoreRows(Boolean& moreRows)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryReadInternal(Boolean setTimeout, Boolean& more)
+   at Microsoft.Data.SqlClient.SqlDataReader.ReadAsyncExecute(Task task, Object state)
+   at Microsoft.Data.SqlClient.SqlDataReader.InvokeAsyncCall[T](SqlDataReaderBaseAsyncCallContext`1 context)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+ClientConnectionId:dfcabea2-1200-49ca-bed1-ead0a313e2df
+Error Number:547,State:0,Class:16
+   --- End of inner exception stack trace ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeAsync(RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Update.Internal.SqlServerModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+Valores: contextType=EOP.Gestion.Infrastructure.Persistencia.EopDbContext | newline=
+ | error=Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.
+ ---> Microsoft.Data.SqlClient.SqlException (0x80131904): The INSERT statement conflicted with the CHECK constraint "CK_QA_FalloSimulado". The conflict occurred in database "EOP_Pruebas_T14_4b754c19aa744fa7b3f4cbc51edea972", table "dbo.ConceptosPresupuesto", column 'PresupuestoId'.
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryHasMoreRows(Boolean& moreRows)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryReadInternal(Boolean setTimeout, Boolean& more)
+   at Microsoft.Data.SqlClient.SqlDataReader.ReadAsyncExecute(Task task, Object state)
+   at Microsoft.Data.SqlClient.SqlDataReader.InvokeAsyncCall[T](SqlDataReaderBaseAsyncCallContext`1 context)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+ClientConnectionId:dfcabea2-1200-49ca-bed1-ead0a313e2df
+Error Number:547,State:0,Class:16
+   --- End of inner exception stack trace ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeAsync(RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Update.Internal.SqlServerModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken) | {OriginalFormat}=An exception occurred in the database while saving changes for context type '{contextType}'.{newline}{error}
+Excepción adjunta: Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.
+ ---> Microsoft.Data.SqlClient.SqlException (0x80131904): The INSERT statement conflicted with the CHECK constraint "CK_QA_FalloSimulado". The conflict occurred in database "EOP_Pruebas_T14_4b754c19aa744fa7b3f4cbc51edea972", table "dbo.ConceptosPresupuesto", column 'PresupuestoId'.
+   at Microsoft.Data.SqlClient.SqlConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)
+   at Microsoft.Data.SqlClient.TdsParser.TryRun(RunBehavior runBehavior, SqlCommand cmdHandler, SqlDataReader dataStream, BulkCopySimpleResultSet bulkCopyHandler, TdsParserStateObject stateObj, Boolean& dataReady)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryHasMoreRows(Boolean& moreRows)
+   at Microsoft.Data.SqlClient.SqlDataReader.TryReadInternal(Boolean setTimeout, Boolean& more)
+   at Microsoft.Data.SqlClient.SqlDataReader.ReadAsyncExecute(Task task, Object state)
+   at Microsoft.Data.SqlClient.SqlDataReader.InvokeAsyncCall[T](SqlDataReaderBaseAsyncCallContext`1 context)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+ClientConnectionId:dfcabea2-1200-49ca-bed1-ead0a313e2df
+Error Number:547,State:0,Class:16
+   --- End of inner exception stack trace ---
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeResultSetAsync(Int32 startCommandIndex, RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.AffectedCountModificationCommandBatch.ConsumeAsync(RelationalDataReader reader, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.ReaderModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Update.Internal.SqlServerModificationCommandBatch.ExecuteAsync(IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Update.Internal.BatchExecutor.ExecuteAsync(IEnumerable`1 commandBatches, IRelationalConnection connection, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalDatabase.SaveChangesAsync(IList`1 entries, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(IList`1 entriesToSave, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.ChangeTracking.Internal.StateManager.SaveChangesAsync(StateManager stateManager, Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync(Boolean acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+   at EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos.RepositorioConceptosPresupuesto.PersistirAsync(BorradorPresupuestoDto borrador, DatosConfirmacionPresupuesto datosConfirmacion, Usuario usuario, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Infrastructure\Persistencia\Repositorios\Presupuestos\RepositorioConceptosPresupuesto.cs:line 531
+   at EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos.RepositorioConceptosPresupuesto.PersistirAsync(BorradorPresupuestoDto borrador, DatosConfirmacionPresupuesto datosConfirmacion, Usuario usuario, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Infrastructure\Persistencia\Repositorios\Presupuestos\RepositorioConceptosPresupuesto.cs:line 576
+   at EOP.Gestion.Core.CasosDeUso.Presupuestos.GuardarBorradorPresupuesto.EjecutarDentroDelBloqueoAsync(Int32 presupuestoId, ContextoEdicionBorrador contextoEdicion, Usuario usuario, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Core\CasosDeUso\Presupuestos\GuardarBorradorPresupuesto.cs:line 179
+   at EOP.Gestion.Core.ServiciosDominio.Presupuestos.SincronizadorBorradorPresupuesto.EjecutarConBloqueoAsync[TResultado](Int32 usuarioId, Func`1 operacion, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Core\ServiciosDominio\Presupuestos\SincronizadorBorradorPresupuesto.cs:line 50
+   at EOP.Gestion.Core.CasosDeUso.Presupuestos.ResolverCambiosPendientesAlCerrarSesion.GuardarTodoAsync(Usuario usuario, IReadOnlyList`1 borradoresEsperados, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Core\CasosDeUso\Presupuestos\ResolverCambiosPendientesAlCerrarSesion.cs:line 116
+----
+[Error] EOP.Gestion.WebApp.Controllers.CuentaController
+Mensaje: No se pudo guardar un borrador al cerrar sesión. Tipo de error: DbUpdateException. Id de solicitud: 0HNQH82G3A2DG
+Valores: TipoError=DbUpdateException | IdSolicitud=0HNQH82G3A2DG | {OriginalFormat}=No se pudo guardar un borrador al cerrar sesión. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}
+Excepción adjunta: (ninguna)
+====
+Datos buscados (por tipo, sin imprimir valores): correo del usuario, object id de Entra, nombre del usuario, nombre del cliente, RUT del cliente, correo del cliente, WhatsApp del cliente, concepto 1, concepto 2, client secret, token antifalsificación, valor de cookie 1, valor de cookie 2, valor de cookie 3, valor de cookie 4
+Datos hallados en los registros: ninguno

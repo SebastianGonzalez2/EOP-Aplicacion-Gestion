@@ -1,0 +1,95 @@
+CP-S3-100 — camino2-guardar — 2026-12-03T13:23:53.1653948Z
+Respuesta del POST /Cuenta/CerrarSesion: 302 -> /Cuenta/CambiosPendientes
+Entradas de log durante el POST: 5
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId
+Valores: elapsed=0 | parameters=@entraObjectId='?' (Size = 36) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Information] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Executed DbCommand (0ms) [Parameters=[@entraObjectId='?' (Size = 36)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId
+Valores: elapsed=0 | parameters=@entraObjectId='?' (Size = 36) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [u].[Id], [u].[Activo], [u].[CorreoCorporativo], [u].[EntraObjectId], [u].[NombreCompleto], [u].[Rol]
+FROM [Usuarios] AS [u]
+WHERE [u].[EntraObjectId] = @entraObjectId | {OriginalFormat}=Executed DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Error] Microsoft.EntityFrameworkCore.Database.Command
+Mensaje: Failed executing DbCommand (1ms) [Parameters=[@presupuestoId='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId
+Valores: elapsed=1 | parameters=@presupuestoId='?' (DbType = Int32) | commandType=Text | commandTimeout=30 | newLine=
+ | commandText=SELECT TOP(2) [p].[Id], [p].[ClienteId], [p].[Codigo], [p].[ConfirmacionDesactualizada], [p].[CotizacionConfirmada], [p].[Estado], [p].[FechaConfirmacion], [p].[FechaCotizacionConfirmada], [p].[FechaCreacion], [p].[NombreProyecto], [p].[NumeroCorrelativo], [p].[PlazoVigenciaDias], [p].[ResponsableId], [p].[TipoProyectoId], [p].[TotalUSDConfirmado], [p].[TotalUYUConfirmado]
+FROM [Presupuestos] AS [p]
+WHERE [p].[Id] = @presupuestoId | {OriginalFormat}=Failed executing DbCommand ({elapsed}ms) [Parameters=[{parameters}], CommandType='{commandType}', CommandTimeout='{commandTimeout}']{newLine}{commandText}
+Excepción adjunta: (ninguna)
+----
+[Error] Microsoft.EntityFrameworkCore.Query
+Mensaje: An exception occurred while iterating over the results of a query for context type 'EOP.Gestion.Infrastructure.Persistencia.EopDbContext'.
+Microsoft.Data.SqlClient.SqlException (0x80131904): Invalid object name 'Presupuestos'.
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+ClientConnectionId:2dfc1994-fb90-41af-a05b-88640e40fb3f
+Error Number:208,State:1,Class:16
+Valores: contextType=EOP.Gestion.Infrastructure.Persistencia.EopDbContext | newline=
+ | error=Microsoft.Data.SqlClient.SqlException (0x80131904): Invalid object name 'Presupuestos'.
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+ClientConnectionId:2dfc1994-fb90-41af-a05b-88640e40fb3f
+Error Number:208,State:1,Class:16 | {OriginalFormat}=An exception occurred while iterating over the results of a query for context type '{contextType}'.{newline}{error}
+Excepción adjunta: Microsoft.Data.SqlClient.SqlException (0x80131904): Invalid object name 'Presupuestos'.
+   at System.Threading.Tasks.ContinuationResultTaskFromResultTask`2.InnerInvoke()
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+--- End of stack trace from previous location ---
+   at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state)
+   at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+--- End of stack trace from previous location ---
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteReaderAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.InitializeReaderAsync(AsyncEnumerator enumerator, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.SqlServer.Storage.Internal.SqlServerExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.Internal.SingleQueryingEnumerable`1.AsyncEnumerator.MoveNextAsync()
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleOrDefaultAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, CancellationToken cancellationToken)
+   at EOP.Gestion.Core.CasosDeUso.Presupuestos.ConsultarCambiosPendientesDelUsuario.EjecutarAsync(Int32 usuarioId, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Core\CasosDeUso\Presupuestos\ConsultarCambiosPendientesDelUsuario.cs:line 50
+   at EOP.Gestion.Core.CasosDeUso.Presupuestos.ResolverCambiosPendientesAlCerrarSesion.GuardarTodoAsync(Usuario usuario, IReadOnlyList`1 borradoresEsperados, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.Core\CasosDeUso\Presupuestos\ResolverCambiosPendientesAlCerrarSesion.cs:line 86
+   at EOP.Gestion.WebApp.Controllers.CuentaController.CerrarSesion(String decision, List`1 borradores, IRepositorioUsuarios usuarios, ResolverCambiosPendientesAlCerrarSesion resolverCambiosPendientes, ILogger`1 logger, CancellationToken cancellationToken) in <copia-main>\src\EOP.Gestion.WebApp\Controllers\CuentaController.cs:line 131
+ClientConnectionId:2dfc1994-fb90-41af-a05b-88640e40fb3f
+Error Number:208,State:1,Class:16
+----
+[Error] EOP.Gestion.WebApp.Controllers.CuentaController
+Mensaje: No se pudieron resolver los cambios pendientes al cerrar sesión. Tipo de error: SqlException. Id de solicitud: 0HNQH82G3A2BT
+Valores: TipoError=SqlException | IdSolicitud=0HNQH82G3A2BT | {OriginalFormat}=No se pudieron resolver los cambios pendientes al cerrar sesión. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}
+Excepción adjunta: (ninguna)
+====
+Datos buscados (por tipo, sin imprimir valores): correo del usuario, object id de Entra, nombre del usuario, nombre del cliente, RUT del cliente, correo del cliente, WhatsApp del cliente, concepto 1, concepto 2, client secret, token antifalsificación, valor de cookie 1, valor de cookie 2, valor de cookie 3, valor de cookie 4
+Datos hallados en los registros: ninguno
