@@ -1175,7 +1175,7 @@ Confirmar datos y continuar guardará los datos técnicos y económicos del pres
 
 Al confirmar se conservarán los Totales USD y UYU, la cotización aplicada y su fecha de publicación, junto con la fecha de confirmación. Esos valores son los que debe reflejar la propuesta comercial elaborada externamente y los que se conservarán al registrar el envío (RF-29, RF-34).
 
-No se permitirá confirmar un presupuesto sin conceptos, con conceptos que no aporten al total por falta de importe, cantidad, precio o moneda según corresponda, con datos inválidos conforme a las reglas del borrador (incluido el margen), o sin una cotización válida representable con exactitud conforme a RF-29. Se podrá conservar el borrador de acuerdo con sus propias validaciones. Una confirmación rechazada no deberá producir cambios parciales.
+No se permitirá confirmar un presupuesto sin conceptos, con conceptos que no aporten al total por falta de importe, cantidad, precio o moneda según corresponda, con datos inválidos conforme a las reglas del borrador (incluido el margen), o sin una cotización válida representable con exactitud conforme a RF-29. El sistema deberá informar el motivo del rechazo sin producir cambios parciales. El usuario podrá conservar el borrador conforme a sus propias validaciones.
 
 Si la cotización cambia entre la consulta del resumen y la confirmación, no se confirmarán los datos: se mostrarán los totales actualizados para que el usuario los revise y confirme nuevamente.
 
@@ -1678,7 +1678,7 @@ El archivo PDF deberá quedar asociado al presupuesto correspondiente.
 
 La carga del documento PDF no deberá modificar automáticamente la información técnica o económica registrada en el presupuesto. La propuesta final utilizará los importes y la cotización conservados al confirmar los datos económicos conforme a RF-31; al registrar su envío se conservarán esos mismos valores, sin recalcularlos por el tiempo transcurrido ni realizar una verificación automática del contenido del PDF.
 
-La última propuesta cargada deberá considerarse la versión vigente.
+La última propuesta cargada conforme a este requerimiento deberá considerarse vigente mientras no quede desactualizada según las reglas siguientes.
 
 Cuando se cargue un nuevo PDF final para el mismo presupuesto, este deberá reemplazar al documento final anteriormente almacenado.
 
