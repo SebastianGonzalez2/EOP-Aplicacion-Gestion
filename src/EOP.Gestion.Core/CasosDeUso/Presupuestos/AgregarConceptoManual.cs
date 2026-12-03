@@ -15,15 +15,18 @@ public class AgregarConceptoManual
     private readonly IRepositorioConceptosPresupuesto _repositorio;
     private readonly IAlmacenBorradorPresupuesto _almacenBorrador;
     private readonly ISincronizadorBorradorPresupuesto _sincronizador;
+    private readonly VerificarImportesBorrador _verificarImportes;
 
     public AgregarConceptoManual(
         IRepositorioConceptosPresupuesto repositorio,
         IAlmacenBorradorPresupuesto almacenBorrador,
-        ISincronizadorBorradorPresupuesto sincronizador)
+        ISincronizadorBorradorPresupuesto sincronizador,
+        VerificarImportesBorrador verificarImportes)
     {
         _repositorio = repositorio;
         _almacenBorrador = almacenBorrador;
         _sincronizador = sincronizador;
+        _verificarImportes = verificarImportes;
     }
 
     public async Task<string?> EjecutarAsync(
@@ -113,6 +116,7 @@ public class AgregarConceptoManual
                 }
 
                 BorradorPresupuestoDto borrador = verificacion.BorradorParaEditar;
+                BorradorPresupuestoDto borradorAnterior = borrador.Clonar();
 
                 string? nombreTipo = await _repositorio.ObtenerNombreTipoConceptoAsync(tipoId, cancellationToken);
                 if (string.IsNullOrWhiteSpace(nombreTipo))
@@ -168,6 +172,16 @@ public class AgregarConceptoManual
                 }
 
                 borrador.Conceptos.Add(nuevoConcepto);
+
+                // S3-T37: si con este cambio los importes no se pueden calcular, salimos sin guardar nada.
+                string? errorImportes = await _verificarImportes.ObtenerErrorAsync(
+                    borradorAnterior, borrador, cancellationToken);
+
+                if (errorImportes != null)
+                {
+                    return errorImportes;
+                }
+
                 if (!verificacion.EsNuevoBorrador)
                 {
                     borrador.IncrementarVersion();

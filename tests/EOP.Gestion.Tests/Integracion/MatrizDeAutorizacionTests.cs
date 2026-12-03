@@ -60,6 +60,9 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // comprueban además el estado del presupuesto y la responsabilidad si se trata de un Operador.
         ["GET ConceptosPresupuesto/Index"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/Agregar"] = "Administrador,Operador,Supervisor",
+        // S3-T37: editar y eliminar una fila, con las mismas restricciones que el alta.
+        ["POST ConceptosPresupuesto/EditarConcepto"] = "Administrador,Operador,Supervisor",
+        ["POST ConceptosPresupuesto/EliminarConcepto"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/GuardarBorrador"] = "Administrador,Operador,Supervisor",
         // S3-T15: el descarte voluntario solo borra el borrador temporal del propio usuario.
         ["POST ConceptosPresupuesto/DescartarCambios"] = "Administrador,Operador,Supervisor",

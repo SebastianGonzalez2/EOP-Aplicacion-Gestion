@@ -187,14 +187,12 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .tabla td.col-texto { white-space: normal; min-width: 140px; }
 .tabla .col-acciones { width: 1%; white-space: nowrap; text-align: right; position: sticky; right: 0; background-color: var(--bs-table-bg); border-left: 1px solid #edf1ee; z-index: 1; }
 .tabla thead th.col-acciones { background: #f0f5f2; border-left-color: var(--eop-borde); }
-/* En celulares y tablets (menos de 992 px) el botón «Cambiar material» tapaba buena parte de la
-   tabla de conceptos, así que ahí la columna de acciones se desplaza como una más. Usamos
+/* En la tabla de conceptos la columna de acciones tapaba los importes al desplazarse (primero se
+   corrigió en celulares y tablets; desde S3-T37, en todos los tamaños). Ahí se desplaza como una más. Usamos
    .tabla-conceptos para no tocar las otras tablas que también tienen .col-acciones (sección 13.2).
    Va «relative» y no «static»: el encabezado tiene un texto oculto con posición absoluta, y con
    «static» ese texto se escapa de la tabla y hace que toda la página se desplace de costado. */
-@media (max-width: 991.98px) {
-  .tabla-conceptos .col-acciones { position: relative; }
-}
+.tabla-conceptos .col-acciones { position: relative; }
 .tabla .nombre { font-weight: 600; color: var(--eop-texto); text-decoration: none; }
 .tabla .nombre:hover { color: var(--eop-verde); text-decoration: underline; }
 .tabla .codigo { display: block; font-size: .78rem; color: var(--eop-texto-2); margin-top: .1rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }

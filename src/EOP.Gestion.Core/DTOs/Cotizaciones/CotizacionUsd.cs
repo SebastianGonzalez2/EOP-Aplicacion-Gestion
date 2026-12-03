@@ -1,3 +1,6 @@
+using System.Globalization;
+using EOP.Gestion.Core.Comun;
+
 namespace EOP.Gestion.Core.DTOs.Cotizaciones;
 
 /// <summary>
@@ -20,15 +23,49 @@ namespace EOP.Gestion.Core.DTOs.Cotizaciones;
 /// </param>
 /// <param name="FechaPublicacion">El día al que corresponde la publicación del BCU que se usó.</param>
 /// <param name="FechaSolicitada">El día para el que se pidió la cotización.</param>
+/// <param name="PerdioPrecisionAlLeer">
+/// true si el número recibido en el JSON no entraba exacto en <c>decimal</c> y se redondeó o truncó al leerlo.
+/// </param>
+/// <param name="ValorOriginal">
+/// Texto numérico original recibido en el JSON cuando hubo pérdida de precisión; null en el caso normal.
+/// </param>
 public sealed record CotizacionUsd(
     decimal Valor,
     DateOnly FechaPublicacion,
-    DateOnly FechaSolicitada)
+    DateOnly FechaSolicitada,
+    bool PerdioPrecisionAlLeer = false,
+    string? ValorOriginal = null)
 {
+    // Un decimal de C# tiene hasta 28 decimales.
+    private static readonly string FormatoDecimalCompleto = "0." + new string('#', 28);
+
     // true si ese mismo día hubo publicación; false si se tuvo que usar una anterior.
     // Sirve, por ejemplo, para que una pantalla aclare "se usó la cotización del viernes".
     public bool EsDeLaFechaSolicitada
     {
         get { return FechaPublicacion == FechaSolicitada; }
+    }
+
+    // S3-T37 (tercera auditoría): devuelve el valor exacto para los cálculos económicos. Cuando el
+    // JSON traía más precisión que decimal, se toma del texto original en vez del decimal redondeado.
+    public ImporteExacto? ObtenerValorExacto()
+    {
+        if (PerdioPrecisionAlLeer && !string.IsNullOrWhiteSpace(ValorOriginal))
+        {
+            return ImporteExacto.IntentarDesdeTextoNumero(ValorOriginal);
+        }
+
+        return Valor;
+    }
+
+    // Muestra todos los decimales publicados sin ocultar cifras cuando el JSON superó a decimal.
+    public string FormatearValor(CultureInfo cultura)
+    {
+        if (PerdioPrecisionAlLeer && !string.IsNullOrWhiteSpace(ValorOriginal))
+        {
+            return ValorOriginal.Replace(".", cultura.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal);
+        }
+
+        return Valor.ToString(FormatoDecimalCompleto, cultura);
     }
 }

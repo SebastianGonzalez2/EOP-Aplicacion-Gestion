@@ -1,0 +1,44 @@
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.ConceptosPresupuestoViewModel
+
+@{
+    string indicadorPendientes = Model.TieneCambiosPendientes ? "true" : "false";
+}
+
+@* S3-T37 (RNF-1, guía sección 18.1): confirmación para eliminar una fila del presupuesto. Es un solo
+   diálogo para toda la tabla: al abrirlo, conceptos-presupuesto.js escribe qué fila se va a eliminar.
+   «Cancelar» no cambia nada. El servidor exige confirmar = true y vuelve a validar todo. *@
+<div class="modal fade" id="confirmarEliminarConcepto" tabindex="-1"
+     aria-labelledby="confirmarEliminarConceptoTitulo" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formulario-eliminar-concepto" class="modal-content"
+              asp-action="EliminarConcepto" asp-route-id="@Model.PresupuestoId" method="post">
+            <input type="hidden" name="esperabaCambiosPendientes" value="@indicadorPendientes" />
+            <input type="hidden" name="borradorId" value="@Model.BorradorId" />
+            <input type="hidden" name="versionBorrador" value="@Model.VersionBorrador" />
+            <input type="hidden" name="huellaEstadoBase" value="@Model.HuellaEstadoBase" />
+            <input type="hidden" name="confirmar" value="true" />
+            <input type="hidden" name="conceptoId" value="" data-campo-concepto-id />
+
+            <div class="modal-header">
+                <h2 class="modal-title text-break" id="confirmarEliminarConceptoTitulo" data-titulo-eliminacion>¿Eliminar el concepto?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancelar"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="fw-semibold text-break" data-detalle-eliminacion></p>
+                <p class="mb-0">
+                    La fila se quita de este presupuesto y se recalculan los importes. El catálogo de materiales no cambia.
+                    Si la fila ya estaba guardada, se borra definitivamente al presionar «Guardar borrador».
+                </p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-cancelar-eliminacion>Cancelar</button>
+                <button type="submit" class="btn btn-danger">
+                    <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+                    <span data-texto-guardar>Eliminar concepto</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -14,15 +14,18 @@ public class RegistrarMargen
     private readonly IRepositorioConceptosPresupuesto _repositorio;
     private readonly IAlmacenBorradorPresupuesto _almacenBorrador;
     private readonly ISincronizadorBorradorPresupuesto _sincronizador;
+    private readonly VerificarImportesBorrador _verificarImportes;
 
     public RegistrarMargen(
         IRepositorioConceptosPresupuesto repositorio,
         IAlmacenBorradorPresupuesto almacenBorrador,
-        ISincronizadorBorradorPresupuesto sincronizador)
+        ISincronizadorBorradorPresupuesto sincronizador,
+        VerificarImportesBorrador verificarImportes)
     {
         _repositorio = repositorio;
         _almacenBorrador = almacenBorrador;
         _sincronizador = sincronizador;
+        _verificarImportes = verificarImportes;
     }
 
     public async Task<string?> EjecutarAsync(
@@ -67,6 +70,7 @@ public class RegistrarMargen
                 }
 
                 BorradorPresupuestoDto borrador = verificacion.BorradorParaEditar;
+                BorradorPresupuestoDto borradorAnterior = borrador.Clonar();
 
                 // RF-27: un presupuesto no puede tener más de un concepto Margen.
                 bool yaTieneMargen = false;
@@ -117,6 +121,16 @@ public class RegistrarMargen
                 };
 
                 borrador.Conceptos.Add(nuevoMargen);
+
+                // S3-T37: si con este cambio los importes no se pueden calcular, salimos sin guardar nada.
+                string? errorImportes = await _verificarImportes.ObtenerErrorAsync(
+                    borradorAnterior, borrador, cancellationToken);
+
+                if (errorImportes != null)
+                {
+                    return errorImportes;
+                }
+
                 if (!verificacion.EsNuevoBorrador)
                 {
                     borrador.IncrementarVersion();

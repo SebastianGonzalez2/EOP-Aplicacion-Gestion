@@ -262,4 +262,19 @@ public sealed class BuscadorCotizacionesDatosUruguayTests : IDisposable
         Assert.Equal(MotivoCotizacionNoDisponible.BusquedaIncompleta, excepcion.Motivo);
         Assert.Equal(BuscadorCotizacionesDatosUruguay.MaximoDePaginasPorBusqueda, proveedor.CantidadDeSolicitudes);
     }
+
+    [Fact]
+    public async Task PublicacionQuePerdioPrecisionAlLeer_ConservaLaMarcaYElTextoOriginal()
+    {
+        _proveedor.Responder = (_, _) => Task.FromResult(ProveedorDatosUruguaySimulado.Json("""
+            {"data":[{"date":"2026-11-24","series":"usd","value":40.00000000000000000000000000001}],"meta":{"source":"BCU","unit":"UYU/USD","has_more":false}}
+            """));
+
+        var cotizacion = await BuscarAsync("2026-11-24");
+
+        Assert.NotNull(cotizacion);
+        Assert.Equal(40m, cotizacion.Valor);
+        Assert.True(cotizacion.PerdioPrecisionAlLeer);
+        Assert.Equal("40.00000000000000000000000000001", cotizacion.ValorOriginal);
+    }
 }

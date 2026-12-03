@@ -1011,7 +1011,7 @@ public class ConceptosPresupuestoSqlServerTests : IAsyncLifetime
             var repositorio = new RepositorioConceptosPresupuesto(otroContexto);
             var almacen = new AlmacenBorradorEnMemoria();
             var sincronizador = new SincronizadorBorradorPresupuesto();
-            var agregar = new AgregarConceptoManual(repositorio, almacen, sincronizador);
+            var agregar = new AgregarConceptoManual(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
             string? errorAgregar = await agregar.EjecutarAsync(
                 _presupuestoId, TipoConcepto.MaterialId, null, null, null,
                 _materialProveedorId, 2m, responsable, CancellationToken.None);
@@ -1050,7 +1050,7 @@ public class ConceptosPresupuestoSqlServerTests : IAsyncLifetime
         var repositorio = new RepositorioConceptosPresupuesto(contexto);
         var almacen = new AlmacenBorradorEnMemoria();
         var sincronizador = new SincronizadorBorradorPresupuesto();
-        var registrarMargen = new RegistrarMargen(repositorio, almacen, sincronizador);
+        var registrarMargen = new RegistrarMargen(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
 
         string? errorAgregar = await registrarMargen.EjecutarAsync(
             _presupuestoId,
@@ -1107,7 +1107,7 @@ public class ConceptosPresupuestoSqlServerTests : IAsyncLifetime
         var repositorio = new RepositorioConceptosPresupuesto(contexto);
         var almacen = new AlmacenBorradorEnMemoria();
         var sincronizador = new SincronizadorBorradorPresupuesto();
-        var registrarMargen = new RegistrarMargen(repositorio, almacen, sincronizador);
+        var registrarMargen = new RegistrarMargen(repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
         var guardar = new GuardarBorradorPresupuesto(repositorio, almacen, sincronizador);
 
         string? primero = await registrarMargen.EjecutarAsync(
@@ -1146,7 +1146,7 @@ public class ConceptosPresupuestoSqlServerTests : IAsyncLifetime
 
         var repositorio = new RepositorioConceptosPresupuesto(contexto);
         var almacen = new AlmacenBorradorEnMemoria();
-        var registrarMargen = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto());
+        var registrarMargen = new RegistrarMargen(repositorio, almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear());
 
         // En este presupuesto solo hay Mano de obra.
         // Intentamos seleccionar también Alquiler.
@@ -1189,7 +1189,7 @@ public class ConceptosPresupuestoSqlServerTests : IAsyncLifetime
         var sincronizador = new SincronizadorBorradorPresupuesto();
 
         var registrarMargen = new RegistrarMargen(
-            repositorio, almacen, sincronizador);
+            repositorio, almacen, sincronizador, VerificadorImportesDePrueba.Crear());
 
         string? errorRegistro = await registrarMargen.EjecutarAsync(
             _presupuestoId,

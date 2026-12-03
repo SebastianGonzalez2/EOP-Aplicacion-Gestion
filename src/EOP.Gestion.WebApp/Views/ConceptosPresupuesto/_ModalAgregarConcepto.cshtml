@@ -1,16 +1,16 @@
-@using System.Globalization
 @using EOP.Gestion.Core.Comun
 @using EOP.Gestion.Core.Entidades.Presupuestos
 @using EOP.Gestion.WebApp.ViewModels.Presupuestos
 @model ConceptosPresupuestoViewModel
 
 @{
-    var cultura = CultureInfo.GetCultureInfo("es-UY");
     string indicadorPendientes = Model.TieneCambiosPendientes ? "true" : "false";
 
     // Si el servidor rechazó el envío, la pantalla vuelve con el modal abierto y con lo que el
     // usuario escribió, para que corrija sin perder nada.
-    bool volvioConErrores = !ViewData.ModelState.IsValid;
+    // S3-T37: si los errores son del modal «Editar concepto», este queda cerrado y sin errores.
+    bool volvioConErrores = !ViewData.ModelState.IsValid && !Model.VolvioPorErrorDeEdicion;
+    var erroresAMostrar = Model.VolvioPorErrorDeEdicion ? ValidationSummary.None : ValidationSummary.All;
 
     var selector = new SelectorMaterialViewModel
     {
@@ -20,6 +20,14 @@
         CargaDiferida = true,
         MaterialElegidoId = Model.Entrada.MaterialId,
         ReferenciaElegidaId = Model.Entrada.ReferenciaId
+    };
+
+    var tablaBaseMargen = new TablaBaseMargenViewModel
+    {
+        Tipos = Model.TiposBaseMargen,
+        Seleccionados = Model.Entrada.TiposBaseSeleccionados,
+        NombreCampo = "Entrada.TiposBaseSeleccionados",
+        PrefijoId = "base-margen"
     };
 }
 
@@ -59,7 +67,7 @@
 
             @* Paso 1: el formulario. *@
             <div class="modal-body" data-paso-modal="formulario">
-                <div asp-validation-summary="All" class="resumen-errores" role="alert" tabindex="-1"></div>
+                <div asp-validation-summary="@erroresAMostrar" class="resumen-errores" role="alert" tabindex="-1"></div>
 
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -182,40 +190,7 @@
                                     Los subtotales se muestran separados por moneda.
                                 </p>
 
-                                <div class="table-responsive">
-                                    <table class="table tabla tabla-compacta mb-0">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col"><span class="visually-hidden">Incluir</span></th>
-                                                <th scope="col">Tipo de concepto</th>
-                                                <th scope="col" class="text-end">Subtotal USD</th>
-                                                <th scope="col" class="text-end">Subtotal UYU</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach (var tipo in Model.TiposBaseMargen)
-                                            {
-                                                string identificador = $"base-margen-{tipo.TipoId}";
-
-                                                <tr>
-                                                    <td class="text-center">
-                                                        <input class="form-check-input"
-                                                               type="checkbox"
-                                                               id="@identificador"
-                                                               name="Entrada.TiposBaseSeleccionados"
-                                                               value="@tipo.TipoId"
-                                                               checked="@(Model.Entrada.TiposBaseSeleccionados.Contains(tipo.TipoId))" />
-                                                    </td>
-                                                    <td>
-                                                        <label class="form-check-label" for="@identificador">@tipo.Nombre</label>
-                                                    </td>
-                                                    <td class="text-end num">USD @tipo.SubtotalUSD.ToString("0.##########", cultura)</td>
-                                                    <td class="text-end num">UYU @tipo.SubtotalUYU.ToString("0.##########", cultura)</td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <partial name="_TablaBaseMargen" model="tablaBaseMargen" />
 
                                 <span asp-validation-for="Entrada.TiposBaseSeleccionados"
                                       class="text-danger small"></span>

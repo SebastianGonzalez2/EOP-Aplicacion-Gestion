@@ -69,6 +69,15 @@ public static class ValidadorBorradorPresupuesto
             }
         }
 
+        // S3-T37: una fila no puede estar eliminada y seguir en el borrador a la vez.
+        foreach (int idEliminado in borrador.IdsEliminados)
+        {
+            if (borrador.BuscarConcepto(idEliminado) != null)
+            {
+                return "El borrador tiene una fila eliminada que sigue en la tabla. Descartá los cambios y volvé a intentar.";
+            }
+        }
+
         // Validamos que los tipos elegidos como base del margen existan efectivamente en el presupuesto.
         foreach (ConceptoBorradorDto concepto in borrador.Conceptos)
         {
@@ -77,7 +86,9 @@ public static class ValidadorBorradorPresupuesto
                 continue;
             }
 
-            if (!concepto.EsNuevo && !concepto.FueModificado)
+            // S3-T37: si se eliminaron filas, también revisamos un margen que nadie modificó, porque
+            // pudo quedarse sin los conceptos de uno de sus tipos base.
+            if (!concepto.EsNuevo && !concepto.FueModificado && borrador.IdsEliminados.Count == 0)
             {
                 continue;
             }
@@ -94,7 +105,8 @@ public static class ValidadorBorradorPresupuesto
         return null;
     }
 
-    private static string? ValidarFilaEditable(ConceptoBorradorDto concepto)
+    // S3-T37: también la usa EditarConcepto, para avisar del error apenas se edita la fila.
+    public static string? ValidarFilaEditable(ConceptoBorradorDto concepto)
     {
         if (concepto.TipoConceptoId == TipoConcepto.MaterialId)
         {
@@ -150,6 +162,14 @@ public static class ValidadorBorradorPresupuesto
             {
                 return "Ingresá una cantidad con hasta 18 dígitos enteros y 10 decimales.";
             }
+        }
+
+        // S3-T37: la cantidad y el precio pueden ser válidos por separado y dar un subtotal que no se
+        // puede calcular.
+        if (concepto.Cantidad.HasValue && concepto.PrecioUnitario.HasValue
+            && !CalculadorSubtotales.Calcular(concepto.TipoConceptoId, concepto.Cantidad, concepto.PrecioUnitario).HasValue)
+        {
+            return ValidadorImportesPresupuesto.MensajeDemasiadoGrandes;
         }
 
         if (tieneReferencia)

@@ -48,14 +48,14 @@ public class CalcularMargenPresupuesto
         foreach (TipoBaseMargenDto tipo in subtotales)
         {
             if (margen.TiposBaseMargen.Contains(tipo.TipoId)
-                && tipo.SubtotalUSD != 0)
+                && !tipo.SubtotalUSD.EsCero)
             {
                 necesitaCotizacion = true;
                 break;
             }
         }
 
-        decimal? valorCotizacion = null;
+        ImporteExacto? valorCotizacion = null;
         CotizacionUsd? cotizacionUtilizada = null;
 
         // Solo necesitamos consultar la cotización si existen
@@ -87,11 +87,20 @@ public class CalcularMargenPresupuesto
                         null);
                 }
 
-                valorCotizacion = cotizacion.Valor;
-
                 // Conservamos también la cotización completa
                 // para mostrar su valor y fecha de publicación.
                 cotizacionUtilizada = cotizacion;
+                valorCotizacion = cotizacion.ObtenerValorExacto();
+
+                if (valorCotizacion == null)
+                {
+                    filas[indiceMargen] = margen with
+                    {
+                        SubtotalMargen = null
+                    };
+
+                    return (ValidadorConfirmacionPresupuesto.MensajeCotizacionNoGuardable, cotizacionUtilizada);
+                }
             }
             catch (CotizacionNoDisponibleException excepcion)
             {
@@ -104,11 +113,29 @@ public class CalcularMargenPresupuesto
             }
         }
 
-        decimal? subtotalMargen = CalculadorMargen.Calcular(
+        ImporteExacto? subtotalMargen = CalculadorMargen.CalcularExacto(
             subtotales,
             margen.TiposBaseMargen,
             margen.PorcentajeMargen.Value,
             valorCotizacion);
+
+        // S3-T37: la cotización ya se comprobó arriba, así que si no hay importe
+        // es porque el resultado es demasiado grande.
+        if (subtotalMargen == null || !subtotalMargen.ADecimal().HasValue)
+        {
+            filas[indiceMargen] = margen with
+            {
+                SubtotalMargen = null
+            };
+
+            if (cotizacionUtilizada != null
+                && ValidadorConfirmacionPresupuesto.ObtenerErrorDeCotizacion(cotizacionUtilizada) != null)
+            {
+                return (ValidadorConfirmacionPresupuesto.MensajeCotizacionNoGuardable, cotizacionUtilizada);
+            }
+
+            return (ValidadorImportesPresupuesto.MensajeDemasiadoGrandes, null);
+        }
 
         // Actualizamos únicamente la fila que representa el margen.
         // El resultado siempre se expresa en pesos uruguayos.

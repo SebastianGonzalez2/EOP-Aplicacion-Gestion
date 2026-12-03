@@ -89,7 +89,59 @@ public sealed class ClienteDatosUruguayTests : IDisposable
 
         var pagina = await PedirPaginaAsync();
 
-        Assert.Equal(40.6971234567891234m, Assert.Single(pagina.Registros).Valor);
+        var registro = Assert.Single(pagina.Registros);
+        Assert.Equal(40.6971234567891234m, registro.Valor);
+        Assert.False(registro.PerdioPrecisionAlLeer);
+        Assert.Null(registro.ValorOriginal);
+    }
+
+    [Theory]
+    [InlineData("40.00000000000000000000000000001")]
+    [InlineData("4.000000000000000000000000000001e1")]
+    public async Task ValorJsonQuePierdePrecisionAlConvertirseADecimal_QuedaMarcado(string valorJson)
+    {
+        ResponderSiempre($$$"""
+            {"data":[{"date":"2026-11-24","series":"usd","value":{{{valorJson}}}}],"meta":{"source":"BCU","unit":"UYU/USD","has_more":false}}
+            """);
+
+        var pagina = await PedirPaginaAsync();
+
+        var registro = Assert.Single(pagina.Registros);
+        Assert.Equal(40m, registro.Valor);
+        Assert.True(registro.PerdioPrecisionAlLeer);
+        Assert.Equal(valorJson, registro.ValorOriginal);
+        Assert.Contains(_logs.Entradas, e => e.Nivel == LogLevel.Warning && e.Mensaje.Contains("perdió precisión"));
+    }
+
+    [Theory]
+    [InlineData("40.00000000000000000000000000000", "40")]
+    [InlineData("4.0697e1", "40.697")]
+    public async Task ValorJsonExactoConCerosFinalesONotacionCientifica_NoSeMarcaConPerdida(
+        string valorJson, string valorEsperado)
+    {
+        ResponderSiempre($$$"""
+            {"data":[{"date":"2026-11-24","series":"usd","value":{{{valorJson}}}}],"meta":{"source":"BCU","unit":"UYU/USD","has_more":false}}
+            """);
+
+        var pagina = await PedirPaginaAsync();
+
+        var registro = Assert.Single(pagina.Registros);
+        Assert.Equal(decimal.Parse(valorEsperado, System.Globalization.CultureInfo.InvariantCulture), registro.Valor);
+        Assert.False(registro.PerdioPrecisionAlLeer);
+        Assert.Null(registro.ValorOriginal);
+    }
+
+    [Fact]
+    public async Task ValorPositivoDemasiadoPequenoQueSeTruncaACero_SeInformaComoRespuestaInvalida()
+    {
+        ResponderSiempre("""
+            {"data":[{"date":"2026-11-24","series":"usd","value":0.00000000000000000000000000001}],"meta":{"source":"BCU","unit":"UYU/USD","has_more":false}}
+            """);
+
+        var excepcion = await PedirYEsperarFallaAsync();
+
+        Assert.Equal(MotivoCotizacionNoDisponible.RespuestaInvalida, excepcion.Motivo);
+        Assert.Contains(_logs.Entradas, e => e.Nivel == LogLevel.Error);
     }
 
     [Fact]

@@ -118,7 +118,7 @@ public class SeleccionarMaterialDeConceptoTests
     }
 
     private Task<string?> EjecutarAsync(int? referenciaId) =>
-        new SeleccionarMaterialDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto())
+        new SeleccionarMaterialDeConcepto(_repositorio, _almacen, new SincronizadorBorradorPresupuesto(), VerificadorImportesDePrueba.Crear())
             .EjecutarAsync(3, 5, referenciaId, _usuario, CancellationToken.None);
 
     private class RepositorioFalso : IRepositorioConceptosPresupuesto

@@ -88,7 +88,12 @@ public sealed class BuscadorCotizacionesDatosUruguay
             return null;
         }
 
-        return new CotizacionUsd(encontrada.Valor, encontrada.Fecha, fechaSolicitada);
+        return new CotizacionUsd(
+            encontrada.Valor,
+            encontrada.Fecha,
+            fechaSolicitada,
+            encontrada.PerdioPrecisionAlLeer,
+            encontrada.ValorOriginal);
     }
 
     // Paso 1: recorre todas las páginas del rango y se queda con la válida de fecha más reciente.
