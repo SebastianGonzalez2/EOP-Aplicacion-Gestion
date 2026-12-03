@@ -323,7 +323,7 @@ Al documentar la retrospectiva, registrar este desvío como una oportunidad de m
 **Fecha:** 03/12/2026.  
 **Alcance:** documentación, sin cambios en el código ni adelanto de la implementación de US-016.
 
-Durante la preparación del cierre del Sprint 3 se revisaron los cambios pendientes de trasladar al anteproyecto en Word. Se mantienen las modificaciones ya registradas en las secciones 2 y 8; su incorporación al Word está en curso y no se da por verificada.
+Durante la preparación del cierre del Sprint 3 se revisaron los cambios pendientes de trasladar al anteproyecto en Word. Se mantienen las modificaciones ya registradas en las secciones 2 y 8. El equipo trasladó los cambios al Word en dos etapas el 03/12/2026; se revisaron las exportaciones a PDF de ambas etapas. Véase 10.4.
 
 ### 10.1. Confirmación económica
 
@@ -341,9 +341,10 @@ La definición de negocio queda registrada; falta la revisión del otro integran
 
 Se corrige la regla de monedas de AGENTS.md para reconocer la excepción específica de RF-029 y RF-031: puede editarse y guardarse el borrador de presupuesto sin una cotización válida representable, pero no confirmarse ni presentar los totales convertidos como definitivos. Se mantiene el tratamiento general de las operaciones que requieren una conversión válida. También se precisa la excepción de confirmación destructiva de RNF-001 y RF-018, limitada a filas propuestas por IA.
 
-### 10.4. Verificación pendiente
+### 10.4. Verificación documental y pendientes
 
-- Revisar el Pull Request de sincronización y obtener autorización antes de integrarlo en main.
-- Verificar el traslado de las modificaciones al anteproyecto original en Word y su consistencia con las copias Markdown.
+El 03/12/2026 se revisó la segunda exportación del anteproyecto (455 páginas) y se contrastaron RF-029, RF-031, RF-044, US-013 y US-016 con la rama de sincronización. La comparación del texto normalizado de las fichas respecto de la primera exportación (452 páginas) confirmó que únicamente cambiaron esos cinco elementos y se mantuvieron los identificadores de las demás fichas. Se ajustaron las copias Markdown para recoger las precisiones de redacción del Word, sin introducir reglas nuevas. La revisión se limita a las fichas afectadas; no constituye una auditoría integral del documento ni una validación funcional de US-016.
+
+- Revisar el [PR #129](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/129) y obtener autorización antes de integrarlo en main.
 - Incorporar la evidencia de revisión y las aprobaciones que correspondan.
 - Mantener pendiente la prueba integrada de vigencia del PDF y las cuestiones todavía abiertas de la sección 8.5 que no fueron objeto de esta decisión.
