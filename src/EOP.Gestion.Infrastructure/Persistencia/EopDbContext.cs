@@ -5,6 +5,8 @@ using EOP.Gestion.Core.Entidades.Proveedores;
 using EOP.Gestion.Core.Entidades.Catalogo;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
+using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.ServiciosDominio.Proyectos;
 
 namespace EOP.Gestion.Infrastructure.Persistencia;
 
@@ -47,9 +49,15 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     // Los tipos que forman la base de cálculo de cada concepto Margen (RF-27).
     public DbSet<MargenBaseTipo> MargenesBaseTipo => Set<MargenBaseTipo>();
 
+    public DbSet<Proyecto> Proyectos => Set<Proyecto>();
+
     // Nombre de la secuencia de SQL Server que entrega el correlativo global del código
     // de los presupuestos (el #### de PRES-AAAAMMDD-NOMBRE-####).
     public const string NombreSecuenciaPresupuestos = "SecuenciaPresupuestos";
+
+    // La secuencia del correlativo de proyectos (el #### de PRO-AAAAMMDD-NOMBRE-####).
+    // Es otra distinta porque los dos correlativos son independientes (RF-48).
+    public const string NombreSecuenciaProyectos = "SecuenciaProyectos";
 
 
     // Se ejecuta cuando Entity Framework construye el modelo
@@ -77,6 +85,13 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
                 .IncrementsBy(1)
                 .HasMin(GeneradorCodigoPresupuesto.CorrelativoMinimo)
                 .HasMax(GeneradorCodigoPresupuesto.CorrelativoMaximo);
+
+            // La de proyectos funciona igual, con su propia numeración.
+            modelBuilder.HasSequence<int>(NombreSecuenciaProyectos)
+                .StartsAt(GeneradorCodigoProyecto.CorrelativoMinimo)
+                .IncrementsBy(1)
+                .HasMin(GeneradorCodigoProyecto.CorrelativoMinimo)
+                .HasMax(GeneradorCodigoProyecto.CorrelativoMaximo);
         }
 
         /*
