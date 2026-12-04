@@ -98,6 +98,23 @@
                     }
                 </div>
 
+                @* US-026: solo Supervisor y Administrador crean proyectos manualmente.
+                   Por ahora el enlace lleva al formulario de alta. Cuando exista el
+                   listado (US-025), el destino pasa a ser Index y lo ven los tres roles. *@
+                @if (esAdministrador || esSupervisor)
+                {
+                    <div class="nav-grupo">
+                        <div class="nav-grupo-titulo">Operación</div>
+
+                        <a class="@ClaseDelEnlace("Proyectos")"
+                           aria-current="@MarcaDeSeccionActual("Proyectos")"
+                           asp-controller="Proyectos"
+                           asp-action="Crear">
+                            <i class="bi bi-kanban" aria-hidden="true"></i>Proyectos
+                        </a>
+                    </div>
+                }
+
                 @* US-074: los tres roles pueden consultar el listado de proveedores.
                    El registro sigue reservado a Administrador y Supervisor. *@
                 @if (puedeVerAbastecimiento)

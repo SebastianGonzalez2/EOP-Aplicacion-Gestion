@@ -1,0 +1,66 @@
+@model List<EOP.Gestion.Core.DTOs.Clientes.ClienteListadoDto>
+
+@* RF-49: resultados del buscador de clientes del formulario de proyectos. Los devuelve la acción
+   BuscarClientes y buscador-clientes.js los inserta en la pantalla. Los botones son type="button"
+   para que elegir un cliente no envíe el formulario. *@
+
+@if (Model.Count == 0)
+{
+    <div class="sin-resultados py-4" role="status">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <h3>No hay clientes activos que coincidan con la búsqueda.</h3>
+        <p>Probá con otro nombre o RUT. Si el cliente todavía no está registrado, podés crearlo.</p>
+        @* El cliente se crea solamente si el usuario lo pide: buscar un nombre no registra nada. *@
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Clientes" asp-action="Registrar"
+           target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Crear nuevo cliente
+        </a>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive resultados-clientes">
+            <table class="table table-hover tabla tabla-compacta mb-0">
+                <caption class="visually-hidden">Clientes activos encontrados</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="col-principal">Cliente</th>
+                        <th scope="col">RUT</th>
+                        <th scope="col" class="col-acciones"><span class="visually-hidden">Acción</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var cliente in Model)
+                    {
+                        <tr>
+                            <td class="col-principal">@cliente.Nombre</td>
+                            <td>@cliente.Rut</td>
+                            <td class="col-acciones">
+                                <button type="button" class="btn btn-outline-secondary btn-sm"
+                                        data-elegir-cliente="@cliente.Id"
+                                        data-nombre-cliente="@cliente.Nombre"
+                                        aria-label="@("Elegir " + cliente.Nombre)">
+                                    Elegir
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="panel-pie">
+            <span class="text-body-secondary small" role="status">
+                @if (Model.Count == 1)
+                {
+                    @:1 cliente activo encontrado
+                }
+                else
+                {
+                    @:@Model.Count clientes activos encontrados
+                }
+            </span>
+        </div>
+    </div>
+}

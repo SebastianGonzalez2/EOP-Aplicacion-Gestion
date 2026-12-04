@@ -1,0 +1,163 @@
+@model EOP.Gestion.WebApp.ViewModels.Proyectos.CrearProyectoViewModel
+
+@{
+    ViewData["Title"] = "Crear proyecto";
+}
+
+@* Formulario de alta manual de proyectos (US-026), con la estructura de la sección 14
+   de docs/diseno-visual/diseno-visual.md. *@
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Inicio</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Crear proyecto</li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div>
+        <h1>Crear proyecto</h1>
+        <p>Ingresá los datos del nuevo proyecto. No hace falta tener un presupuesto previo.</p>
+    </div>
+</div>
+
+<partial name="_Mensajes" />
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <form asp-controller="Proyectos" asp-action="Crear" method="post" class="panel">
+
+            @* Al apretar Enter, el navegador usa el primer botón de envío del formulario. Sin este botón
+               oculto, ese primero sería "Actualizar lista de clientes" y no "Crear proyecto". *@
+            <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Crear proyecto</button>
+
+            <div class="seccion-form">
+                <h2>Datos del proyecto</h2>
+                <p class="descripcion">Identificá el trabajo, para quién es y de qué tipo.</p>
+
+                <div asp-validation-summary="ModelOnly" class="resumen-errores" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Nombre" class="form-label">Nombre del proyecto<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <input asp-for="Nombre" class="form-control" maxlength="200" required aria-required="true"
+                               placeholder="Ej.: Auditoría energética planta industrial" />
+                        <span asp-validation-for="Nombre" class="error-campo"></span>
+                    </div>
+
+                    @* RF-49: buscador de clientes. Es una ayuda para encontrar al cliente; lo que se envía
+                       con el formulario es lo que queda elegido en el desplegable Cliente. *@
+                    <div class="col-12" data-buscador-clientes data-desplegable="ClienteId"
+                         data-url-busqueda="@Url.Action("BuscarClientes", "Proyectos")">
+                        <label for="busqueda-cliente" class="form-label">Buscar cliente</label>
+                        <div class="input-group" role="search">
+                            <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                            @* Sin name: el texto de búsqueda no se envía con el formulario. *@
+                            <input id="busqueda-cliente" type="search" class="form-control border-start-0" maxlength="200"
+                                   placeholder="Nombre o RUT" autocomplete="off" aria-describedby="ayuda-busqueda-cliente"
+                                   data-texto-busqueda />
+                            <button type="button" class="btn btn-outline-secondary" data-boton-buscar>Buscar</button>
+                        </div>
+                        <div id="ayuda-busqueda-cliente" class="form-text">Buscá entre los clientes activos y tocá «Elegir».</div>
+
+                        <div class="mt-2" data-zona-resultados aria-live="polite"></div>
+
+                        @* Lo que se muestra mientras esperamos al servidor (RNF-20) y si la búsqueda falla (RNF-13). *@
+                        <template data-plantilla-buscando>
+                            <div class="procesando" role="status">
+                                <span class="spinner-border" aria-hidden="true"></span>
+                                <div>Buscando clientes…</div>
+                            </div>
+                        </template>
+                        <template data-plantilla-error>
+                            <div class="alert mensaje mensaje-error mb-0" role="alert">
+                                <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                                <div class="mensaje-cuerpo">No se pudieron buscar los clientes. Probá de nuevo; si sigue fallando, recargá la página.</div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="col-md-7">
+                        <label asp-for="ClienteId" class="form-label">Cliente<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <select asp-for="ClienteId" asp-items="Model.Clientes" class="form-select" required aria-required="true"
+                                aria-describedby="ayuda-cliente">
+                            <option value="">Seleccioná un cliente</option>
+                        </select>
+                        <span asp-validation-for="ClienteId" class="error-campo"></span>
+
+                        @* RF-49: el cliente nuevo se crea solo si el usuario lo pide. Se abre en otra pestaña
+                           para no perder lo cargado, y después se actualiza la lista. *@
+                        <div id="ayuda-cliente" class="form-text">
+                            ¿El cliente todavía no está registrado?
+                            <a asp-controller="Clientes" asp-action="Registrar" target="_blank" rel="noopener noreferrer">Crear nuevo cliente</a>
+                            (se abre en otra pestaña) y después buscalo acá arriba o
+                            <button type="submit" asp-action="ActualizarClientes" formnovalidate
+                                    class="btn btn-link btn-sm p-0 align-baseline">actualizá la lista de clientes</button>.
+                        </div>
+                    </div>
+
+                    <div class="col-md-5">
+                        <label asp-for="TipoProyectoId" class="form-label">Tipo de proyecto<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <select asp-for="TipoProyectoId" asp-items="Model.TiposProyecto" class="form-select" required aria-required="true">
+                            <option value="">Seleccioná un tipo</option>
+                        </select>
+                        <span asp-validation-for="TipoProyectoId" class="error-campo"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="seccion-form">
+                <h2>Responsable y fechas</h2>
+                <p class="descripcion">Quién va a estar a cargo y cuándo se prevé hacer el trabajo.</p>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="ResponsableId" class="form-label">Responsable<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <select asp-for="ResponsableId" asp-items="Model.Responsables" class="form-select" required aria-required="true">
+                            <option value="">Seleccioná un responsable</option>
+                        </select>
+                        <span asp-validation-for="ResponsableId" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaInicio" class="form-label">Fecha de inicio<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <input asp-for="FechaInicio" type="date" class="form-control" required aria-required="true" />
+                        <span asp-validation-for="FechaInicio" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaEstimadaFinalizacion" class="form-label">Fecha estimada de finalización<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <input asp-for="FechaEstimadaFinalizacion" type="date" class="form-control" required aria-required="true" />
+                        <span asp-validation-for="FechaEstimadaFinalizacion" class="error-campo"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-pie d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-outline-secondary" asp-controller="Home" asp-action="Index">Cancelar</a>
+                    <button type="submit" class="btn btn-primary">Crear proyecto</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <aside class="col-xl-4">
+        <div class="panel panel-cuerpo">
+            <h2 class="h6 fw-bold">Antes de crear</h2>
+            <ul class="small text-body-secondary ps-3 mb-0 d-grid gap-2">
+                <li>Solo podés seleccionar clientes y responsables activos.</li>
+                <li>El proyecto comienza en estado Pendiente de inicio.</li>
+                <li>El código interno lo genera el sistema.</li>
+                <li>La fecha estimada de finalización no puede ser anterior a la de inicio.</li>
+                <li>No necesitás tener un presupuesto asociado.</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/buscador-clientes.js" asp-append-version="true"></script>
+}

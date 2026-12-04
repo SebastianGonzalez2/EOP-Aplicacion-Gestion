@@ -307,6 +307,9 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .tabla-compacta tbody td { padding: .55rem .7rem; }
 .seccion-modal { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--eop-borde); }
 .selector-material-zona:empty { display: none; }
+/* Buscador de clientes del formulario de proyectos: con muchos resultados se desplaza la lista
+   y no se estira todo el formulario. */
+.resultados-clientes { max-height: 18rem; overflow-y: auto; }
 
 /* ---------- Pantalla de inicio (Parte C) ---------- */
 .contenido-centrado { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 64px); max-width: none; }
