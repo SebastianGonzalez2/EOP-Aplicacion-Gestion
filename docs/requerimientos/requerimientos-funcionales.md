@@ -1843,6 +1843,8 @@ Tipo de proyecto: selección entre los tipos de proyecto fijos disponibles en la
 Responsable (select cargado con los usuarios activos de la aplicación)
 Fecha de incio y Fecha estimada de finalización.
 
+Al crear un proyecto manualmente, la fecha de inicio y la fecha estimada de finalización son obligatorias. La fecha estimada de finalización deberá ser igual o posterior a la fecha de inicio. Si es anterior, el sistema deberá impedir la creación y mostrar al usuario un mensaje de validación que indique que la fecha estimada de finalización no puede ser anterior a la fecha de inicio.
+
 El Tipo de proyecto deberá seleccionarse entre los tipos de proyecto fijos definidos por la aplicación.
 
 Todo proyecto creado manualmente deberá crearse automáticamente en estado Pendiente de inicio. El estado inicial no deberá ser seleccionado manualmente por el usuario durante la creación del proyecto.
@@ -1915,6 +1917,8 @@ Tipo de proyecto
 Responsable
 Fecha incio
 Fecha estimada de finalizacion
+
+La fecha de inicio y la fecha estimada de finalización son obligatorias. Antes de guardar los cambios, el sistema deberá validar que la fecha estimada de finalización resultante sea igual o posterior a la fecha de inicio resultante, independientemente de si el usuario modifica una o ambas fechas. Si la fecha estimada de finalización es anterior a la fecha de inicio, el sistema deberá impedir que se guarden los cambios y mostrar al usuario un mensaje de validación que indique que la fecha estimada de finalización no puede ser anterior a la fecha de inicio.
 
 El Operador podrá modificar Nombre, Tipo de proyecto, Fecha de inicio y Fecha estimada de finalización únicamente si es Responsable del Proyecto, pero no cambiar al Responsable. Supervisor y Administrador podrán modificar esos datos y cambiar al Responsable de cualquier Proyecto. Un Operador no Responsable no podrá modificar la información general de ese Proyecto. Ningún rol podrá modificar el Cliente una vez creado el Proyecto.
 
@@ -2036,6 +2040,8 @@ Cuando el presupuesto no se encuentre previamente asociado a un proyecto, el sis
 El usuario deberá seleccionar un responsable entre los usuarios activos de la aplicación y el proyecto no podrá crearse sin un responsable asignado. Al crear el Proyecto, ese Responsable se incorporará automáticamente como participante sin una segunda acción y sin duplicarlo conforme a RF-56.
 
 El usuario deberá indicar la fecha de inicio y la fecha estimada de finalización del proyecto.
+
+La fecha estimada de finalización deberá ser igual o posterior a la fecha de inicio del proyecto. Si es anterior, el sistema deberá impedir la creación del proyecto, sin registrar definitivamente la aprobación del presupuesto, y mostrar al usuario un mensaje de validación que indique que la fecha estimada de finalización no puede ser anterior a la fecha de inicio.
 
 La información obtenida del presupuesto deberá mostrarse previamente completada y no deberá requerirse que el usuario vuelva a ingresarla.
 
