@@ -25,6 +25,7 @@ using EOP.Gestion.Core.Interfaces.Cotizaciones;
 using EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
 using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
+using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 namespace EOP.Gestion.Infrastructure;
 
 /// <summary>
@@ -94,6 +95,9 @@ public static class InyeccionDeDependencias
         // Registramos el repositorio de proyectos, que guarda el proyecto
         // y le asigna su código interno.
         services.AddScoped<IRepositorioProyectos, RepositorioProyectos>();
+
+        // Consulta los datos que muestra la ficha de un proyecto.
+        services.AddScoped<ConsultarProyectoDetalle>();
 
         services.AddScoped<ConsultarConceptosPresupuesto>();
 

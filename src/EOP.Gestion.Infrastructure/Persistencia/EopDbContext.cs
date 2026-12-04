@@ -51,6 +51,9 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
 
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
 
+    // Quiénes participan en cada proyecto (S4-T05).
+    public DbSet<ParticipanteProyecto> ParticipantesProyecto => Set<ParticipanteProyecto>();
+
     // Nombre de la secuencia de SQL Server que entrega el correlativo global del código
     // de los presupuestos (el #### de PRES-AAAAMMDD-NOMBRE-####).
     public const string NombreSecuenciaPresupuestos = "SecuenciaPresupuestos";

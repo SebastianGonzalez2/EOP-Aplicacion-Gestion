@@ -12,6 +12,7 @@ using System.Security.Claims;
 using EOP.Gestion.Core.CasosDeUso.Materiales;
 using EOP.Gestion.Infrastructure.Consultas.Proveedores;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
@@ -54,6 +55,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 // Registramos el caso de uso encargado de validar
 // y guardar los presupuestos nuevos.
 builder.Services.AddScoped<RegistrarPresupuesto>();
+
+// Registramos el caso de uso que valida y guarda los proyectos
+// creados manualmente (S4-T05).
+builder.Services.AddScoped<CrearProyecto>();
 builder.Services.AddScoped<AgregarConceptoManual>();
 builder.Services.AddScoped<SeleccionarMaterialDeConcepto>();
 builder.Services.AddScoped<CambiarProveedorDeConcepto>();

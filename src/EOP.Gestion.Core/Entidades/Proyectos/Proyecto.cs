@@ -1,7 +1,7 @@
 namespace EOP.Gestion.Core.Entidades.Proyectos
 {
-    // Un proyecto de EOP (RF-48). Esta clase solo representa los datos generales del alta; los
-    // participantes, el presupuesto asociado y el resto de las secciones de la ficha llegan en
+    // Un proyecto de EOP (RF-48). Esta clase representa los datos generales del alta y sus
+    // participantes; el presupuesto asociado y el resto de las secciones de la ficha llegan en
     // otras tareas.
     public class Proyecto
     {
@@ -37,5 +37,23 @@ namespace EOP.Gestion.Core.Entidades.Proyectos
 
         // Momento en que se creó, en UTC. El AAAAMMDD del código sale de esta fecha.
         public DateTime FechaCreacion { get; set; }
+
+        // Las personas que participan en el proyecto (RF-56).
+        public List<ParticipanteProyecto> Participantes { get; set; } = new();
+
+        // Suma a un usuario como participante. Si ya estaba, no hace nada, así nadie queda
+        // repetido (RF-56).
+        public void IncorporarParticipante(int usuarioId)
+        {
+            foreach (ParticipanteProyecto participante in Participantes)
+            {
+                if (participante.UsuarioId == usuarioId)
+                {
+                    return;
+                }
+            }
+
+            Participantes.Add(new ParticipanteProyecto { UsuarioId = usuarioId });
+        }
     }
 }

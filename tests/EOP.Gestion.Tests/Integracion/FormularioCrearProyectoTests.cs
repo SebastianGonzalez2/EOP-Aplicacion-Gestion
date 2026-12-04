@@ -3,8 +3,11 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Tests.Compartido;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,12 +22,12 @@ using Microsoft.Extensions.Options;
 
 namespace EOP.Gestion.Tests.Integracion;
 
-// S4-T04: formulario de alta manual de proyectos (US-026, RF-48 y RF-49), pedido por HTTP a la app entera.
+// S4-T04 y S4-T05: alta manual de proyectos y ficha básica (US-026, RF-48 y RF-49), pedidas por
+// HTTP a la app entera.
 public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyectoTests.FabricaDePrueba>
 {
     private const string Ruta = "/Proyectos/Crear";
     private const string RutaActualizar = "/Proyectos/ActualizarClientes";
-    private const string AvisoSinGuardado = "El proyecto no se creó.";
     private const string RutaBuscar = "/Proyectos/BuscarClientes";
 
     private readonly FabricaDePrueba _fabrica;
@@ -85,8 +88,6 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         {
             Assert.Matches(PatronDeError(campo), html);
         }
-
-        Assert.DoesNotContain(AvisoSinGuardado, html);
     }
 
     [Fact]
@@ -108,11 +109,12 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
     {
         Dictionary<string, string> datos = DatosCompletos();
         datos[campo] = "9999";
+        int proyectosAntes = _fabrica.ContarProyectos();
 
         string html = await EnviarAsync(Ruta, datos);
 
         Assert.Matches(PatronDeError(campo), html);
-        Assert.DoesNotContain(AvisoSinGuardado, html);
+        Assert.Equal(proyectosAntes, _fabrica.ContarProyectos());
     }
 
     [Fact]
@@ -137,24 +139,111 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
     {
         Dictionary<string, string> datos = DatosCompletos();
         datos["FechaEstimadaFinalizacion"] = finalizacion;
+        int proyectosAntes = _fabrica.ContarProyectos();
 
-        string html = await EnviarAsync(Ruta, datos);
+        HttpResponseMessage respuesta = await PublicarAsync(CrearCliente("Supervisor"), Ruta, datos);
 
-        Assert.Equal(seRechaza, Regex.IsMatch(html, PatronDeError("FechaEstimadaFinalizacion")));
-        Assert.Equal(!seRechaza, WebUtility.HtmlDecode(html).Contains(AvisoSinGuardado));
+        if (seRechaza)
+        {
+            Assert.Matches(PatronDeError("FechaEstimadaFinalizacion"), await LeerHtmlAsync(respuesta));
+            Assert.Equal(proyectosAntes, _fabrica.ContarProyectos());
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+            Assert.Equal(proyectosAntes + 1, _fabrica.ContarProyectos());
+        }
     }
 
-    // Mientras no exista el guardado, un envío correcto tiene que avisarlo y no escribir nada.
-    [Fact]
-    public async Task Enviar_Completo_ConservaLosDatosYAvisaQueNoGuarda()
+    [Theory]
+    [InlineData("Supervisor")]
+    [InlineData("Administrador")]
+    public async Task Enviar_Completo_GuardaYRedirigeALaFichaConElResponsableComoParticipante(string rol)
     {
-        string html = await EnviarAsync(Ruta, DatosCompletos());
+        HttpClient cliente = CrearCliente(rol);
+        Dictionary<string, string> datos = DatosCompletos();
+        // Aunque alguien los mande a mano, el estado y el código los pone el sistema.
+        datos["Estado"] = "4";
+        datos["Codigo"] = "CODIGO-A-MANO";
+        int proyectosAntes = _fabrica.ContarProyectos();
 
-        Assert.Contains(AvisoSinGuardado, WebUtility.HtmlDecode(html));
-        Assert.DoesNotContain("field-validation-error", html);
-        Assert.Contains("value=\"2026-12-10\"", html);
+        HttpResponseMessage respuesta = await PublicarAsync(cliente, Ruta, datos);
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Equal(proyectosAntes + 1, _fabrica.ContarProyectos());
+        Proyecto guardado = _fabrica.ObtenerUltimoProyecto();
+        Assert.Equal($"/Proyectos/Detalle/{guardado.Id}", respuesta.Headers.Location!.OriginalString);
+        Assert.Equal(EstadoProyecto.PendienteDeInicio, guardado.Estado);
+        Assert.Equal(_fabrica.UsuarioActivoId, Assert.Single(guardado.Participantes).UsuarioId);
+
+        string ficha = WebUtility.HtmlDecode(await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location)));
+
+        Assert.StartsWith("PRO-", guardado.Codigo);
+        Assert.Contains($"El proyecto se creó correctamente. Código: {guardado.Codigo}", ficha);
+        foreach (string dato in new[]
+                 {
+                     "Auditoría energética", "Pendiente de inicio", "Cliente activo", ">Obra<", "10/12/2026", "20/01/2027"
+                 })
+        {
+            Assert.Contains(dato, ficha);
+        }
+
+        string participantes = Regex.Match(ficha, "<ul[^>]*data-participantes.*?</ul>", RegexOptions.Singleline).Value;
+        Assert.Single(Regex.Matches(participantes, "<li"));
+        Assert.Contains("Usuario activo", participantes);
+        // Sin un presupuesto enviado no hay medio de comunicación, y no se inventa uno.
+        Assert.DoesNotContain("Medio de comunicación", ficha);
+    }
+
+    [Theory]
+    [InlineData("Operador")]
+    [InlineData("Supervisor")]
+    [InlineData("Administrador")]
+    public async Task Ficha_LaConsultanLosTresRoles(string rol)
+    {
+        await PublicarAsync(CrearCliente("Supervisor"), Ruta, DatosCompletos());
+        int id = _fabrica.ObtenerUltimoProyecto().Id;
+
+        string ficha = await LeerHtmlAsync(await CrearCliente(rol).GetAsync($"/Proyectos/Detalle/{id}"));
+
+        Assert.Contains(_fabrica.ObtenerUltimoProyecto().NumeroCorrelativo.ToString("D4"), ficha);
+    }
+
+    [Fact]
+    public async Task Ficha_DeUnProyectoInexistente_Devuelve404()
+    {
+        HttpResponseMessage respuesta = await CrearCliente("Administrador").GetAsync("/Proyectos/Detalle/999999");
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Operador_ConUnEnvioCompletoNoCreaElProyecto()
+    {
+        int proyectosAntes = _fabrica.ContarProyectos();
+
+        HttpResponseMessage respuesta = await CrearCliente("Operador")
+            .PostAsync(Ruta, new FormUrlEncodedContent(DatosCompletos()));
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.Equal(proyectosAntes, _fabrica.ContarProyectos());
+    }
+
+    [Fact]
+    public async Task Enviar_SiFallaElGuardado_LoInformaYConservaLoCargado()
+    {
+        using var fabricaConFalla = _fabrica.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            servicios => servicios.AddScoped<IRepositorioProyectos, RepositorioQueFalla>()));
+        HttpClient cliente = CrearCliente("Supervisor", fabricaConFalla);
+        int proyectosAntes = _fabrica.ContarProyectos();
+
+        string html = WebUtility.HtmlDecode(await LeerHtmlAsync(await PublicarAsync(cliente, Ruta, DatosCompletos())));
+
+        Assert.Contains("No se pudo crear el proyecto por un error inesperado.", html);
+        Assert.DoesNotContain("detalle interno de la base", html);
+        Assert.Contains("value=\"Auditoría energética\"", html);
         Assert.Contains("value=\"2027-01-20\"", html);
-        Assert.Equal(0, _fabrica.ContarProyectos());
+        Assert.Equal(proyectosAntes, _fabrica.ContarProyectos());
     }
 
     [Fact]
@@ -263,16 +352,19 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         return WebUtility.HtmlDecode(selector.Value);
     }
 
-    private async Task<string> EnviarAsync(string ruta, Dictionary<string, string> datos)
+    private async Task<string> EnviarAsync(string ruta, Dictionary<string, string> datos) =>
+        await LeerHtmlAsync(await PublicarAsync(CrearCliente("Supervisor"), ruta, datos));
+
+    private static async Task<HttpResponseMessage> PublicarAsync(
+        HttpClient cliente, string ruta, Dictionary<string, string> datos)
     {
-        HttpClient cliente = CrearCliente("Supervisor");
         string formulario = await LeerHtmlAsync(await cliente.GetAsync(Ruta));
 
         datos["__RequestVerificationToken"] = Regex.Match(
             formulario,
             "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
 
-        return await LeerHtmlAsync(await cliente.PostAsync(ruta, new FormUrlEncodedContent(datos)));
+        return await cliente.PostAsync(ruta, new FormUrlEncodedContent(datos));
     }
 
     private static async Task<string> LeerHtmlAsync(HttpResponseMessage respuesta)
@@ -282,9 +374,9 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         return await respuesta.Content.ReadAsStringAsync();
     }
 
-    private HttpClient CrearCliente(string rol)
+    private HttpClient CrearCliente(string rol, WebApplicationFactory<Program>? fabrica = null)
     {
-        HttpClient cliente = _fabrica.CreateClient(new WebApplicationFactoryClientOptions
+        HttpClient cliente = (fabrica ?? _fabrica).CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
             BaseAddress = new Uri("https://localhost")
@@ -351,6 +443,13 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
             return contexto.Proyectos.Count();
         }
 
+        public Proyecto ObtenerUltimoProyecto()
+        {
+            using EopDbContext contexto = CrearContexto();
+
+            return contexto.Proyectos.Include(p => p.Participantes).OrderByDescending(p => p.Id).First();
+        }
+
         public int ContarClientes()
         {
             using EopDbContext contexto = CrearContexto();
@@ -381,6 +480,7 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
                 servicios.RemoveAll<DbContextOptions<EopDbContext>>();
                 servicios.RemoveAll<IDbContextOptionsConfiguration<EopDbContext>>();
                 servicios.AddDbContext<EopDbContext>(opciones => opciones.UseSqlite(_conexion));
+                servicios.AddScoped<IRepositorioProyectos, RepositorioProyectosSinSecuencia>();
 
                 servicios.AddAuthentication()
                     .AddScheme<AuthenticationSchemeOptions, EsquemaDePrueba>(EsquemaDePrueba.Nombre, null);
@@ -404,6 +504,12 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
                 _conexion.Dispose();
             }
         }
+    }
+
+    private sealed class RepositorioQueFalla : IRepositorioProyectos
+    {
+        public Task AgregarConCodigoAsignadoAsync(Proyecto proyecto, CancellationToken cancellationToken = default) =>
+            throw new DbUpdateException("detalle interno de la base");
     }
 
     // Login de mentira: autentica cada pedido con el rol que indica un encabezado.

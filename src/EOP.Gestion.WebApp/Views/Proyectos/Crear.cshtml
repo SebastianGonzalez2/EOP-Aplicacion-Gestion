@@ -25,7 +25,7 @@
 
 <div class="row g-4">
     <div class="col-xl-8">
-        <form asp-controller="Proyectos" asp-action="Crear" method="post" class="panel">
+        <form asp-controller="Proyectos" asp-action="Crear" method="post" class="panel" id="formulario-crear-proyecto">
 
             @* Al apretar Enter, el navegador usa el primer botón de envío del formulario. Sin este botón
                oculto, ese primero sería "Actualizar lista de clientes" y no "Crear proyecto". *@
@@ -137,7 +137,7 @@
                 <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
                 <div class="d-flex gap-2">
                     <a class="btn btn-outline-secondary" asp-controller="Home" asp-action="Index">Cancelar</a>
-                    <button type="submit" class="btn btn-primary">Crear proyecto</button>
+                    <button type="submit" class="btn btn-primary" data-boton-crear>Crear proyecto</button>
                 </div>
             </div>
         </form>
@@ -160,4 +160,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/buscador-clientes.js" asp-append-version="true"></script>
+    <script src="~/js/crear-proyecto.js" asp-append-version="true"></script>
 }

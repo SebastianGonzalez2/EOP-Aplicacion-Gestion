@@ -104,6 +104,8 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // RF-49: buscar y recargar los clientes del mismo formulario.
         ["GET Proyectos/BuscarClientes"] = AdministradorOSupervisor,
         ["POST Proyectos/ActualizarClientes"] = AdministradorOSupervisor,
+        // RF-54 y RF-73: los tres roles consultan la ficha de un proyecto.
+        ["GET Proyectos/Detalle"] = "Administrador,Operador,Supervisor",
 
         // US-074: los tres roles pueden consultar proveedores.
         ["GET Proveedores/Index"] = "Administrador,Operador,Supervisor",

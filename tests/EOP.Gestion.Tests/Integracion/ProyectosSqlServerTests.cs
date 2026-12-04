@@ -1,10 +1,15 @@
+using EOP.Gestion.Core.CasosDeUso.Proyectos;
+using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
+using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Usuarios;
 using EOP.Gestion.Tests.Compartido;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -258,6 +263,59 @@ public class ProyectosSqlServerTests : IAsyncLifetime
     public async Task CorrelativoFueraDeCuatroCifras_LoRechazaLaBase(int correlativo)
     {
         await ComprobarQueLaBaseRechazaAsync(CrearProyectoConCodigo(correlativo: correlativo), "CK_Proyectos_CorrelativoDeCuatroCifras");
+    }
+
+    [FactConSqlServer]
+    public async Task CrearProyecto_GuardaElProyectoYAlResponsableComoParticipante_YLaFichaLosConsulta()
+    {
+        Proyecto proyecto = CrearProyecto();
+        using (EopDbContext contexto = CrearContexto())
+        {
+            var casoDeUso = new CrearProyecto(
+                new RepositorioProyectos(contexto),
+                new ConsultaReferenciasPresupuesto(contexto),
+                new RepositorioUsuarios(contexto),
+                TimeProvider.System);
+
+            Assert.Empty(await casoDeUso.EjecutarAsync(proyecto));
+        }
+
+        using EopDbContext contextoDeLectura = CrearContexto();
+        ParticipanteProyecto participante = await contextoDeLectura.ParticipantesProyecto.SingleAsync();
+        ProyectoDetalleDto ficha = (await new ConsultarProyectoDetalle(contextoDeLectura).EjecutarAsync(proyecto.Id))!;
+
+        Assert.Equal((proyecto.Id, _responsableId), (participante.ProyectoId, participante.UsuarioId));
+        Assert.Equal(proyecto.Codigo, ficha.Codigo);
+        Assert.Equal("Cliente de prueba", ficha.NombreCliente);
+        Assert.Equal("Tipo de prueba", ficha.NombreTipoProyecto);
+        Assert.Equal("Ana Pereira", ficha.NombreResponsable);
+        Assert.Equal(["Ana Pereira"], ficha.NombresParticipantes);
+    }
+
+    [FactConSqlServer]
+    public async Task SiFallaElGuardadoDeUnParticipante_TampocoQuedaElProyecto()
+    {
+        Proyecto proyecto = CrearProyecto();
+        proyecto.IncorporarParticipante(999_999);
+
+        DbUpdateException excepcion = await Assert.ThrowsAsync<DbUpdateException>(() => AgregarConContextoNuevoAsync(proyecto));
+
+        Assert.Contains("FK_ParticipantesProyecto_Usuarios", excepcion.GetBaseException().Message);
+        Assert.Equal(0, await ContarAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task ParticipanteRepetido_LoRechazaLaClavePrimaria()
+    {
+        Proyecto proyecto = CrearProyecto();
+        proyecto.IncorporarParticipante(_responsableId);
+        await AgregarConContextoNuevoAsync(proyecto);
+
+        using EopDbContext contexto = CrearContexto();
+        contexto.ParticipantesProyecto.Add(new ParticipanteProyecto { ProyectoId = proyecto.Id, UsuarioId = _responsableId });
+        DbUpdateException excepcion = await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync());
+
+        Assert.Contains("PK_ParticipantesProyecto", excepcion.GetBaseException().Message);
     }
 
     [Fact]

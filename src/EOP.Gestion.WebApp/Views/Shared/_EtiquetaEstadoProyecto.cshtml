@@ -1,0 +1,49 @@
+@using EOP.Gestion.Core.Entidades.Proyectos
+@model EstadoProyecto
+
+@*
+    Etiqueta del estado de un proyecto (docs/diseno-visual/diseno-visual.md, sección 15).
+    La traducción estado → nombre y tono está solo acá, para no repetirla en cada pantalla.
+
+    Uso: <partial name="_EtiquetaEstadoProyecto" model="estado" />
+*@
+
+@{
+    string nombreEstado;
+    string claseEstado;
+
+    switch (Model)
+    {
+        case EstadoProyecto.PendienteDeInicio:
+            nombreEstado = "Pendiente de inicio";
+            claseEstado = "estado-atencion";
+            break;
+
+        case EstadoProyecto.EnEjecucion:
+            nombreEstado = "En ejecución";
+            claseEstado = "estado-exito";
+            break;
+
+        case EstadoProyecto.EnPausa:
+            nombreEstado = "En pausa";
+            claseEstado = "estado-neutro";
+            break;
+
+        case EstadoProyecto.Finalizado:
+            nombreEstado = "Finalizado";
+            claseEstado = "estado-cerrado";
+            break;
+
+        case EstadoProyecto.Cancelado:
+            nombreEstado = "Cancelado";
+            claseEstado = "estado-negativo";
+            break;
+
+        default:
+            nombreEstado = "Estado desconocido";
+            claseEstado = "estado-neutro";
+            break;
+    }
+}
+
+<span class="estado @claseEstado fs-6 px-3 py-2">@nombreEstado</span>

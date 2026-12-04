@@ -290,8 +290,8 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 /* ---------- Pantalla del presupuesto (UI-presupuestos) ----------
    Solo combinaciones de tokens ya aprobados: paneles (11), ficha (datos generales), tablas (13)
    y sin resultados (17). */
-.encabezado-presupuesto { min-width: 0; }
-.encabezado-presupuesto h1 { overflow-wrap: anywhere; }
+.encabezado-presupuesto, .encabezado-ficha { min-width: 0; }
+.encabezado-presupuesto h1, .encabezado-ficha h1 { overflow-wrap: anywhere; }
 /* Información general compacta: en pantallas anchas los datos van en una fila; en un celular
    se acomodan de a dos (o de a uno si no entran). Sin bordes verticales para que no queden
    cortados cuando la grilla pasa a otra fila. */
