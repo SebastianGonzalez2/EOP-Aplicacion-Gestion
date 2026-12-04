@@ -23,6 +23,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using EOP.Gestion.Core.Interfaces.Cotizaciones;
 using EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
+using EOP.Gestion.Core.Interfaces.Proyectos;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
 namespace EOP.Gestion.Infrastructure;
 
 /// <summary>
@@ -88,6 +90,10 @@ public static class InyeccionDeDependencias
         // y le asigna su código interno.
         services.AddScoped<IRepositorioPresupuestos, RepositorioPresupuestos>();
         services.AddScoped<IRepositorioConceptosPresupuesto, RepositorioConceptosPresupuesto>();
+
+        // Registramos el repositorio de proyectos, que guarda el proyecto
+        // y le asigna su código interno.
+        services.AddScoped<IRepositorioProyectos, RepositorioProyectos>();
 
         services.AddScoped<ConsultarConceptosPresupuesto>();
 

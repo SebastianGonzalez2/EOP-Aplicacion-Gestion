@@ -1,0 +1,303 @@
+using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
+using EOP.Gestion.Tests.Compartido;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace EOP.Gestion.Tests.Integracion;
+
+// S4-T03: la entidad Proyecto, su código interno y su correlativo global contra un SQL Server real.
+// Las restricciones se prueban guardando directo con el contexto para verificar la defensa de la base.
+public class ProyectosSqlServerTests : IAsyncLifetime
+{
+    private readonly string _cadenaConexion = ServidorSqlDePrueba.CrearCadenaParaBaseNueva();
+
+    private int _clienteId;
+    private int _responsableId;
+    private int _tipoProyectoId;
+
+    public async Task InitializeAsync()
+    {
+        if (!ServidorSqlDePrueba.EstaDisponible)
+        {
+            return;
+        }
+
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Database.MigrateAsync();
+
+        var cliente = new Cliente
+        {
+            Nombre = "Cliente de prueba",
+            Rut = "215521750017",
+            CorreoContacto = "cliente@ejemplo.com",
+            NumeroWhatsApp = "+59899123456"
+        };
+        var responsable = new Usuario
+        {
+            NombreCompleto = "Ana Pereira",
+            CorreoCorporativo = "ana@eop.com.uy",
+            Rol = RolUsuario.Operador,
+            Activo = true
+        };
+        var tipoProyecto = new TipoProyecto { Nombre = "Tipo de prueba" };
+
+        contexto.AddRange(cliente, responsable, tipoProyecto);
+        await contexto.SaveChangesAsync();
+
+        _clienteId = cliente.Id;
+        _responsableId = responsable.Id;
+        _tipoProyectoId = tipoProyecto.Id;
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (!ServidorSqlDePrueba.EstaDisponible)
+        {
+            return;
+        }
+
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Database.EnsureDeletedAsync();
+    }
+
+    private EopDbContext CrearContexto() =>
+        new(new DbContextOptionsBuilder<EopDbContext>().UseSqlServer(_cadenaConexion).Options);
+
+    private Proyecto CrearProyecto(string nombre = "Instalación solar") => new()
+    {
+        Nombre = nombre,
+        ClienteId = _clienteId,
+        TipoProyectoId = _tipoProyectoId,
+        ResponsableId = _responsableId,
+        FechaInicio = new DateOnly(2026, 12, 14),
+        FechaEstimadaFinalizacion = new DateOnly(2027, 2, 12),
+        FechaCreacion = new DateTime(2026, 12, 7, 15, 30, 0)
+    };
+
+    // Un proyecto con código y correlativo ya puestos, para guardar directo sin pasar por el repositorio.
+    private Proyecto CrearProyectoConCodigo(string codigo = "PRO-20261207-OBRA-0001", int correlativo = 1)
+    {
+        Proyecto proyecto = CrearProyecto("Obra");
+        proyecto.Codigo = codigo;
+        proyecto.NumeroCorrelativo = correlativo;
+
+        return proyecto;
+    }
+
+    private async Task<Proyecto> AgregarConContextoNuevoAsync(Proyecto proyecto)
+    {
+        using EopDbContext contexto = CrearContexto();
+        await new RepositorioProyectos(contexto).AgregarConCodigoAsignadoAsync(proyecto);
+
+        return proyecto;
+    }
+
+    private async Task GuardarDirectoAsync(Proyecto proyecto)
+    {
+        using EopDbContext contexto = CrearContexto();
+        contexto.Proyectos.Add(proyecto);
+        await contexto.SaveChangesAsync();
+    }
+
+    private async Task<int> ContarAsync()
+    {
+        using EopDbContext contexto = CrearContexto();
+        return await contexto.Proyectos.CountAsync();
+    }
+
+    private async Task ComprobarQueLaBaseRechazaAsync(Proyecto proyecto, string motivoEsperado)
+    {
+        DbUpdateException excepcion = await Assert.ThrowsAsync<DbUpdateException>(() => GuardarDirectoAsync(proyecto));
+
+        Assert.Contains(motivoEsperado, excepcion.GetBaseException().Message);
+    }
+
+    [FactConSqlServer]
+    public async Task ProyectoValido_SeGuardaPendienteDeInicioConSuCodigoYSusDatos()
+    {
+        Proyecto guardado = await AgregarConContextoNuevoAsync(CrearProyecto());
+
+        using EopDbContext contexto = CrearContexto();
+        Proyecto leido = await contexto.Proyectos.SingleAsync();
+
+        Assert.Equal(guardado.Id, leido.Id);
+        Assert.Equal("PRO-20261207-INSTALACIÓN SOLAR-0001", leido.Codigo);
+        Assert.Equal(1, leido.NumeroCorrelativo);
+        Assert.Equal(EstadoProyecto.PendienteDeInicio, leido.Estado);
+        Assert.Equal(_clienteId, leido.ClienteId);
+        Assert.Equal(_tipoProyectoId, leido.TipoProyectoId);
+        Assert.Equal(_responsableId, leido.ResponsableId);
+        Assert.Equal(new DateOnly(2026, 12, 14), leido.FechaInicio);
+        Assert.Equal(new DateOnly(2027, 2, 12), leido.FechaEstimadaFinalizacion);
+        Assert.Equal(new DateTime(2026, 12, 7, 15, 30, 0), leido.FechaCreacion);
+    }
+
+    [FactConSqlServer]
+    public async Task ElCorrelativoEsGlobal_YNoSeReiniciaPorFechaNiNombre()
+    {
+        Proyecto primero = await AgregarConContextoNuevoAsync(CrearProyecto("Obra norte"));
+        Proyecto segundo = CrearProyecto("Obra sur");
+        segundo.FechaCreacion = new DateTime(2027, 1, 2, 12, 0, 0);
+        await AgregarConContextoNuevoAsync(segundo);
+
+        Assert.Equal([1, 2], [primero.NumeroCorrelativo, segundo.NumeroCorrelativo]);
+        Assert.Equal("PRO-20270102-OBRA SUR-0002", segundo.Codigo);
+    }
+
+    [FactConSqlServer]
+    public async Task ElCorrelativoDeProyectos_EsIndependienteDelDePresupuestos()
+    {
+        var presupuesto = new Presupuesto
+        {
+            NombreProyecto = "Obra",
+            ClienteId = _clienteId,
+            TipoProyectoId = _tipoProyectoId,
+            ResponsableId = _responsableId,
+            PlazoVigenciaDias = 30,
+            FechaCreacion = new DateTime(2026, 12, 7, 15, 30, 0)
+        };
+        using (EopDbContext contexto = CrearContexto())
+        {
+            await new RepositorioPresupuestos(contexto).AgregarConCodigoAsignadoAsync(presupuesto);
+        }
+
+        Proyecto proyecto = await AgregarConContextoNuevoAsync(CrearProyecto());
+
+        Assert.Equal(1, presupuesto.NumeroCorrelativo);
+        Assert.Equal(1, proyecto.NumeroCorrelativo);
+    }
+
+    [FactConSqlServer]
+    public async Task ElCodigoNoCambiaAlModificarDespuesElProyecto()
+    {
+        Proyecto guardado = await AgregarConContextoNuevoAsync(CrearProyecto("Nombre original"));
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Proyecto leido = await contexto.Proyectos.SingleAsync();
+            leido.Nombre = "Nombre modificado";
+            await contexto.SaveChangesAsync();
+        }
+
+        using EopDbContext contextoDeLectura = CrearContexto();
+        Assert.Equal(guardado.Codigo, (await contextoDeLectura.Proyectos.SingleAsync()).Codigo);
+    }
+
+    [FactConSqlServer]
+    public async Task MuchasAltasSimultaneas_RecibenCorrelativosTodosDistintos()
+    {
+        const int cantidadDeAltas = 25;
+
+        Proyecto[] guardados = await Task.WhenAll(Enumerable.Range(0, cantidadDeAltas)
+            .Select(_ => Task.Run(() => AgregarConContextoNuevoAsync(CrearProyecto("Misma obra")))));
+
+        Assert.Equal(Enumerable.Range(1, cantidadDeAltas), guardados.Select(p => p.NumeroCorrelativo).Order());
+        Assert.Equal(cantidadDeAltas, guardados.Select(p => p.Codigo).Distinct().Count());
+    }
+
+    [FactConSqlServer]
+    public async Task DespuesDel9999_LaSecuenciaSeAgotaYNoSeGuardaNada()
+    {
+        using (EopDbContext contexto = CrearContexto())
+        {
+            await contexto.Database.ExecuteSqlRawAsync($"ALTER SEQUENCE [{EopDbContext.NombreSecuenciaProyectos}] RESTART WITH 9999");
+        }
+
+        Proyecto ultimo = await AgregarConContextoNuevoAsync(CrearProyecto());
+        SqlException excepcion = await Assert.ThrowsAsync<SqlException>(() => AgregarConContextoNuevoAsync(CrearProyecto()));
+
+        Assert.EndsWith("-9999", ultimo.Codigo);
+        Assert.Contains(EopDbContext.NombreSecuenciaProyectos, excepcion.Message);
+        Assert.Equal(1, await ContarAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task NombreDe200Caracteres_EntraEnLaColumnaYEnElCodigo()
+    {
+        Proyecto guardado = await AgregarConContextoNuevoAsync(CrearProyecto(new string('a', 200)));
+
+        Assert.Equal(218, guardado.Codigo.Length);
+    }
+
+    [FactConSqlServer]
+    public async Task CodigoRepetido_LoRechazaElIndiceUnico()
+    {
+        await GuardarDirectoAsync(CrearProyectoConCodigo(correlativo: 1));
+
+        await ComprobarQueLaBaseRechazaAsync(CrearProyectoConCodigo(correlativo: 2), "IX_Proyectos_Codigo");
+    }
+
+    [FactConSqlServer]
+    public async Task CorrelativoRepetido_LoRechazaElIndiceUnico()
+    {
+        await GuardarDirectoAsync(CrearProyectoConCodigo());
+
+        await ComprobarQueLaBaseRechazaAsync(CrearProyectoConCodigo("PRO-20261208-OTRA-0001"), "IX_Proyectos_NumeroCorrelativo");
+    }
+
+    [TheoryConSqlServer]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task EstadoQueNoEsUnoDeLosCinco_LoRechazaLaBase(int estado)
+    {
+        Proyecto proyecto = CrearProyectoConCodigo();
+        proyecto.Estado = (EstadoProyecto)estado;
+
+        await ComprobarQueLaBaseRechazaAsync(proyecto, "CK_Proyectos_EstadoValido");
+    }
+
+    [TheoryConSqlServer]
+    [InlineData(0)]
+    [InlineData(10000)]
+    public async Task CorrelativoFueraDeCuatroCifras_LoRechazaLaBase(int correlativo)
+    {
+        await ComprobarQueLaBaseRechazaAsync(CrearProyectoConCodigo(correlativo: correlativo), "CK_Proyectos_CorrelativoDeCuatroCifras");
+    }
+
+    [Fact]
+    public void EstadosDeProyecto_SonExactamenteLosCinco() =>
+        Assert.Equal([1, 2, 3, 4, 5], Enum.GetValues<EstadoProyecto>().Select(e => (int)e));
+
+    [TheoryConSqlServer]
+    [InlineData("   ", "PRO-20261207-OBRA-0001", "CK_Proyectos_NombreNoVacio")]
+    [InlineData("Obra", "   ", "CK_Proyectos_CodigoNoVacio")]
+    public async Task TextosEnBlanco_LosRechazaLaBase(string nombre, string codigo, string restriccion)
+    {
+        Proyecto proyecto = CrearProyectoConCodigo(codigo);
+        proyecto.Nombre = nombre;
+
+        await ComprobarQueLaBaseRechazaAsync(proyecto, restriccion);
+    }
+
+    [TheoryConSqlServer]
+    [InlineData("cliente")]
+    [InlineData("tipo")]
+    [InlineData("responsable")]
+    public async Task RelacionConUnRegistroInexistente_LoRechazaLaClaveForanea(string relacion)
+    {
+        Proyecto proyecto = CrearProyecto();
+        if (relacion == "cliente")
+        {
+            proyecto.ClienteId = 999_999;
+        }
+        else if (relacion == "tipo")
+        {
+            proyecto.TipoProyectoId = 999_999;
+        }
+        else
+        {
+            proyecto.ResponsableId = 999_999;
+        }
+
+        DbUpdateException excepcion = await Assert.ThrowsAsync<DbUpdateException>(() => AgregarConContextoNuevoAsync(proyecto));
+
+        Assert.Contains("FK_Proyectos_", excepcion.GetBaseException().Message);
+        Assert.Equal(0, await ContarAsync());
+    }
+}
