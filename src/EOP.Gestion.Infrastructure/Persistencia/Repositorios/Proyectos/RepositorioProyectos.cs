@@ -27,6 +27,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos
                 proyecto.Nombre,
                 correlativo);
 
+            // Add marca como nuevos el proyecto y también sus participantes. SaveChanges guarda
+            // todo dentro de una misma transacción: o entra completo o no entra nada.
             _context.Proyectos.Add(proyecto);
             await _context.SaveChangesAsync(cancellationToken);
         }

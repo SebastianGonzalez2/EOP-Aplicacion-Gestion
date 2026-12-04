@@ -550,6 +550,21 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proyectos.ParticipanteProyecto", b =>
+                {
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ProyectoId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ParticipantesProyecto", (string)null);
+                });
+
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", b =>
                 {
                     b.Property<int>("Id")
@@ -754,6 +769,21 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proyectos.ParticipanteProyecto", b =>
+                {
+                    b.HasOne("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", null)
+                        .WithMany("Participantes")
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EOP.Gestion.Core.Entidades.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", b =>
                 {
                     b.HasOne("EOP.Gestion.Core.Entidades.Clientes.Cliente", null)
@@ -778,6 +808,11 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proveedores.Proveedor", b =>
                 {
                     b.Navigation("CuentasBancarias");
+                });
+
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", b =>
+                {
+                    b.Navigation("Participantes");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,71 @@
+@using EOP.Gestion.Core.Comun
+@model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
+
+@{
+    ViewData["Title"] = Model.Nombre;
+}
+
+@* Ficha básica de un proyecto (US-026), con el encabezado y los datos generales de la guía de
+   diseño. Las secciones de la ficha completa (resumen, documentos, facturas, etc.) son de US-028.
+   El medio de comunicación no se muestra: sale del envío de un presupuesto asociado y, si no
+   hubo envío, el dato directamente se omite (sección 17.2 de la guía). *@
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Inicio</a></li>
+        <li class="breadcrumb-item active text-break" aria-current="page">@Model.Nombre</li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div class="encabezado-ficha">
+        <h1>@Model.Nombre</h1>
+        <p class="text-break">@Model.Codigo</p>
+    </div>
+    <partial name="_EtiquetaEstadoProyecto" model="Model.Estado" />
+</div>
+
+<partial name="_Mensajes" />
+
+<section class="panel mb-4" aria-labelledby="titulo-informacion-general">
+    <h2 id="titulo-informacion-general" class="visually-hidden">Información general</h2>
+    <dl class="datos-generales datos-compactos mb-0">
+        <div class="dato">
+            <dt>Cliente</dt>
+            <dd>@Model.NombreCliente</dd>
+        </div>
+        <div class="dato">
+            <dt>Tipo de proyecto</dt>
+            <dd>@Model.NombreTipoProyecto</dd>
+        </div>
+        <div class="dato">
+            <dt>Responsable</dt>
+            <dd>@Model.NombreResponsable</dd>
+        </div>
+        <div class="dato">
+            <dt>Fecha de creación</dt>
+            <dd class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(Model.FechaCreacion).ToString("dd/MM/yyyy")</dd>
+        </div>
+        <div class="dato">
+            <dt>Fecha de inicio</dt>
+            <dd class="num">@Model.FechaInicio.ToString("dd/MM/yyyy")</dd>
+        </div>
+        <div class="dato">
+            <dt>Fecha estimada de finalización</dt>
+            <dd class="num">@Model.FechaEstimadaFinalizacion.ToString("dd/MM/yyyy")</dd>
+        </div>
+    </dl>
+</section>
+
+@* Solo consulta: agregar y quitar participantes es US-031. *@
+<section class="panel" aria-labelledby="titulo-participantes">
+    <div class="panel-encabezado">
+        <h2 id="titulo-participantes">Participantes</h2>
+    </div>
+    <ul class="list-unstyled mb-0 panel-cuerpo d-grid gap-2" data-participantes>
+        @foreach (string nombreParticipante in Model.NombresParticipantes)
+        {
+            <li class="text-break">@nombreParticipante</li>
+        }
+    </ul>
+</section>

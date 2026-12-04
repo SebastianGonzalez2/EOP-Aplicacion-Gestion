@@ -50,6 +50,21 @@ public class ConfiguracionProyectosTests
     }
 
     [Fact]
+    public void Participante_SeIdentificaPorProyectoYUsuario_YNoPermiteBorrarAlUsuario()
+    {
+        IEntityType participante = CrearModelo().FindEntityType(typeof(ParticipanteProyecto))!;
+
+        Assert.Equal(
+            [nameof(ParticipanteProyecto.ProyectoId), nameof(ParticipanteProyecto.UsuarioId)],
+            participante.FindPrimaryKey()!.Properties.Select(p => p.Name));
+        Assert.Equal(
+            [("Proyectos", DeleteBehavior.Cascade), ("Usuarios", DeleteBehavior.Restrict)],
+            participante.GetForeignKeys()
+                .Select(fk => (fk.PrincipalEntityType.GetTableName()!, fk.DeleteBehavior))
+                .OrderBy(fk => fk.Item1));
+    }
+
+    [Fact]
     public void SecuenciaDeProyectos_ArrancaEn1_LlegaA9999_YNoEsCiclica()
     {
         ISequence secuencia = CrearModelo().FindSequence(EopDbContext.NombreSecuenciaProyectos)!;

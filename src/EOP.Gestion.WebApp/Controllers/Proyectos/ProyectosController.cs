@@ -1,7 +1,10 @@
+using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.DTOs.Clientes;
-using EOP.Gestion.Core.ServiciosDominio.Proyectos;
+using EOP.Gestion.Core.DTOs.Proyectos;
+using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
+using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Usuarios;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
@@ -18,15 +21,24 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarClientes _consultarClientes;
         private readonly ConsultarTiposProyectoParaSeleccion _consultarTiposProyecto;
         private readonly ConsultarUsuarios _consultarUsuarios;
+        private readonly CrearProyecto _crearProyecto;
+        private readonly ConsultarProyectoDetalle _consultarProyectoDetalle;
+        private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
             ConsultarClientes consultarClientes,
             ConsultarTiposProyectoParaSeleccion consultarTiposProyecto,
-            ConsultarUsuarios consultarUsuarios)
+            ConsultarUsuarios consultarUsuarios,
+            CrearProyecto crearProyecto,
+            ConsultarProyectoDetalle consultarProyectoDetalle,
+            ILogger<ProyectosController> logger)
         {
             _consultarClientes = consultarClientes;
             _consultarTiposProyecto = consultarTiposProyecto;
             _consultarUsuarios = consultarUsuarios;
+            _crearProyecto = crearProyecto;
+            _consultarProyectoDetalle = consultarProyectoDetalle;
+            _logger = logger;
         }
 
         // GET: /Proyectos/Crear
@@ -44,8 +56,7 @@ namespace EOP.Gestion.WebApp.Controllers
         }
 
         // POST: /Proyectos/Crear
-        // Valida en el servidor los datos del formulario. Por ahora NO guarda el proyecto:
-        // el guardado todavía no está implementado y por eso lo avisamos en la pantalla.
+        // Crea el proyecto (US-026) y, si sale bien, lleva a su ficha.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Supervisor,Administrador")]
@@ -54,18 +65,81 @@ namespace EOP.Gestion.WebApp.Controllers
             // Las opciones no viajan en el POST, así que las cargamos de nuevo.
             await CargarOpciones(modelo, HttpContext.RequestAborted);
 
-            ValidarOpcionesElegidas(modelo);
-            ValidarFechas(modelo);
-
+            // Primero las validaciones del ViewModel: si faltan datos, no hay nada para crear.
             if (!ModelState.IsValid)
             {
                 return View(modelo);
             }
 
-            TempData["MensajeAdvertencia"] =
-                "Los datos están completos, pero el guardado de proyectos todavía no está disponible. El proyecto no se creó.";
+            // El código, el estado, la fecha de creación y los participantes los pone el sistema.
+            Proyecto proyecto = new Proyecto
+            {
+                Nombre = modelo.Nombre,
+                ClienteId = modelo.ClienteId!.Value,
+                TipoProyectoId = modelo.TipoProyectoId!.Value,
+                ResponsableId = modelo.ResponsableId!.Value,
+                FechaInicio = modelo.FechaInicio!.Value,
+                FechaEstimadaFinalizacion = modelo.FechaEstimadaFinalizacion!.Value
+            };
 
-            return View(modelo);
+            List<ErrorProyectoDto> errores;
+
+            try
+            {
+                errores = await _crearProyecto.EjecutarAsync(proyecto, HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: registramos solo el tipo de error, porque el mensaje de la base
+                // puede traer datos cargados por el usuario.
+                _logger.LogError(
+                    "No se pudo crear un proyecto. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                // Volvemos al formulario con lo cargado, para que se pueda reintentar.
+                TempData["MensajeError"] =
+                    "No se pudo crear el proyecto por un error inesperado. Tus datos se conservaron para que puedas reintentar.";
+
+                return View(modelo);
+            }
+
+            if (errores.Count > 0)
+            {
+                // Cada error ya dice a qué campo corresponde, así aparece al lado de ese campo.
+                foreach (ErrorProyectoDto error in errores)
+                {
+                    ModelState.AddModelError(error.Campo, error.Mensaje);
+                }
+
+                return View(modelo);
+            }
+
+            TempData["MensajeExito"] = "El proyecto se creó correctamente. Código: " + proyecto.Codigo;
+
+            // Redirigimos en lugar de devolver la vista: si el usuario recarga la ficha,
+            // no se vuelve a enviar el formulario ni se crea otro proyecto.
+            return RedirectToAction(nameof(Detalle), new { id = proyecto.Id });
+        }
+
+        // GET: /Proyectos/Detalle/5
+        // Ficha básica de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        public async Task<IActionResult> Detalle(int id)
+        {
+            ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
+
+            if (proyecto == null)
+            {
+                return NotFound();
+            }
+
+            return View(proyecto);
         }
 
         // GET: /Proyectos/BuscarClientes?busqueda=texto
@@ -126,61 +200,6 @@ namespace EOP.Gestion.WebApp.Controllers
                     modelo.Responsables.Add(new SelectListItem(usuario.NombreCompleto, usuario.Id.ToString()));
                 }
             }
-        }
-
-        // El navegador solo deja elegir lo que está en las listas, pero cualquiera puede mandar
-        // otro Id a mano. Por eso comprobamos en el servidor que lo elegido sea una opción válida
-        // (por ejemplo, que no sea un cliente inactivo o un usuario dado de baja).
-        private void ValidarOpcionesElegidas(CrearProyectoViewModel modelo)
-        {
-            if (modelo.ClienteId.HasValue && !EstaEntreLasOpciones(modelo.Clientes, modelo.ClienteId.Value))
-            {
-                ModelState.AddModelError(nameof(modelo.ClienteId), "El cliente seleccionado no existe o está inactivo.");
-            }
-
-            if (modelo.TipoProyectoId.HasValue && !EstaEntreLasOpciones(modelo.TiposProyecto, modelo.TipoProyectoId.Value))
-            {
-                ModelState.AddModelError(nameof(modelo.TipoProyectoId), "El tipo de proyecto seleccionado no existe.");
-            }
-
-            if (modelo.ResponsableId.HasValue && !EstaEntreLasOpciones(modelo.Responsables, modelo.ResponsableId.Value))
-            {
-                ModelState.AddModelError(nameof(modelo.ResponsableId), "El responsable seleccionado no existe o está inactivo.");
-            }
-        }
-
-        // Solo podemos comparar las fechas si se completaron las dos. Si falta alguna,
-        // el ViewModel ya muestra el mensaje de campo obligatorio.
-        private void ValidarFechas(CrearProyectoViewModel modelo)
-        {
-            if (modelo.FechaInicio.HasValue && modelo.FechaEstimadaFinalizacion.HasValue)
-            {
-                bool terminaAntesDeEmpezar = ValidadorFechasProyecto.FinalizacionEsAnteriorAlInicio(
-                    modelo.FechaInicio.Value,
-                    modelo.FechaEstimadaFinalizacion.Value);
-
-                if (terminaAntesDeEmpezar)
-                {
-                    ModelState.AddModelError(
-                        nameof(modelo.FechaEstimadaFinalizacion),
-                        ValidadorFechasProyecto.MensajeFinalizacionAnteriorAlInicio);
-                }
-            }
-        }
-
-        private static bool EstaEntreLasOpciones(List<SelectListItem> opciones, int idElegido)
-        {
-            string valorBuscado = idElegido.ToString();
-
-            foreach (SelectListItem opcion in opciones)
-            {
-                if (opcion.Value == valorBuscado)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

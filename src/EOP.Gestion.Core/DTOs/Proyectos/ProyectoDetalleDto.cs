@@ -1,0 +1,31 @@
+using EOP.Gestion.Core.Entidades.Proyectos;
+
+namespace EOP.Gestion.Core.DTOs.Proyectos
+{
+    // Contiene los datos que muestra la ficha básica de un proyecto.
+    public class ProyectoDetalleDto
+    {
+        public int Id { get; set; }
+
+        public string Codigo { get; set; } = string.Empty;
+
+        public string Nombre { get; set; } = string.Empty;
+
+        public string NombreCliente { get; set; } = string.Empty;
+
+        public string NombreTipoProyecto { get; set; } = string.Empty;
+
+        public string NombreResponsable { get; set; } = string.Empty;
+
+        public EstadoProyecto Estado { get; set; }
+
+        // Está en UTC; la vista la pasa a hora de Uruguay.
+        public DateTime FechaCreacion { get; set; }
+
+        public DateOnly FechaInicio { get; set; }
+
+        public DateOnly FechaEstimadaFinalizacion { get; set; }
+
+        public List<string> NombresParticipantes { get; set; } = new();
+    }
+}
