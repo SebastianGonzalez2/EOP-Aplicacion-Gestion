@@ -513,7 +513,7 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
     }
 
     // Login de mentira: autentica cada pedido con el rol que indica un encabezado.
-    private sealed class EsquemaDePrueba(
+    internal sealed class EsquemaDePrueba(
         IOptionsMonitor<AuthenticationSchemeOptions> opciones,
         ILoggerFactory logger,
         UrlEncoder codificador)

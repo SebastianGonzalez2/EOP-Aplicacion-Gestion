@@ -14,10 +14,12 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 namespace EOP.Gestion.WebApp.Controllers
 {
     // Para entrar a la sección Proyectos hay que tener sesión. Los roles se piden en cada acción,
-    // porque más adelante el Operador también va a usar esta sección para consultar (US-025).
+    // porque el alta es solo para Supervisor y Administrador, pero el Operador también usa esta
+    // sección para consultar (US-025).
     [Authorize]
     public class ProyectosController : Controller
     {
+        private readonly ConsultarProyectos _consultarProyectos;
         private readonly ConsultarClientes _consultarClientes;
         private readonly ConsultarTiposProyectoParaSeleccion _consultarTiposProyecto;
         private readonly ConsultarUsuarios _consultarUsuarios;
@@ -26,6 +28,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
+            ConsultarProyectos consultarProyectos,
             ConsultarClientes consultarClientes,
             ConsultarTiposProyectoParaSeleccion consultarTiposProyecto,
             ConsultarUsuarios consultarUsuarios,
@@ -33,12 +36,24 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarProyectoDetalle consultarProyectoDetalle,
             ILogger<ProyectosController> logger)
         {
+            _consultarProyectos = consultarProyectos;
             _consultarClientes = consultarClientes;
             _consultarTiposProyecto = consultarTiposProyecto;
             _consultarUsuarios = consultarUsuarios;
             _crearProyecto = crearProyecto;
             _consultarProyectoDetalle = consultarProyectoDetalle;
             _logger = logger;
+        }
+
+        // GET: /Proyectos
+        // Listado general de proyectos (US-025). RF-73: lo pueden consultar los tres roles.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        public async Task<IActionResult> Index()
+        {
+            List<ProyectoListadoDto> proyectos = await _consultarProyectos.EjecutarAsync(HttpContext.RequestAborted);
+
+            return View(proyectos);
         }
 
         // GET: /Proyectos/Crear

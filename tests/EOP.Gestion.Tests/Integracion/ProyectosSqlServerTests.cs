@@ -293,6 +293,28 @@ public class ProyectosSqlServerTests : IAsyncLifetime
     }
 
     [FactConSqlServer]
+    public async Task Listado_TraeLosSieteDatosDeCadaProyectoConLosMasRecientesPrimero()
+    {
+        Proyecto anterior = await AgregarConContextoNuevoAsync(CrearProyecto("Obra anterior"));
+        Proyecto reciente = CrearProyecto("Obra reciente");
+        reciente.FechaCreacion = anterior.FechaCreacion.AddDays(1);
+        reciente.Estado = EstadoProyecto.Cancelado;
+        await AgregarConContextoNuevoAsync(reciente);
+
+        using EopDbContext contexto = CrearContexto();
+        List<ProyectoListadoDto> listado = await new ConsultarProyectos(contexto).EjecutarAsync();
+
+        Assert.Equal(["Obra reciente", "Obra anterior"], listado.Select(p => p.Nombre));
+        ProyectoListadoDto primero = listado[0];
+        Assert.Equal(reciente.Codigo, primero.Codigo);
+        Assert.Equal("Cliente de prueba", primero.NombreCliente);
+        Assert.Equal(EstadoProyecto.Cancelado, primero.Estado);
+        Assert.Equal("Tipo de prueba", primero.NombreTipoProyecto);
+        Assert.Equal("Ana Pereira", primero.NombreResponsable);
+        Assert.Equal(new DateOnly(2026, 12, 14), primero.FechaInicio);
+    }
+
+    [FactConSqlServer]
     public async Task SiFallaElGuardadoDeUnParticipante_TampocoQuedaElProyecto()
     {
         Proyecto proyecto = CrearProyecto();
