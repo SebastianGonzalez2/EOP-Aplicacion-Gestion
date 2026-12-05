@@ -1,0 +1,114 @@
+@model List<EOP.Gestion.Core.DTOs.Proyectos.ProyectoListadoDto>
+
+@{
+    ViewData["Title"] = "Proyectos";
+
+    // RF-73: los tres roles consultan, pero solo Supervisor y Administrador crean proyectos.
+    // Ocultar el botón es comodidad: el control real está en el Controller.
+    bool puedeCrearProyectos = User.IsInRole("Supervisor") || User.IsInRole("Administrador");
+}
+
+@* Listado general de proyectos (US-025), con las columnas de RF-46 y la tabla de la sección 13
+   de docs/diseno-visual/diseno-visual.md. El código va debajo del nombre, como indica la guía.
+   La búsqueda y los filtros son de S4-T07 y el acceso a la ficha, de S4-T08. *@
+
+<div class="encabezado">
+    <div>
+        <h1>Proyectos</h1>
+        <p>Consultá los proyectos registrados en EOP.</p>
+    </div>
+
+    @* Si el listado está vacío, el botón aparece en el mensaje del medio y no lo repetimos acá. *@
+    @if (puedeCrearProyectos && Model.Count > 0)
+    {
+        <a asp-controller="Proyectos" asp-action="Crear" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
+        </a>
+    }
+</div>
+
+<partial name="_Mensajes" />
+
+<section class="panel" aria-label="Listado de proyectos">
+
+    @if (Model.Count == 0)
+    {
+        <div class="sin-resultados" role="status">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <h2>Todavía no hay proyectos registrados</h2>
+            <p>Cuando se registre un proyecto, va a aparecer en este listado.</p>
+
+            @if (puedeCrearProyectos)
+            {
+                <a asp-controller="Proyectos" asp-action="Crear" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Proyecto</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Tipo de proyecto</th>
+                        <th scope="col">Responsable</th>
+                        <th scope="col">Fecha de inicio</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var proyecto in Model)
+                    {
+                        // Le avisamos a la etiqueta del estado que va dentro de una tabla.
+                        ViewDataDictionary datosEtiqueta = new ViewDataDictionary(ViewData);
+                        datosEtiqueta["EtiquetaEnTabla"] = true;
+
+                        <tr>
+                            <td class="col-principal">
+                                <span class="d-block fw-semibold text-break">@proyecto.Nombre</span>
+                                @* El código es largo y se corta con «…»; completo se ve al pasar el mouse. *@
+                                <span class="codigo" title="@proyecto.Codigo">@proyecto.Codigo</span>
+                            </td>
+
+                            <td>@proyecto.NombreCliente</td>
+
+                            <td>
+                                <partial name="_EtiquetaEstadoProyecto" model="proyecto.Estado" view-data="datosEtiqueta" />
+                            </td>
+
+                            <td class="col-texto">@proyecto.NombreTipoProyecto</td>
+
+                            <td>
+                                <span class="responsable">
+                                    <span class="avatar avatar-sm" aria-hidden="true">@InicialesDeNombre.Obtener(proyecto.NombreResponsable)</span>
+                                    @proyecto.NombreResponsable
+                                </span>
+                            </td>
+
+                            @* Es solo un día, sin hora, así que no hay que convertir zonas horarias. *@
+                            <td class="num">@proyecto.FechaInicio.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="panel-pie">
+            <span class="text-body-secondary small">
+                @if (Model.Count == 1)
+                {
+                    @:Se muestra 1 proyecto.
+                }
+                else
+                {
+                    @:Se muestran @Model.Count proyectos.
+                }
+            </span>
+        </div>
+    }
+</section>

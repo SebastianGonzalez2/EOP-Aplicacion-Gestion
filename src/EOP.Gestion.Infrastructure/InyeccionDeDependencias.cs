@@ -99,6 +99,9 @@ public static class InyeccionDeDependencias
         // Consulta los datos que muestra la ficha de un proyecto.
         services.AddScoped<ConsultarProyectoDetalle>();
 
+        // Consulta los proyectos que muestra el listado general.
+        services.AddScoped<ConsultarProyectos>();
+
         services.AddScoped<ConsultarConceptosPresupuesto>();
 
         // Registramos el servicio que comprueba que el cliente

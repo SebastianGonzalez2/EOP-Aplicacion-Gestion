@@ -98,6 +98,8 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["POST Materiales/Editar"] = AdministradorOSupervisor,
 
 
+        // US-025 y RF-73: los tres roles consultan el listado de proyectos.
+        ["GET Proyectos/Index"] = "Administrador,Operador,Supervisor",
         // US-026 y RF-73: solamente Supervisor y Administrador crean proyectos manualmente.
         ["GET Proyectos/Crear"] = AdministradorOSupervisor,
         ["POST Proyectos/Crear"] = AdministradorOSupervisor,

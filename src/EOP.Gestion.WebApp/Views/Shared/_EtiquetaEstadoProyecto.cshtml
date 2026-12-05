@@ -6,9 +6,20 @@
     La traducción estado → nombre y tono está solo acá, para no repetirla en cada pantalla.
 
     Uso: <partial name="_EtiquetaEstadoProyecto" model="estado" />
+
+    Por defecto sale en tamaño grande, para el encabezado de la ficha. Dentro de una tabla se
+    pide el tamaño normal pasando ViewData["EtiquetaEnTabla"] = true.
 *@
 
 @{
+    // La variante grande es solo para el encabezado de la ficha (sección 15 de la guía).
+    string claseTamano = "fs-6 px-3 py-2";
+
+    if (ViewData["EtiquetaEnTabla"] is true)
+    {
+        claseTamano = "";
+    }
+
     string nombreEstado;
     string claseEstado;
 
@@ -46,4 +57,4 @@
     }
 }
 
-<span class="estado @claseEstado fs-6 px-3 py-2">@nombreEstado</span>
+<span class="estado @claseEstado @claseTamano">@nombreEstado</span>
