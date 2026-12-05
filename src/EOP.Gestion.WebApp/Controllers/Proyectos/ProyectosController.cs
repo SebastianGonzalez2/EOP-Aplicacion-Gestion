@@ -47,13 +47,38 @@ namespace EOP.Gestion.WebApp.Controllers
 
         // GET: /Proyectos
         // Listado general de proyectos (US-025). RF-73: lo pueden consultar los tres roles.
+        // La búsqueda y los filtros (RF-47) llegan en la URL; consultar no modifica ningún dato.
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index([FromQuery] FiltrosProyectosViewModel filtros)
         {
-            List<ProyectoListadoDto> proyectos = await _consultarProyectos.EjecutarAsync(HttpContext.RequestAborted);
+            ListadoProyectosViewModel modelo = new ListadoProyectosViewModel
+            {
+                Filtros = filtros
+            };
 
-            return View(proyectos);
+            await CargarOpcionesDeFiltros(modelo, HttpContext.RequestAborted);
+
+            // RNF-10: alguien puede escribir la URL a mano, así que comprobamos en el servidor
+            // que cada filtro elegido sea una de las opciones de su lista.
+            ComprobarFiltroElegido(nameof(filtros.ClienteId), filtros.ClienteId, modelo.Clientes);
+            ComprobarFiltroElegido(nameof(filtros.TipoProyectoId), filtros.TipoProyectoId, modelo.TiposProyecto);
+            ComprobarFiltroElegido(nameof(filtros.ResponsableId), filtros.ResponsableId, modelo.Responsables);
+
+            // Con un criterio inválido no consultamos: si lo ignoráramos, se verían proyectos
+            // que no responden a lo que se pidió. La vista explica qué pasó.
+            if (ModelState.IsValid)
+            {
+                modelo.Proyectos = await _consultarProyectos.EjecutarAsync(
+                    filtros.Nombre,
+                    filtros.ClienteId,
+                    filtros.Estado,
+                    filtros.TipoProyectoId,
+                    filtros.ResponsableId,
+                    HttpContext.RequestAborted);
+            }
+
+            return View(modelo);
         }
 
         // GET: /Proyectos/Crear
@@ -184,6 +209,70 @@ namespace EOP.Gestion.WebApp.Controllers
             await CargarOpciones(modelo, HttpContext.RequestAborted);
 
             return View(nameof(Crear), modelo);
+        }
+
+        // Arma las opciones de los filtros del listado y deja marcada la que se eligió.
+        // Ojo que no son las mismas que las del alta: acá van también los clientes y usuarios
+        // inactivos, porque pueden tener proyectos anteriores que hay que poder encontrar.
+        private async Task CargarOpcionesDeFiltros(ListadoProyectosViewModel modelo, CancellationToken cancellationToken)
+        {
+            // El null en «activo» trae a todos los clientes.
+            var clientes = await _consultarClientes.EjecutarAsync(null, null, cancellationToken);
+
+            foreach (var cliente in clientes)
+            {
+                SelectListItem opcion = new SelectListItem(cliente.Nombre, cliente.Id.ToString());
+                opcion.Selected = cliente.Id == modelo.Filtros.ClienteId;
+                modelo.Clientes.Add(opcion);
+            }
+
+            // Los estados son fijos (RF-51), así que salen directo del enum.
+            foreach (EstadoProyecto estado in Enum.GetValues<EstadoProyecto>())
+            {
+                int valorDelEstado = (int)estado;
+
+                SelectListItem opcion = new SelectListItem(NombreDeEstadoProyecto.Obtener(estado), valorDelEstado.ToString());
+                opcion.Selected = estado == modelo.Filtros.Estado;
+                modelo.Estados.Add(opcion);
+            }
+
+            // Los tipos de proyecto fijos de la aplicación (RF-47).
+            var tiposProyecto = await _consultarTiposProyecto.EjecutarAsync(cancellationToken);
+
+            foreach (var tipo in tiposProyecto)
+            {
+                SelectListItem opcion = new SelectListItem(tipo.Nombre, tipo.Id.ToString());
+                opcion.Selected = tipo.Id == modelo.Filtros.TipoProyectoId;
+                modelo.TiposProyecto.Add(opcion);
+            }
+
+            var usuarios = await _consultarUsuarios.EjecutarAsync(cancellationToken);
+
+            foreach (var usuario in usuarios)
+            {
+                SelectListItem opcion = new SelectListItem(usuario.NombreCompleto, usuario.Id.ToString());
+                opcion.Selected = usuario.Id == modelo.Filtros.ResponsableId;
+                modelo.Responsables.Add(opcion);
+            }
+        }
+
+        // Si se eligió un valor y ninguna opción quedó marcada, ese valor no existe.
+        private void ComprobarFiltroElegido(string campo, int? valorElegido, List<SelectListItem> opciones)
+        {
+            if (!valorElegido.HasValue)
+            {
+                return;
+            }
+
+            foreach (SelectListItem opcion in opciones)
+            {
+                if (opcion.Selected)
+                {
+                    return;
+                }
+            }
+
+            ModelState.AddModelError(campo, "La opción elegida no existe.");
         }
 
         // Arma las opciones de los tres desplegables del formulario.

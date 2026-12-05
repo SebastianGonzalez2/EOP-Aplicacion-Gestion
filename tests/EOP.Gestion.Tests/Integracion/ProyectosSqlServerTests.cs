@@ -314,6 +314,45 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         Assert.Equal(new DateOnly(2026, 12, 14), primero.FechaInicio);
     }
 
+    [TheoryConSqlServer]
+    [InlineData("SOLAR", new[] { "Instalación solar" })]
+    [InlineData("instalación sol", new[] { "Instalación solar" })]
+    [InlineData("100%", new[] { "Ahorro 100% LED" })]
+    [InlineData("_", new string[0])]
+    [InlineData("[a-z]", new string[0])]
+    public async Task Busqueda_IgnoraMayusculasYTomaLosComodinesComoTextoComun(string busqueda, string[] esperados)
+    {
+        await AgregarConContextoNuevoAsync(CrearProyecto("Instalación solar"));
+        await AgregarConContextoNuevoAsync(CrearProyecto("Ahorro 100% LED"));
+
+        using EopDbContext contexto = CrearContexto();
+        List<ProyectoListadoDto> listado = await new ConsultarProyectos(contexto).EjecutarAsync(nombre: busqueda);
+
+        Assert.Equal(esperados, listado.Select(p => p.Nombre));
+    }
+
+    [FactConSqlServer]
+    public async Task BusquedaYFiltrosCombinados_DevuelvenSoloLoQueCumpleTodoSinModificarNada()
+    {
+        Proyecto buscado = await AgregarConContextoNuevoAsync(CrearProyecto("Obra buscada"));
+        await AgregarConContextoNuevoAsync(CrearProyecto("Obra distinta"));
+        Proyecto cancelado = CrearProyecto("Obra buscada cancelada");
+        cancelado.Estado = EstadoProyecto.Cancelado;
+        await AgregarConContextoNuevoAsync(cancelado);
+
+        using EopDbContext contexto = CrearContexto();
+        var consulta = new ConsultarProyectos(contexto);
+        List<ProyectoListadoDto> listado = await consulta.EjecutarAsync(
+            "buscada", _clienteId, EstadoProyecto.PendienteDeInicio, _tipoProyectoId, _responsableId);
+
+        Assert.Equal(buscado.Codigo, Assert.Single(listado).Codigo);
+        Assert.Empty(await consulta.EjecutarAsync(clienteId: _clienteId + 1));
+        Assert.Empty(await consulta.EjecutarAsync(tipoProyectoId: _tipoProyectoId + 1));
+        Assert.Empty(await consulta.EjecutarAsync(responsableId: _responsableId + 1));
+        Assert.Empty(contexto.ChangeTracker.Entries());
+        Assert.Equal(3, await ContarAsync());
+    }
+
     [FactConSqlServer]
     public async Task SiFallaElGuardadoDeUnParticipante_TampocoQuedaElProyecto()
     {

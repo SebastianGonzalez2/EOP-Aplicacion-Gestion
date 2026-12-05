@@ -78,8 +78,7 @@ public sealed class ListadoProyectosTests : IDisposable
         Assert.DoesNotContain("20/01/2027", contenido);
         // En la tabla la etiqueta va en tamaño normal; la grande es la de la ficha.
         Assert.DoesNotContain("fs-6", fila);
-        // La búsqueda y los filtros (S4-T07) y el acceso a la ficha (S4-T08) todavía no están.
-        Assert.DoesNotContain("<form", contenido);
+        // El acceso a la ficha (S4-T08) todavía no está.
         Assert.DoesNotContain("/Proyectos/Detalle", contenido);
     }
 
@@ -123,13 +122,219 @@ public sealed class ListadoProyectosTests : IDisposable
         Assert.Contains("Usuario inactivo", fila);
     }
 
+    // S4-T07: búsqueda y filtros (US-025, RF-47).
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?nombre=&clienteId=&estado=&tipoProyectoId=&responsableId=")]
+    [InlineData("?nombre=%20%20%20")]
+    public async Task SinCriteriosOConTodos_NoSeRestringeNada(string consulta)
+    {
+        AgregarProyectosParaFiltrar();
+
+        string contenido = ObtenerContenido(await LeerListadoAsync("Operador", consulta));
+
+        Assert.Equal(6, ObtenerFilas(contenido).Count);
+        Assert.All(
+            new[] { "clienteId", "estado", "tipoProyectoId", "responsableId" },
+            filtro => Assert.Empty(ObtenerSeleccionadas(contenido, filtro)));
+    }
+
+    [Theory]
+    [InlineData("solar")]
+    [InlineData("Planta solar norte")]
+    [InlineData("  solar  ")]
+    public async Task BusquedaPorNombre_AdmiteParteONombreCompleto(string busqueda)
+    {
+        Agregar(1, "Planta solar norte");
+        Agregar(2, "Caldera industrial");
+
+        string contenido = ObtenerContenido(
+            await LeerListadoAsync("Operador", "?nombre=" + Uri.EscapeDataString(busqueda)));
+
+        Assert.Contains("Planta solar norte", Assert.Single(ObtenerFilas(contenido)));
+    }
+
+    [Theory]
+    [InlineData("cliente", "Otro cliente")]
+    [InlineData("estado", "Otro estado")]
+    [InlineData("tipo", "Otro tipo")]
+    [InlineData("responsable", "Otro responsable")]
+    public async Task CadaFiltroPorSeparado_MuestraSoloLosQueCoinciden(string filtro, string distinto)
+    {
+        AgregarProyectosParaFiltrar();
+        string consulta = filtro switch
+        {
+            "cliente" => $"?clienteId={_fabrica.ClienteInactivoId}",
+            "estado" => $"?estado={(int)EstadoProyecto.Finalizado}",
+            "tipo" => $"?tipoProyectoId={OtroTipoProyectoId}",
+            _ => $"?responsableId={_fabrica.UsuarioInactivoId}"
+        };
+
+        string fila = Assert.Single(ObtenerFilas(ObtenerContenido(await LeerListadoAsync("Supervisor", consulta))));
+
+        Assert.Contains(distinto, fila);
+    }
+
+    [Theory]
+    [InlineData("", new[] { "Obra buscada", "Otro nombre" })]
+    [InlineData("&nombre=buscada", new[] { "Obra buscada" })]
+    public async Task LosCuatroFiltrosYLaBusqueda_SeCombinan(string busqueda, string[] esperados)
+    {
+        AgregarProyectosParaFiltrar();
+
+        string consulta = $"?clienteId={_fabrica.ClienteActivoId}&estado={(int)EstadoProyecto.PendienteDeInicio}" +
+            $"&tipoProyectoId={_fabrica.TipoProyectoId}&responsableId={_fabrica.UsuarioActivoId}{busqueda}";
+        List<string> filas = ObtenerFilas(ObtenerContenido(await LeerListadoAsync("Administrador", consulta)));
+
+        Assert.Equal(esperados.Length, filas.Count);
+        Assert.All(esperados, nombre => Assert.Contains(filas, fila => fila.Contains(nombre)));
+    }
+
+    [Theory]
+    [InlineData("Operador")]
+    [InlineData("Supervisor")]
+    [InlineData("Administrador")]
+    public async Task ProyectosHistoricos_SeEncuentranPorClienteYResponsableInactivos(string rol)
+    {
+        Agregar(1, "Proyecto histórico", EstadoProyecto.Cancelado, _fabrica.ClienteInactivoId, _fabrica.UsuarioInactivoId);
+        Agregar(2, "Proyecto actual");
+
+        string consulta = $"?clienteId={_fabrica.ClienteInactivoId}&responsableId={_fabrica.UsuarioInactivoId}" +
+            $"&estado={(int)EstadoProyecto.Cancelado}";
+        string contenido = ObtenerContenido(await LeerListadoAsync(rol, consulta));
+
+        Assert.Contains("Proyecto histórico", Assert.Single(ObtenerFilas(contenido)));
+    }
+
+    [Fact]
+    public async Task Filtros_OfrecenTodosYLasOpcionesCompletas()
+    {
+        string contenido = ObtenerContenido(await LeerListadoAsync("Operador"));
+
+        // Incluyen inactivos, a diferencia de los desplegables del alta.
+        Assert.Equal(["Todos", "Cliente activo", "Cliente inactivo"], ObtenerOpciones(contenido, "clienteId"));
+        Assert.Equal(["Todos", "Usuario activo", "Usuario inactivo"], ObtenerOpciones(contenido, "responsableId"));
+        Assert.Equal(["Todos", "Eficiencia energética", "Obra"], ObtenerOpciones(contenido, "tipoProyectoId"));
+        Assert.Equal(
+            ["Todos", "Pendiente de inicio", "En ejecución", "En pausa", "Finalizado", "Cancelado"],
+            ObtenerOpciones(contenido, "estado"));
+        Assert.Equal(5, Regex.Matches(contenido, "class=\"form-label\"").Count);
+    }
+
+    [Fact]
+    public async Task CriteriosElegidos_SeConservanYSePuedenLimpiar()
+    {
+        AgregarProyectosParaFiltrar();
+
+        string consulta = $"?nombre=buscada&clienteId={_fabrica.ClienteActivoId}&estado={(int)EstadoProyecto.PendienteDeInicio}" +
+            $"&tipoProyectoId={_fabrica.TipoProyectoId}&responsableId={_fabrica.UsuarioActivoId}";
+        string contenido = ObtenerContenido(await LeerListadoAsync("Operador", consulta));
+
+        Assert.Matches("<input id=\"f-nombre\"[^>]*value=\"buscada\"", contenido);
+        Assert.Equal(["Cliente activo"], ObtenerSeleccionadas(contenido, "clienteId"));
+        Assert.Equal(["Pendiente de inicio"], ObtenerSeleccionadas(contenido, "estado"));
+        Assert.Equal(["Obra"], ObtenerSeleccionadas(contenido, "tipoProyectoId"));
+        Assert.Equal(["Usuario activo"], ObtenerSeleccionadas(contenido, "responsableId"));
+        // El formulario consulta por GET y limpiar es volver al listado sin parámetros.
+        Assert.Matches("<form[^>]*method=\"get\"", contenido);
+        Assert.Matches("<a[^>]*href=\"/Proyectos\">\\s*<i[^>]*></i>Limpiar filtros", contenido);
+    }
+
+    [Theory]
+    [InlineData("Operador", false)]
+    [InlineData("Supervisor", true)]
+    [InlineData("Administrador", true)]
+    public async Task SinCoincidencias_LoInformaYOfreceLimpiar(string rol, bool puedeCrear)
+    {
+        Agregar(1, "Proyecto visible");
+
+        string contenido = ObtenerContenido(await LeerListadoAsync(rol, "?nombre=inexistente"));
+
+        Assert.Contains("No hay proyectos que cumplan estos filtros", contenido);
+        Assert.DoesNotContain("Todavía no hay proyectos registrados", contenido);
+        Assert.DoesNotContain("<table", contenido);
+        Assert.Equal(2, Regex.Matches(contenido, "Limpiar filtros</a>|Limpiar filtros\\s*</a>").Count);
+        Assert.Equal(puedeCrear ? 1 : 0, Regex.Matches(contenido, EnlaceAlta).Count);
+    }
+
+    [Theory]
+    [InlineData("estado=0")]
+    [InlineData("estado=99")]
+    [InlineData("estado=inventado")]
+    [InlineData("clienteId=abc")]
+    [InlineData("clienteId=999999")]
+    [InlineData("tipoProyectoId=999999")]
+    [InlineData("responsableId=-1")]
+    [InlineData("responsableId=99999999999999999999")]
+    public async Task CriterioInvalido_LoInformaSinMostrarProyectos(string criterio)
+    {
+        Agregar(1, "Proyecto visible");
+
+        string contenido = ObtenerContenido(await LeerListadoAsync("Administrador", "?" + criterio));
+
+        Assert.Contains("Alguno de los criterios no es válido", contenido);
+        Assert.DoesNotContain("Proyecto visible", contenido);
+        Assert.DoesNotContain("<table", contenido);
+        Assert.DoesNotContain("Todavía no hay proyectos registrados", contenido);
+    }
+
+    [Theory]
+    [InlineData(200, false)]
+    [InlineData(201, true)]
+    public async Task Busqueda_AdmiteHastaElLargoDelNombre(int largo, bool seRechaza)
+    {
+        string contenido = ObtenerContenido(await LeerListadoAsync("Operador", "?nombre=" + new string('a', largo)));
+
+        Assert.Equal(seRechaza, contenido.Contains("Alguno de los criterios no es válido"));
+    }
+
+    [Fact]
+    public async Task ListadoFiltrado_SinUnRolDeEopSeDeniega()
+    {
+        Agregar(1, "Proyecto visible");
+
+        HttpResponseMessage respuesta = await CrearCliente("Invitado").GetAsync(Ruta + "?nombre=visible");
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.DoesNotContain("Proyecto visible", await respuesta.Content.ReadAsStringAsync());
+    }
+
+    // Sembrado por la migración junto con «Obra».
+    private int OtroTipoProyectoId => _fabrica.TipoProyectoId == 1 ? 2 : 1;
+
+    // «Obra buscada» cumple todo; cada uno de los demás difiere en un único criterio.
+    private void AgregarProyectosParaFiltrar()
+    {
+        Agregar(1, "Obra buscada");
+        Agregar(2, "Otro cliente buscada", clienteId: _fabrica.ClienteInactivoId);
+        Agregar(3, "Otro estado buscada", EstadoProyecto.Finalizado);
+        Agregar(4, "Otro tipo buscada", tipoProyectoId: OtroTipoProyectoId);
+        Agregar(5, "Otro responsable buscada", responsableId: _fabrica.UsuarioInactivoId);
+        Agregar(6, "Otro nombre");
+    }
+
+    private static List<string> ObtenerOpciones(string contenido, string filtro) =>
+        Regex.Matches(ObtenerDesplegable(contenido, filtro), "<option[^>]*>(.*?)</option>")
+            .Select(opcion => opcion.Groups[1].Value)
+            .ToList();
+
+    private static List<string> ObtenerSeleccionadas(string contenido, string filtro) =>
+        Regex.Matches(ObtenerDesplegable(contenido, filtro), "<option[^>]*selected[^>]*>(.*?)</option>")
+            .Select(opcion => opcion.Groups[1].Value)
+            .ToList();
+
+    private static string ObtenerDesplegable(string contenido, string filtro) =>
+        Regex.Match(contenido, $"<select[^>]*name=\"{filtro}\".*?</select>", RegexOptions.Singleline).Value;
+
     // Cada proyecto se crea un minuto después que el de número anterior.
     private void Agregar(
         int numero,
         string nombre,
         EstadoProyecto estado = EstadoProyecto.PendienteDeInicio,
         int? clienteId = null,
-        int? responsableId = null)
+        int? responsableId = null,
+        int? tipoProyectoId = null)
     {
         using IServiceScope alcance = _fabrica.Services.CreateScope();
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
@@ -140,7 +345,7 @@ public sealed class ListadoProyectosTests : IDisposable
             NumeroCorrelativo = numero,
             Nombre = nombre,
             ClienteId = clienteId ?? _fabrica.ClienteActivoId,
-            TipoProyectoId = _fabrica.TipoProyectoId,
+            TipoProyectoId = tipoProyectoId ?? _fabrica.TipoProyectoId,
             ResponsableId = responsableId ?? _fabrica.UsuarioActivoId,
             Estado = estado,
             FechaInicio = new DateOnly(2026, 12, 10),
@@ -150,7 +355,7 @@ public sealed class ListadoProyectosTests : IDisposable
         contexto.SaveChanges();
     }
 
-    private async Task<string> LeerListadoAsync(string rol)
+    private HttpClient CrearCliente(string rol)
     {
         HttpClient cliente = _fabrica.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -159,7 +364,12 @@ public sealed class ListadoProyectosTests : IDisposable
         });
         cliente.DefaultRequestHeaders.Add(FormularioCrearProyectoTests.EsquemaDePrueba.EncabezadoRol, rol);
 
-        HttpResponseMessage respuesta = await cliente.GetAsync(Ruta);
+        return cliente;
+    }
+
+    private async Task<string> LeerListadoAsync(string rol, string consulta = "")
+    {
+        HttpResponseMessage respuesta = await CrearCliente(rol).GetAsync(Ruta + consulta);
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
 
