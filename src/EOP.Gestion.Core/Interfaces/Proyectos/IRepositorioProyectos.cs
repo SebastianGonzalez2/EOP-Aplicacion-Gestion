@@ -13,5 +13,16 @@ namespace EOP.Gestion.Core.Interfaces.Proyectos
         // Si el proyecto no se puede guardar (por ejemplo, el cliente no existe) lanza la
         // excepción de la base y no queda nada guardado: ni el proyecto ni sus participantes.
         Task AgregarConCodigoAsignadoAsync(Proyecto proyecto, CancellationToken cancellationToken = default);
+
+        // Devuelve el proyecto (sin sus participantes) solo para consultarlo, o null si no existe.
+        Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default);
+
+        // Cambia únicamente el estado (RF-51), siempre que el Responsable del proyecto siga siendo
+        // responsableIdComprobado. Devuelve false si no se cambió nada.
+        Task<bool> ActualizarEstadoAsync(
+            int proyectoId,
+            int responsableIdComprobado,
+            EstadoProyecto nuevoEstado,
+            CancellationToken cancellationToken = default);
     }
 }

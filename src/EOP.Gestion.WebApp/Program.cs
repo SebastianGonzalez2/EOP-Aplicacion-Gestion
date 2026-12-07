@@ -59,6 +59,10 @@ builder.Services.AddScoped<RegistrarPresupuesto>();
 // Registramos el caso de uso que valida y guarda los proyectos
 // creados manualmente (S4-T05).
 builder.Services.AddScoped<CrearProyecto>();
+
+// Registramos el caso de uso que cambia el estado de un proyecto (S4-T09).
+builder.Services.AddScoped<CambiarEstadoProyecto>();
+
 builder.Services.AddScoped<AgregarConceptoManual>();
 builder.Services.AddScoped<SeleccionarMaterialDeConcepto>();
 builder.Services.AddScoped<CambiarProveedorDeConcepto>();

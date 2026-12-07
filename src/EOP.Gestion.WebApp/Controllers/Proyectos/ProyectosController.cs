@@ -10,6 +10,7 @@ using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Identity.Web;
 
 namespace EOP.Gestion.WebApp.Controllers
 {
@@ -25,6 +26,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarUsuarios _consultarUsuarios;
         private readonly CrearProyecto _crearProyecto;
         private readonly ConsultarProyectoDetalle _consultarProyectoDetalle;
+        private readonly CambiarEstadoProyecto _cambiarEstadoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -34,6 +36,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarUsuarios consultarUsuarios,
             CrearProyecto crearProyecto,
             ConsultarProyectoDetalle consultarProyectoDetalle,
+            CambiarEstadoProyecto cambiarEstadoProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -42,6 +45,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarUsuarios = consultarUsuarios;
             _crearProyecto = crearProyecto;
             _consultarProyectoDetalle = consultarProyectoDetalle;
+            _cambiarEstadoProyecto = cambiarEstadoProyecto;
             _logger = logger;
         }
 
@@ -172,6 +176,7 @@ namespace EOP.Gestion.WebApp.Controllers
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
         public async Task<IActionResult> Detalle(int id)
         {
+            //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
 
             if (proyecto == null)
@@ -179,7 +184,107 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
-            return View(proyecto);
+            // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
+            ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
+                id, User.GetObjectId(), HttpContext.RequestAborted);
+            //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
+
+            return View(proyecto); //Return View lo que hace es devolver la vista Detalle.cshtml
+                                   //con el modelo proyecto, que contiene los datos del proyecto a mostrar en la ficha.
+        }
+
+        // POST: /Proyectos/CambiarEstado/5
+        // Cambia el estado desde la ficha (US-030 / RF-51). El atributo deja pasar a los tres roles
+        // porque el Operador también puede, pero solo en sus proyectos: eso lo controla el caso de uso.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        public async Task<IActionResult> CambiarEstado(int id, string? nuevoEstado)
+        {
+            // RNF-10: el desplegable ofrece solo estados válidos, pero el pedido se puede armar a mano.
+            EstadoProyecto? estadoElegido = BuscarEstadoPorValor(nuevoEstado);
+
+            if (estadoElegido == null)
+            {
+                TempData["MensajeError"] = "No se pudo cambiar el estado: elegí uno de los estados disponibles.";
+
+                return RedirectToAction(nameof(Detalle), new { id }); //esto hace que se vuelva a la ficha del proyecto con el id pasado como parámetro,
+                                                                      //mostrando el mensaje de error en la vista.
+            }
+
+            ResultadoCambiarEstadoProyecto resultado; // El caso de uso devuelve un enum que indica qué pasó:
+                                                      // si se cambió, si ya estaba así, si no se encontró el proyecto, etc.
+
+            try
+            {
+                resultado = await _cambiarEstadoProyecto.EjecutarAsync(id, estadoElegido.Value, User.GetObjectId(), HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en el alta, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo cambiar el estado de un proyecto. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                TempData["MensajeError"] = "No se pudo cambiar el estado por un error inesperado. Volvé a intentarlo.";
+
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+
+            switch (resultado)
+            {
+                case ResultadoCambiarEstadoProyecto.ProyectoNoEncontrado:
+                    return NotFound();
+
+                case ResultadoCambiarEstadoProyecto.SinAutorizacion:
+                    return Forbid();
+
+                case ResultadoCambiarEstadoProyecto.EstadoCambiado:
+                    TempData["MensajeExito"] =
+                        "El estado del proyecto cambió a " + NombreDeEstadoProyecto.Obtener(estadoElegido.Value) + ".";
+                    break;
+
+                case ResultadoCambiarEstadoProyecto.YaTeniaEseEstado:
+                    TempData["MensajeAdvertencia"] =
+                        "El proyecto ya estaba en " + NombreDeEstadoProyecto.Obtener(estadoElegido.Value) + ". No se realizaron cambios.";
+                    break;
+
+                case ResultadoCambiarEstadoProyecto.ResponsableModificado:
+                    TempData["MensajeError"] =
+                        "No se cambió el estado porque el proyecto se modificó mientras tanto. Revisalo y volvé a intentarlo.";
+                    break;
+
+                default:
+                    TempData["MensajeError"] = "No se pudo cambiar el estado: elegí uno de los estados disponibles.";
+                    break;
+            }
+
+            // Volvemos a la ficha con un GET: muestra el estado nuevo y, si se recarga la página,
+            // no se repite el envío.
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        // Busca cuál de los cinco estados corresponde al valor que llegó del formulario.
+        // Lo comparamos nosotros porque la conversión automática del framework acepta cosas como
+        // "1,2" y las transforma en otro estado.
+        private static EstadoProyecto? BuscarEstadoPorValor(string? valorRecibido)
+        {
+            foreach (EstadoProyecto estado in Enum.GetValues<EstadoProyecto>())
+            {
+                int valorDelEstado = (int)estado;
+
+                if (valorDelEstado.ToString() == valorRecibido)
+                {
+                    return estado;
+                }
+            }
+
+            return null;
         }
 
         // GET: /Proyectos/BuscarClientes?busqueda=texto

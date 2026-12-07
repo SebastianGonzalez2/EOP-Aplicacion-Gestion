@@ -33,6 +33,31 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos
             await _context.SaveChangesAsync(cancellationToken);
         }
 
+        public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default)
+        {
+            return _context.Proyectos
+                .AsNoTracking()
+                .SingleOrDefaultAsync(proyecto => proyecto.Id == proyectoId, cancellationToken);
+        }
+
+        public async Task<bool> ActualizarEstadoAsync(
+            int proyectoId,
+            int responsableIdComprobado,
+            EstadoProyecto nuevoEstado,
+            CancellationToken cancellationToken = default)
+        {
+            // ExecuteUpdate manda un solo UPDATE que toca únicamente la columna Estado, así no
+            // pisamos otros datos del proyecto. La condición del Responsable viaja en el mismo
+            // UPDATE, por lo que no queda un hueco entre controlar y guardar.
+            int filasModificadas = await _context.Proyectos
+                .Where(proyecto => proyecto.Id == proyectoId && proyecto.ResponsableId == responsableIdComprobado)
+                .ExecuteUpdateAsync(
+                    cambios => cambios.SetProperty(proyecto => proyecto.Estado, nuevoEstado),
+                    cancellationToken);
+
+            return filasModificadas == 1;
+        }
+
         // Si el guardado falla después de pedir el número, ese número se pierde (una secuencia no
         // se deshace). Los requerimientos no piden una numeración sin saltos, y nunca se repite.
         private async Task<int> ObtenerSiguienteCorrelativoAsync(CancellationToken cancellationToken)

@@ -366,6 +366,43 @@ public class ProyectosSqlServerTests : IAsyncLifetime
     }
 
     [FactConSqlServer]
+    public async Task ActualizarEstado_GuardaCadaUnoDeLosCincoSinCambiarOtrosDatos()
+    {
+        Proyecto proyecto = await AgregarConContextoNuevoAsync(CrearProyecto());
+
+        // Termina volviendo al estado inicial para recorrer también ese destino.
+        foreach (EstadoProyecto estado in Enum.GetValues<EstadoProyecto>().Reverse())
+        {
+            using (EopDbContext contexto = CrearContexto())
+            {
+                Assert.True(await new RepositorioProyectos(contexto)
+                    .ActualizarEstadoAsync(proyecto.Id, _responsableId, estado));
+            }
+
+            using EopDbContext contextoDeLectura = CrearContexto();
+            Proyecto leido = (await new RepositorioProyectos(contextoDeLectura).ObtenerPorIdAsync(proyecto.Id))!;
+
+            Assert.Equal(estado, leido.Estado);
+            Assert.Equal(
+                (proyecto.Codigo, proyecto.Nombre, _responsableId, proyecto.FechaCreacion),
+                (leido.Codigo, leido.Nombre, leido.ResponsableId, leido.FechaCreacion));
+        }
+    }
+
+    [FactConSqlServer]
+    public async Task ActualizarEstado_SiCambioElResponsableONoExisteElProyecto_NoGuardaNada()
+    {
+        Proyecto proyecto = await AgregarConContextoNuevoAsync(CrearProyecto());
+
+        using EopDbContext contexto = CrearContexto();
+        var repositorio = new RepositorioProyectos(contexto);
+
+        Assert.False(await repositorio.ActualizarEstadoAsync(proyecto.Id, _responsableId + 1, EstadoProyecto.Cancelado));
+        Assert.False(await repositorio.ActualizarEstadoAsync(proyecto.Id + 1, _responsableId, EstadoProyecto.Cancelado));
+        Assert.Equal(EstadoProyecto.PendienteDeInicio, (await repositorio.ObtenerPorIdAsync(proyecto.Id))!.Estado);
+    }
+
+    [FactConSqlServer]
     public async Task ParticipanteRepetido_LoRechazaLaClavePrimaria()
     {
         Proyecto proyecto = CrearProyecto();
