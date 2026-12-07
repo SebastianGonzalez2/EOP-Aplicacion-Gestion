@@ -1,4 +1,3 @@
-
 name: Integración continua EOP
 
 # No usamos pull_request_target a propósito: con pull_request, el código de un fork corre sin acceso
@@ -76,6 +75,11 @@ jobs:
       - name: Compilar la solución
         run: dotnet build EOP.Gestion.slnx --configuration Release --no-restore
 
+      # Restauramos las herramientas locales definidas en dotnet-tools.json,
+      # porque la computadora de GitHub necesita instalar dotnet-ef para verificar las migraciones.
+      - name: Restaurar herramientas de .NET
+        run: dotnet tool restore
+
       - name: Esperar a que SQL Server esté disponible
         timeout-minutes: 4
         run: |
@@ -95,6 +99,21 @@ jobs:
           echo "ERROR: SQL Server no está disponible. Últimas líneas del contenedor:"
           docker logs --tail 30 eop-sql-pruebas
           exit 1
+
+      # Verificamos que los cambios en las entidades y configuraciones de EF Core
+      # tengan su correspondiente migración antes de integrar el código a main.
+      # Si hay cambios pendientes, el comando falla y no se continúa con las pruebas.
+      # Usamos la conexión temporal de SQL Server porque GitHub no tiene
+      # configurados los secretos locales de nuestras computadoras.
+      - name: Verificar migraciones pendientes
+        env:
+          ConnectionStrings__EopDb: "Server=127.0.0.1,1433;User ID=sa;Password=${{ env.EOP_CI_SQL_CONTRASENA }};Encrypt=True;TrustServerCertificate=True"
+        run: >
+          dotnet ef migrations has-pending-model-changes
+          --project src/EOP.Gestion.Infrastructure
+          --startup-project src/EOP.Gestion.WebApp
+          --configuration Release
+          --no-build
 
       # Genera un informe TRX (resultado de cada prueba) y uno de cobertura en formato Cobertura.
       - name: Ejecutar pruebas automatizadas
