@@ -26,6 +26,7 @@ using EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
 using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
+using EOP.Gestion.Infrastructure.Excel;
 namespace EOP.Gestion.Infrastructure;
 
 /// <summary>
@@ -107,6 +108,12 @@ public static class InyeccionDeDependencias
         // Registramos el servicio que comprueba que el cliente
         // esté activo y que el tipo de proyecto exista.
         services.AddScoped<IConsultaReferenciasPresupuesto, ConsultaReferenciasPresupuesto>();
+
+        // S4-T10 (US-014): lectura coherente de los datos guardados del presupuesto para el Excel
+        // y el generador de la planilla con ClosedXML. El generador no guarda nada entre pedidos,
+        // así que alcanza con una sola instancia para toda la aplicación.
+        services.AddScoped<IConsultaDatosExcelPresupuesto, ConsultaDatosExcelPresupuesto>();
+        services.AddSingleton<IGeneradorExcelPresupuesto, GeneradorExcelPresupuesto>();
 
 
         // Consulta los tipos de proyecto disponibles
