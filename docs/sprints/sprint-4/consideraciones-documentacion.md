@@ -79,7 +79,7 @@ Según el mismo informe, la base de datos no impone la restricción. El futuro g
 **Tarea de origen:** S4-T10 — Implementar generación del Excel (US-014).  
 **Tareas relacionadas:** S4-T11 — descarga del Excel; S4-T12 — validación de consistencia; posterior acceso desde la pestaña Presupuesto del proyecto (US-032).  
 **Clasificación:** modificación de requerimientos existentes y definición de la estructura visual de la planilla; no se crean nuevos RF, RNF ni US.  
-**Estado al registrar el cambio:** decisión funcional acordada con el integrante del equipo durante la preparación de S4-T10. Actualización del Word solicitada y en curso, sin verificación del texto definitivo. Copias Markdown modificadas y verificadas en la rama `docs/S4-confirmacion-excel`, pendientes de revisión e integración a main. Implementación y pruebas de Excel pendientes de verificar.
+**Estado al registrar el cambio:** decisión funcional acordada con el integrante del equipo durante la preparación de S4-T10. Actualización del Word informada como completada por GPT en Word y comunicada por el usuario el 07/12/2026, sin verificación independiente del texto definitivo. Copias Markdown modificadas y verificadas en la rama `docs/S4-confirmacion-excel`, pendientes de revisión e integración a main. Implementación y pruebas de Excel pendientes de verificar.
 
 ### 3.1. Comportamiento previsto originalmente
 
@@ -174,9 +174,16 @@ Documentar la modificación como ajuste funcional de requerimientos existentes, 
 - [x] Registrar la decisión funcional y la estructura visual acordadas.
 - [x] Preparar instrucciones para actualizar RF-037, RF-038, RF-057, US-014 y US-032 en el Word del anteproyecto.
 - [x] Aplicar y verificar cambios en las cinco secciones de las copias Markdown en la rama `docs/S4-confirmacion-excel` (commits `11d0ddd13d8db1e83cfae46e2dd054ef807d91f2` y `febc06b9d59555710e39b67ddc88f8615fbab143`).
-- [ ] Confirmar la actualización definitiva del Word y comprobar su correspondencia con las copias Markdown; ajustar diferencias si corresponde.
+- [x] Recibir confirmación de la actualización de RF-037, RF-038, RF-057, US-014 y US-032 en Word (informe: ocho escenarios nuevos, criterios anteriores conservados y sin contradicciones detectadas con RF-31 ni US-013).
+- [ ] Comprobar el texto definitivo del Word contra las copias Markdown y ajustar diferencias si corresponde.
 - [ ] Revisar e integrar los cambios documentales mediante Pull Request con la autorización correspondiente; verificar la aprobación conforme al proceso de gestión de cambios del equipo.
 - [ ] Actualizar el Excel de referencia y el prompt de S4-T10 con la condición de generación y la eliminación de los campos redundantes.
 - [ ] Implementar y revisar S4-T10, S4-T11 y S4-T12 en sus ramas correspondientes, sin adelantar tareas; verificar compilación, pruebas y funcionamiento real.
 - [ ] Verificar la aplicación de la misma regla al acceder desde el proyecto cuando se implemente US-032.
 - [ ] Incorporar el cambio, su justificación, referencias, evidencias visuales y resultados reales a la documentación final del Sprint 4. Revisar el pendiente de validación del formato por EOP.
+
+### 3.9. Observaciones sobre la planificación
+
+El informe de GPT en Word señaló dos descripciones de tareas del anteproyecto que convendría precisar, sin haberlas modificado: T10 (generación de Excel) debe mencionar los datos económicos confirmados y actualizados, y T19 (identificada en el informe como consulta del presupuesto asociado) debe evitar dar a entender que se conserva un archivo Excel.
+
+Al contrastar con Trello, S4-T10 corresponde efectivamente a la generación de Excel, pero S4-T19 corresponde a US-018 — Implementar validaciones del envío. Por lo tanto, no se debe modificar S4-T19 por esta observación sin identificar primero la tarea exacta de planificación del Word y su correspondencia en Trello. US-032 mantiene la generación a demanda desde el proyecto. Pendiente revisar las descripciones de planificación correspondientes; no se modificaron tareas ni tarjetas en este registro.
