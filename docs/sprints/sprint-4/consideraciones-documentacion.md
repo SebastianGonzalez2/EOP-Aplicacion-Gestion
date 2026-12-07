@@ -72,3 +72,111 @@ Según el mismo informe, la base de datos no impone la restricción. El futuro g
 - [ ] Revisar código, compilación, pruebas y comportamiento real de S4-T04 antes de integrar.
 - [ ] Verificar la reutilización de la regla al implementar el guardado y los otros flujos en sus respectivas tareas.
 - [ ] Incorporar el cambio y su justificación a la documentación final del Sprint 4, diferenciando modificación de requerimientos de nuevos requerimientos y vinculando las evidencias correspondientes.
+
+## 3. Cambio funcional — Confirmación económica actualizada para generar y descargar Excel
+
+**Fecha:** 07/12/2026  
+**Tarea de origen:** S4-T10 — Implementar generación del Excel (US-014).  
+**Tareas relacionadas:** S4-T11 — descarga del Excel; S4-T12 — validación de consistencia; posterior acceso desde la pestaña Presupuesto del proyecto (US-032).  
+**Clasificación:** modificación de requerimientos existentes y definición de la estructura visual de la planilla; no se crean nuevos RF, RNF ni US.  
+**Estado al registrar el cambio:** decisión funcional acordada con el integrante del equipo durante la preparación de S4-T10. Actualización del Word solicitada y en curso, sin verificación del texto definitivo. Copias Markdown modificadas y verificadas en la rama `docs/S4-confirmacion-excel`, pendientes de revisión e integración a main. Implementación y pruebas de Excel pendientes de verificar.
+
+### 3.1. Comportamiento previsto originalmente
+
+RF-37, RF-38 y US-014 definían la generación y descarga de una planilla Excel a demanda con los datos guardados del presupuesto, sin conservar el archivo ni sus versiones. US-032 y RF-57 contemplaban el acceso a la misma funcionalidad desde la pestaña Presupuesto de un proyecto asociado. No exigían expresamente que la confirmación económica estuviera actualizada en el momento de generar el archivo.
+
+RF-31 y US-013 ya establecían que Confirmar datos y continuar permite acceder a Documentos y conserva los totales USD/UYU, la cotización aplicada, su fecha de publicación y la fecha de confirmación. Si se guardan modificaciones económicas posteriores, los valores previamente confirmados se conservan y se marca la confirmación como desactualizada hasta una nueva confirmación exitosa.
+
+En el código y las pruebas del Sprint 3 se comprobó que, si nunca se confirmó el presupuesto, el acceso a Documentos redirige al resumen. Si ya se confirmó y después se guardan modificaciones, se permite consultar Documentos con una advertencia de confirmación desactualizada. Esto permite guardar borradores sin obligar a confirmar inmediatamente. La prueba `GuardarCambiosDespuesDeConfirmar_LaMarcaDesactualizadaHastaVolverAConfirmar`, en `tests/EOP.Gestion.Tests/Integracion/ConfirmarDatosSqlServerTests.cs`, contempla este último comportamiento. Se revisó el código de las pruebas, no se ejecutaron nuevamente para este registro.
+
+### 3.2. Motivo del cambio
+
+Evitar que se genere una planilla con conceptos modificados que todavía no fueron confirmados o que se mezclen esos conceptos con los totales y la cotización de una confirmación anterior. La planilla se utiliza como detalle económico interno del presupuesto y debe ser coherente con los datos revisados y confirmados.
+
+También se busca simplificar el documento: si la generación requiere una confirmación actualizada, no es necesario mostrar un estado de confirmación o de vigencia de la confirmación en el archivo Excel.
+
+### 3.3. Regla de negocio acordada
+
+- Solo se permite generar y descargar el Excel cuando el presupuesto tiene datos económicos confirmados y la confirmación está actualizada.
+- Si nunca se confirmó, o se guardaron modificaciones económicas después de confirmar, no se genera el archivo hasta una confirmación exitosa. Cuando el usuario pueda consultar la sección que ofrece la generación, la acción estará deshabilitada y se informará el motivo.
+- Una nueva confirmación exitosa vuelve a habilitar la generación para los usuarios autorizados. Guardar sin modificaciones o recibir una nueva publicación de la cotización no invalida por sí solo una confirmación existente.
+- La generación utiliza los conceptos guardados que corresponden a la confirmación actualizada, los precios y monedas históricos, los importes confirmados y la cotización conservada; no consulta una nueva cotización para sustituir la confirmada ni mezcla conceptos pendientes de confirmar con totales anteriores.
+- Los controles se verifican en el servidor, incluso ante solicitudes directas, además de la interfaz. Se aplican igualmente desde Documentos del presupuesto y desde Presupuesto del proyecto asociado, respetando los permisos existentes.
+- El Excel continúa siendo una operación de consulta, generada a demanda en memoria y descargada sin guardar archivos, versiones ni estados de vigencia del Excel. Puede generarse reiteradamente, con o sin cambios previos, si se cumplen las condiciones.
+- Se mantiene la posibilidad de editar y guardar borradores según las reglas actuales, sin exigir confirmación para guardar. Los cambios que aún no se guardaron no forman parte de los datos económicos exportados; el tratamiento visual de cambios pendientes debe respetar el flujo existente, sin inventar restricciones adicionales.
+
+Mensajes orientativos, no textos obligatorios e invariables:
+
+- Sin confirmación: «Primero debés confirmar los datos económicos del presupuesto para poder generar el Excel».
+- Confirmación desactualizada: «Se realizaron modificaciones en el presupuesto después de la última confirmación. Confirmá nuevamente los datos económicos para poder generar el Excel».
+
+No cambia el funcionamiento del PDF comercial (RF-44 y US-016): se almacena, puede quedar desactualizado y debe reemplazarse cuando corresponda. Una nueva confirmación económica no restablece automáticamente la vigencia del PDF. Tampoco se hace obligatoria la generación del Excel para avanzar a revisión interna, aprobar un presupuesto o crear un proyecto.
+
+### 3.4. Requerimientos e historias de usuario afectados
+
+| Artefacto | Modificación |
+|---|---|
+| RF-037 — Generar planilla de costos y materiales del presupuesto | Exigir confirmación actualizada y utilizar conceptos guardados, valores confirmados y cotización conservada. |
+| RF-038 — Generar y descargar Excel del presupuesto a demanda | Condicionar la generación y descarga, informar el motivo de bloqueo y verificar la condición en el servidor, desde ambos puntos de acceso. |
+| RF-057 — Acceder a la documentación del presupuesto asociado al proyecto | Aplicar la misma condición al generar desde la pestaña Presupuesto del proyecto. |
+| US-014 — Generar y descargar la planilla Excel | Ajustar descripción, reglas de negocio, referencias y criterios existentes; incorporar seis criterios de aceptación. |
+| US-032 — Consultar y gestionar el presupuesto asociado al proyecto | Ajustar reglas y criterio de consulta; incorporar dos criterios de aceptación para la generación desde proyectos. |
+
+RF-31 y US-013 se mantienen como base de la confirmación económica; no requieren un cambio funcional. Se mantienen los estados, permisos, reglas de cálculo, guardado de borradores, catálogo, gestión de cotizaciones, creación de proyectos y gestión documental. No se crean nuevas entidades ni se prevé una migración por esta condición: el modelo existente de Presupuesto dispone de `TieneDatosConfirmados` y `ConfirmacionDesactualizada`. La implementación debe verificarlo y respetar las convenciones de AGENTS.md.
+
+### 3.5. Criterios de aceptación y pruebas a verificar
+
+| Escenario | Resultado esperado |
+|---|---|
+| Presupuesto nunca confirmado | No se genera ni descarga el Excel; se informa que primero deben confirmarse los datos. |
+| Confirmación actualizada | El usuario autorizado puede generar y descargar el archivo. |
+| Modificaciones económicas guardadas después de confirmar | Se deshabilita la acción y se informa que debe volver a confirmar. |
+| Nueva confirmación exitosa | Se restablece la posibilidad de generar y descargar. |
+| Guardado sin cambios | La confirmación no queda desactualizada y la acción sigue disponible. |
+| Nueva publicación de cotización | Se permite generar con los valores y la cotización conservados en la confirmación existente. |
+| Solicitud directa sin confirmación actualizada | El servidor rechaza la operación sin generar el archivo ni modificar el presupuesto. |
+| Proyecto con presupuesto y confirmación actualizada | Se permite generar y descargar desde la pestaña Presupuesto sin exigir un archivo almacenado. |
+| Proyecto con presupuesto sin confirmación actualizada | Se deshabilita la acción y se informa el motivo. |
+
+Conservar los criterios existentes de precios históricos, regeneración sin cambios, ausencia de almacenamiento/versionado, acceso autorizado y prevención de solicitudes repetidas durante la generación. Considerar también consistencia entre las cuatro hojas, importes USD/UYU, margen, precisión, cotización confirmada y ausencia de modificación del presupuesto. No presentar estos escenarios como pruebas aprobadas hasta contar con evidencias de ejecución.
+
+### 3.6. Decisión de diseño de la planilla Excel
+
+Se acordó una referencia visual de cuatro hojas para un informe económico interno. Se preparó un prototipo con datos ficticios (`EOP_Presupuesto_Ejemplo_v2.xlsx`, archivo de referencia externo al repositorio); deberá corregirse antes de la implementación para retirar los campos redundantes de confirmación. El prototipo no constituye un archivo generado por la aplicación ni una validación formal del cliente. RF-37 conserva el pendiente de validación del formato con EOP; no afirmar que se realizó esa validación.
+
+| Hoja | Contenido acordado |
+|---|---|
+| Resumen | Código, proyecto, cliente, tipo, responsable, estado del presupuesto, fecha de creación, plazo de vigencia, fecha de confirmación y generación; totales USD/UYU, costo antes del margen, margen, composición por tipo de concepto y representación visual en UYU. |
+| Detalle económico | N.º, tipo, concepto detectado, concepto, proveedor, cantidad, unidad, precio unitario/importe con moneda explícita, margen %, subtotal USD y subtotal UYU. Separar los importes originales de los totales expresados en ambas monedas. |
+| Materiales y proveedores | Material, proveedor, cantidad, unidad, precio unitario histórico, subtotal USD y subtotal UYU; totales de materiales y agrupación por proveedor con cantidad de materiales distintos e importes por moneda. |
+| Margen y cotización | Tipos incluidos o no en la base del margen, subtotales originales, equivalentes y aportes a la base en UYU, base, porcentaje, margen, fuente y cotización aplicada, fecha de publicación y confirmación, subtotales originales y totales en ambas monedas. |
+
+Criterios visuales y numéricos acordados:
+
+- Todas las celdas centradas horizontal y verticalmente, incluidos títulos, encabezados, textos, cantidades e importes.
+- Encabezados principales azul oscuro (#173B50), encabezados de tablas verde azulado (#176B75), texto blanco sobre encabezados oscuros, fondos blancos, filas alternadas claras, bordes sutiles y totales destacados. Mantener una presentación uniforme, columnas y alturas ajustadas, filtros y encabezados congelados en tablas de detalle, cuadrícula oculta y configuración de impresión adecuada.
+- Mostrar USD o UYU explícitamente en los importes mediante formatos numéricos; mantener celdas numéricas y separar físicamente los subtotales por moneda original. Dejar vacíos los campos no aplicables. Usar fechas dd/MM/yyyy y formatos compatibles con Uruguay.
+- Identificar los totales USD y UYU como el mismo presupuesto expresado en dos monedas; no sumarlos. Mantener precisión en los valores intermedios y dos decimales en los totales finales conforme a RF-29. Reutilizar la lógica económica del sistema, sin fórmulas independientes de Excel que recalculen el presupuesto.
+- Retirar Estado de confirmación y Estado de vigencia de la confirmación de todas las hojas donde aparezcan. Conservar fecha de confirmación, fecha de generación, estado general del presupuesto, plazo de vigencia comercial, cotización y fecha de publicación.
+- No incorporar datos ficticios, identificadores técnicos innecesarios, macros ni el texto completo del relevamiento al archivo real. La estructura acordada es una referencia de diseño, no un nuevo requisito de almacenamiento o versionado.
+
+### 3.7. Alcance técnico y documentación del sprint
+
+- S4-T10: generación dinámica en memoria con ClosedXML, respetando AGENTS.md (implementación de la biblioteca en Infrastructure/Excel), reutilización de cálculos y datos históricos y validación de la condición económica. No adelantar descarga ni interfaz.
+- S4-T11: integración de descarga, habilitación/deshabilitación de la acción, mensaje explicativo, control de permisos y validaciones del servidor, indicador de procesamiento y prevención de solicitudes repetidas.
+- S4-T12: comprobar consistencia de datos y monedas con el presupuesto; conservar la trazabilidad y registrar los resultados reales de las pruebas.
+- US-032/RF-57: al implementar la consulta desde proyectos, reutilizar la generación con la misma condición y los permisos de consulta existentes. El proyecto accede al presupuesto vinculado y su PDF almacenado; no se copia ni se almacena el Excel en Documentos del proyecto.
+
+Documentar la modificación como ajuste funcional de requerimientos existentes, con su motivo, impacto, decisión y evidencias. Distinguir explícitamente la decisión del equipo, la actualización documental y la implementación efectiva. Incluir el prototipo definitivo o evidencia visual de la planilla real cuando esté disponible y aclarar si el formato aún está pendiente de validación formal por EOP.
+
+### 3.8. Pendientes y seguimiento
+
+- [x] Registrar la decisión funcional y la estructura visual acordadas.
+- [x] Preparar instrucciones para actualizar RF-037, RF-038, RF-057, US-014 y US-032 en el Word del anteproyecto.
+- [x] Aplicar y verificar cambios en las cinco secciones de las copias Markdown en la rama `docs/S4-confirmacion-excel` (commits `11d0ddd13d8db1e83cfae46e2dd054ef807d91f2` y `febc06b9d59555710e39b67ddc88f8615fbab143`).
+- [ ] Confirmar la actualización definitiva del Word y comprobar su correspondencia con las copias Markdown; ajustar diferencias si corresponde.
+- [ ] Revisar e integrar los cambios documentales mediante Pull Request con la autorización correspondiente; verificar la aprobación conforme al proceso de gestión de cambios del equipo.
+- [ ] Actualizar el Excel de referencia y el prompt de S4-T10 con la condición de generación y la eliminación de los campos redundantes.
+- [ ] Implementar y revisar S4-T10, S4-T11 y S4-T12 en sus ramas correspondientes, sin adelantar tareas; verificar compilación, pruebas y funcionamiento real.
+- [ ] Verificar la aplicación de la misma regla al acceder desde el proyecto cuando se implemente US-032.
+- [ ] Incorporar el cambio, su justificación, referencias, evidencias visuales y resultados reales a la documentación final del Sprint 4. Revisar el pendiente de validación del formato por EOP.
