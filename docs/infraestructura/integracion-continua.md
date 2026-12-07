@@ -1,7 +1,8 @@
-# Integración continua en EOP — guía de GitHub Actions (S2-T36 y S3-T01)
+# Integración continua en EOP — guía de GitHub Actions (S2-T36, S3-T01 y S4-T01)
 
 **Fecha original:** 16/11/2026. **Tarea:** [S2-T36](https://trello.com/c/E4LOqFwO).  
 **Actualización:** 26/11/2026, tarea S3-T01 (ampliar la integración continua).  
+**Actualización:** 07/12/2026, tarea S4-T01 (verificar migraciones pendientes, sección 12).  
 **Objetivo:** explicar qué hace la integración continua, cómo la configuramos en EOP y cómo comprobar que funciona cuando trabajamos con ramas y Pull Requests.
 
 ## Estado actual: GitHub Actions operativo (26/11/2026)
@@ -84,19 +85,27 @@ Cuando el workflow se inicia, GitHub prepara una computadora temporal y ejecuta 
 | 4 | Recuperar la caché de paquetes NuGet | `actions/cache@v6` trae los paquetes guardados en una ejecución anterior. |
 | 5 | Restaurar dependencias | Descarga los paquetes y bibliotecas que falten, por ejemplo para ASP.NET Core y EF Core. |
 | 6 | Compilar la solución | Es parecido a comprobar que el código se pueda construir en Visual Studio. Si hay un error de compilación, el trabajo falla. |
-| 7 | Esperar a que SQL Server esté disponible | Consulta la base hasta que responda. SQL Server arranca mientras se restaura y compila. |
-| 8 | Ejecutar pruebas automatizadas | Usa `dotnet test` y genera los informes TRX y de cobertura. Si alguna prueba termina mal, el resultado será de fallo. |
-| 9 | Verificar pruebas omitidas y resumir resultados | Un script propio revisa los informes y escribe el resumen de la ejecución. |
-| 10 | Quitar la contraseña temporal de los informes | Reemplaza la contraseña por `***` si apareciera dentro de algún informe. |
-| 11 | Guardar informes de pruebas y cobertura | `actions/upload-artifact@v7` los deja descargables durante 7 días. |
+| 7 | Restaurar herramientas de .NET | `dotnet tool restore` instala `dotnet-ef` en la versión que indica [`.config/dotnet-tools.json`](../../.config/dotnet-tools.json). |
+| 8 | Esperar a que SQL Server esté disponible | Consulta la base hasta que responda. SQL Server arranca mientras se restaura y compila. |
+| 9 | Verificar migraciones pendientes | Comprueba que no haya cambios en el modelo de EF Core sin su migración (sección 12). |
+| 10 | Ejecutar pruebas automatizadas | Usa `dotnet test` y genera los informes TRX y de cobertura. Si alguna prueba termina mal, el resultado será de fallo. |
+| 11 | Verificar pruebas omitidas y resumir resultados | Un script propio revisa los informes y escribe el resumen de la ejecución. |
+| 12 | Quitar la contraseña temporal de los informes | Reemplaza la contraseña por `***` si apareciera dentro de algún informe. |
+| 13 | Guardar informes de pruebas y cobertura | `actions/upload-artifact@v7` los deja descargables durante 7 días. |
 
-Los pasos 9, 10 y 11 **se ejecutan aunque las pruebas fallen**, porque es justamente cuando más necesitamos los informes. Si el código no compila, no hay pruebas y esos tres pasos se saltean.
+Los pasos 11, 12 y 13 **se ejecutan aunque las pruebas fallen**, porque es justamente cuando más necesitamos los informes. Si el código no compila o falla la verificación de migraciones, no hay pruebas y esos tres pasos se saltean.
 
 En `ci.yml`, las instrucciones principales son:
 
 ```bash
 dotnet restore EOP.Gestion.slnx
 dotnet build EOP.Gestion.slnx --configuration Release --no-restore
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes \
+  --project src/EOP.Gestion.Infrastructure \
+  --startup-project src/EOP.Gestion.WebApp \
+  --configuration Release \
+  --no-build
 dotnet test EOP.Gestion.slnx --configuration Release --no-build --no-restore \
   --logger "console;verbosity=normal" \
   --logger "trx;LogFilePrefix=pruebas" \
@@ -105,7 +114,7 @@ dotnet test EOP.Gestion.slnx --configuration Release --no-build --no-restore \
   --results-directory TestResults
 ```
 
-**Qué significan:** `restore` descarga las dependencias, `build` compila y `test` ejecuta las pruebas. Los parámetros `--no-restore` y `--no-build` evitan repetir trabajos que ya se completaron. Los dos `--logger` muestran los resultados en el log y los guardan en un archivo TRX; `--collect` mide la cobertura.
+**Qué significan:** `restore` descarga las dependencias, `build` compila, `tool restore` instala las herramientas del proyecto, `has-pending-model-changes` revisa las migraciones y `test` ejecuta las pruebas. Los parámetros `--no-restore` y `--no-build` evitan repetir trabajos que ya se completaron. Los dos `--logger` muestran los resultados en el log y los guardan en un archivo TRX; `--collect` mide la cobertura.
 
 ## 4. ¿Por qué GitHub prepara otra base SQL?
 
@@ -313,6 +322,7 @@ Un resultado **verde** (`success`) indica que terminaron correctamente los pasos
 | Falla «Esperar a que SQL Server esté disponible» | Las últimas líneas del contenedor, que se muestran en ese mismo paso. |
 | Falla `restore` | Problemas al descargar las dependencias del proyecto. |
 | Falla `build` | Errores del código que impiden compilar. |
+| Falla «Verificar migraciones pendientes» | El mensaje del log. Si dice `Changes have been made to the model`, falta generar y subir la migración. Si dice que falta la cadena de conexión `EopDb`, revisar la variable `ConnectionStrings__EopDb` de ese paso (sección 12). |
 | Falla «Ejecutar pruebas automatizadas» | La prueba concreta que no pasó (resumen, log o TRX). |
 | Falla «Verificar pruebas omitidas» | El mensaje del error: omisiones no permitidas, pruebas de SQL Server sin ejecutar o informes faltantes. |
 | CI pasa, pero la app no conecta con Azure SQL | Es un problema diferente: revisar la [guía de Azure SQL](azure-sql-database.md). |
@@ -330,3 +340,96 @@ No debemos solucionar fallos usando bases productivas para las pruebas, quitando
 - [Azure SQL Database](azure-sql-database.md): documentación de la base de datos real, distinta del SQL Server temporal de pruebas.
 
 Si cambiamos el workflow, sus pasos o las condiciones de ejecución, también tenemos que actualizar esta guía y verificar una ejecución nueva.
+
+## 12. Ampliación de la integración continua — S4-T01
+
+### Verificación de migraciones pendientes
+
+Se incorporaron dos nuevos pasos al workflow ci.yml:
+
+- Restaurar herramientas de .NET mediante dotnet tool restore.
+- Verificar cambios pendientes en el modelo de Entity Framework Core
+  mediante dotnet ef migrations has-pending-model-changes.
+
+El objetivo es detectar modificaciones en el modelo de datos que no
+tengan su correspondiente migración antes de integrar los cambios a main.
+
+Si se detectan cambios pendientes, el workflow falla y no continúa
+con la ejecución de las pruebas automatizadas.
+
+Esta verificación no genera migraciones ni modifica la base de datos.
+
+### La cadena de conexión que necesita EF Core
+
+La primera versión de estos pasos ([PR #136](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/136))
+falló en GitHub Actions con el mensaje `Falta la cadena de conexión 'EopDb'`.
+
+**Por qué pasaba:** para conocer el modelo, `dotnet ef` arranca la configuración de la
+aplicación y crea el `EopDbContext`, y la aplicación exige que exista la cadena
+`ConnectionStrings:EopDb`. En nuestras computadoras sale de los secretos locales
+(*user secrets*), que no están en el repositorio ni en la computadora de GitHub.
+
+**Cómo quedó resuelto** ([PR #137](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/137)):
+el paso «Verificar migraciones pendientes» define la variable de entorno
+`ConnectionStrings__EopDb` (el doble guion bajo equivale a los dos puntos) apuntando al
+SQL Server temporal, con la misma contraseña al azar que usan las pruebas. La variable
+existe solo durante ese paso, así que no hay ningún secreto nuevo en el repositorio ni en GitHub.
+
+`has-pending-model-changes` **no se conecta a la base**: compara el modelo del código con
+la foto que guardó la última migración. La cadena hace falta para poder crear el contexto.
+El paso está ubicado después de «Esperar a que SQL Server esté disponible», pero la
+verificación en sí no depende de que el servidor responda.
+
+### Resultados en GitHub Actions (07/12/2026)
+
+| Ejecución | Commit | Resultado observado |
+|---|---|---|
+| [PR #136](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/47824479740) | `728a930` | **failure** en «Verificar migraciones pendientes» por la cadena de conexión faltante. No se llegaron a ejecutar las pruebas. |
+| [PR #137, intento 1](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/47825222394/attempts/1) | `28a89c9` | La verificación de migraciones terminó bien. **failure** en las pruebas: 2401 en total, 2398 aprobadas, 1 fallida y 2 omitidas. |
+| [PR #137, intento 2](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/47825222394/attempts/2) | `28a89c9` | **success**. `No changes have been made to the model since the last migration.` 2401 pruebas: 2399 aprobadas, 0 fallidas y 2 omitidas permitidas; 585 ejecutadas de clases `*SqlServerTests`. Compilación con 12 advertencias y 0 errores. |
+
+Cobertura del intento 2, sin migraciones:
+
+| Proyecto | Líneas | Ramas |
+|---|---:|---:|
+| `EOP.Gestion.Core` | 95,8 % | 91,2 % |
+| `EOP.Gestion.Infrastructure` | 99,0 % | 95,8 % |
+| `EOP.Gestion.WebApp` | 94,2 % | 83,2 % |
+| **Total** | **96,0 %** (7758 de 8085) | **87,2 %** (3534 de 4051) |
+
+**Prueba intermitente detectada:** la que falló en el intento 1 es
+`GuardadoYEdicionNavegadorTests.EdicionRechazadaOCerradaConDatosEscritos_NoPierdeNadaSinAvisar`
+(prueba de navegador). El intento 2 pasó sin cambiar el código, y la misma prueba también había
+fallado en la [ejecución del push a `main` posterior al PR #135](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/47819039341),
+anterior a S4-T01. No la corrige esta tarea: queda pendiente revisarla.
+
+### Resultados de las verificaciones locales
+
+| Verificación | Resultado |
+|---|---|
+| Restauración de herramientas .NET | Correcto |
+| Compilación en Release | Correcto, 12 advertencias |
+| Modelo sin cambios pendientes | Correcto |
+| Modelo con una propiedad temporal sin migración | Detectado correctamente |
+| Código de salida ante cambios pendientes | 1 |
+| Pruebas automatizadas totales | 2401 |
+| Pruebas aprobadas | 2399 |
+| Pruebas fallidas | 0 |
+| Pruebas omitidas | 2 |
+
+La propiedad temporal utilizada para comprobar la detección de cambios
+pendientes fue eliminada y no forma parte de la implementación.
+
+Al consolidar la documentación en la PR #137 se repitieron las comprobaciones
+de EF Core simulando un entorno sin secretos locales:
+
+| Verificación | Resultado |
+|---|---|
+| Sin la cadena `EopDb` | Falla igual que la PR #136, código de salida 1 |
+| Con una cadena que apunta a un servidor inexistente | Correcto, código de salida 0 |
+| Con una propiedad temporal sin migración | Detectado, código de salida 1 |
+| Pruebas automatizadas con LocalDB | 2401: 2399 aprobadas, 0 fallidas y 2 omitidas permitidas |
+
+La ejecución de GitHub Actions del workflow actualizado ya está verificada
+(ver los resultados más arriba). Si se suben commits nuevos, hay que revisar
+la ejecución que corresponda a ese commit.
