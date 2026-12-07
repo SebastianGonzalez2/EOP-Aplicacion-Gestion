@@ -58,7 +58,7 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos
             return filasModificadas == 1;
         }
 
-        // Si el guardado falla después de pedir el número,ese número se pierde (una secuencia no
+        // Si el guardado falla después de pedir el número, ese número se pierde (una secuencia no
         // se deshace). Los requerimientos no piden una numeración sin saltos, y nunca se repite.
         private async Task<int> ObtenerSiguienteCorrelativoAsync(CancellationToken cancellationToken)
         {
