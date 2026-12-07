@@ -1436,19 +1436,21 @@ La información comprenderá los conceptos, materiales, cantidades, referencias 
 **Reglas de negocio**
 
 
-Cada generación utilizará los datos vigentes del presupuesto en ese momento y sus importes registrados, sin alterar cálculos ni registros.
+La planilla solo podrá generarse cuando los datos económicos del presupuesto estén confirmados y la confirmación esté actualizada, conforme a RF-31. Si nunca se confirmaron los datos o se guardaron modificaciones económicas después de la última confirmación, deberá confirmarse nuevamente antes de generar el Excel.
+
+Cada generación utilizará los conceptos guardados y los importes confirmados que correspondan al presupuesto, junto con la cotización conservada en la confirmación, sin alterar cálculos ni registros. No se combinarán conceptos modificados pendientes de confirmar con importes de una confirmación anterior. Una nueva publicación de la cotización no cambiará por sí sola los valores confirmados.
 
 Los valores de la planilla deberán coincidir con los datos económicos y las monedas del presupuesto; no se sustituirán precios históricos por valores más recientes del catálogo.
 
 La planilla será un resultado generado a demanda y no se conservarán en la aplicación versiones anteriores ni un archivo Excel persistido.
 
-El usuario podrá volver a generar la planilla cuando lo necesite, incluso sin cambios desde la última descarga.
+El usuario podrá volver a generar la planilla cuando lo necesite, incluso sin cambios desde la última descarga, siempre que la confirmación económica esté actualizada.
 
 PENDIENTE DE VALIDAR CON EL CLIENTE: estructura exacta, columnas y presentación de la planilla que utiliza EOP.
 
 Proceso de negocio al que responde: Elaboración de documentación interna del presupuesto.
 
-Dependencias: RF-29; RF-30; RF-20.
+Dependencias: RF-29; RF-30; RF-20; RF-31.
 
 Necesidad asociada: N-01.
 
@@ -1468,9 +1470,13 @@ El archivo se generará nuevamente cada vez que se solicite; no se almacenará c
 **Reglas de negocio**
 
 
-El archivo descargado deberá corresponder al presupuesto seleccionado y a los datos guardados del presupuesto en el momento de la solicitud.
+El archivo descargado deberá corresponder al presupuesto seleccionado, a sus conceptos guardados y a los valores económicos y la cotización de su confirmación actualizada, conforme a RF-31 y RF-37.
 
-Cualquier usuario con acceso de consulta al presupuesto podrá generar y descargar el archivo, conforme a RF-73; la operación es de solo lectura.
+Cualquier usuario con acceso de consulta al presupuesto podrá generar y descargar el archivo, conforme a RF-73, siempre que los datos económicos estén confirmados y la confirmación esté actualizada. La operación es de solo lectura.
+
+Si el usuario accede a una sección que ofrece la generación del Excel y los datos económicos no fueron confirmados o la confirmación está desactualizada, la opción estará deshabilitada y se informará el motivo. Cuando corresponda, se indicará que debe volver al resumen y confirmar los datos económicos. Una vez realizada una confirmación exitosa, la opción volverá a estar disponible para los usuarios autorizados.
+
+El servidor comprobará estas condiciones antes de generar el archivo, incluso ante una solicitud directa. Las mismas condiciones se aplicarán desde Documentos del presupuesto y desde la pestaña Presupuesto de un proyecto asociado.
 
 La generación se hará a demanda; no se exigirá marcar la planilla previa como desactualizada ni impedir nuevas descargas cuando no existan cambios.
 
@@ -1484,7 +1490,7 @@ La estructura y presentación final de la planilla estarán sujetas a validació
 
 Proceso de negocio al que responde: Elaboración de documentación interna del presupuesto.
 
-Dependencias: RF-37; RF-29; RF-73.
+Dependencias: RF-37; RF-29; RF-31; RF-73.
 
 Necesidad asociada: N-01.
 
@@ -2213,7 +2219,7 @@ Cuando exista un presupuesto asociado, deberá poder accederse al PDF final cuan
 
 El PDF deberá poder previsualizarse y descargarse.
 
-La planilla Excel podrá generarse y descargarse a demanda conforme a RF-37 y RF-38, sin exigir que exista un archivo previamente almacenado ni conservar una copia versionada en el sistema.
+La planilla Excel podrá generarse y descargarse a demanda conforme a RF-37 y RF-38, siempre que los datos económicos del presupuesto estén confirmados y la confirmación esté actualizada, sin exigir que exista un archivo previamente almacenado ni conservar una copia versionada en el sistema. Si no se cumple esta condición, la opción estará deshabilitada y se informará el motivo. Una vez cumplida, los usuarios con acceso podrán generar y descargar la planilla.
 
 La documentación deberá corresponder al presupuesto asociado al proyecto.
 
