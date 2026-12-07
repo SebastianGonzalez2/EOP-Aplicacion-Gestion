@@ -176,6 +176,7 @@ namespace EOP.Gestion.WebApp.Controllers
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
         public async Task<IActionResult> Detalle(int id)
         {
+            //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
 
             if (proyecto == null)
@@ -186,8 +187,10 @@ namespace EOP.Gestion.WebApp.Controllers
             // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
                 id, User.GetObjectId(), HttpContext.RequestAborted);
+            //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
 
-            return View(proyecto);
+            return View(proyecto); //Return View lo que hace es devolver la vista Detalle.cshtml
+                                   //con el modelo proyecto, que contiene los datos del proyecto a mostrar en la ficha.
         }
 
         // POST: /Proyectos/CambiarEstado/5
@@ -205,15 +208,16 @@ namespace EOP.Gestion.WebApp.Controllers
             {
                 TempData["MensajeError"] = "No se pudo cambiar el estado: elegí uno de los estados disponibles.";
 
-                return RedirectToAction(nameof(Detalle), new { id });
+                return RedirectToAction(nameof(Detalle), new { id }); //esto hace que se vuelva a la ficha del proyecto con el id pasado como parámetro,
+                                                                      //mostrando el mensaje de error en la vista.
             }
 
-            ResultadoCambiarEstadoProyecto resultado;
+            ResultadoCambiarEstadoProyecto resultado; // El caso de uso devuelve un enum que indica qué pasó:
+                                                      // si se cambió, si ya estaba así, si no se encontró el proyecto, etc.
 
             try
             {
-                resultado = await _cambiarEstadoProyecto.EjecutarAsync(
-                    id, estadoElegido.Value, User.GetObjectId(), HttpContext.RequestAborted);
+                resultado = await _cambiarEstadoProyecto.EjecutarAsync(id, estadoElegido.Value, User.GetObjectId(), HttpContext.RequestAborted);
             }
             catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
             {
