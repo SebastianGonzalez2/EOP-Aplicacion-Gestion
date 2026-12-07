@@ -108,6 +108,9 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["POST Proyectos/ActualizarClientes"] = AdministradorOSupervisor,
         // RF-54 y RF-73: los tres roles consultan la ficha de un proyecto.
         ["GET Proyectos/Detalle"] = "Administrador,Operador,Supervisor",
+        // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
+        // lo controla el caso de uso (CambiarEstadoProyectoTests).
+        ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",
 
         // US-074: los tres roles pueden consultar proveedores.
         ["GET Proveedores/Index"] = "Administrador,Operador,Supervisor",

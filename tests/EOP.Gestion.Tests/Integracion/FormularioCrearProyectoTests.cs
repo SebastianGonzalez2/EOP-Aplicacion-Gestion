@@ -510,6 +510,13 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
     {
         public Task AgregarConCodigoAsignadoAsync(Proyecto proyecto, CancellationToken cancellationToken = default) =>
             throw new DbUpdateException("detalle interno de la base");
+
+        public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> ActualizarEstadoAsync(
+            int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     // Login de mentira: autentica cada pedido con el rol que indica un encabezado.
@@ -521,6 +528,7 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
     {
         public const string Nombre = "Prueba";
         public const string EncabezadoRol = "X-Rol-Prueba";
+        public const string EncabezadoIdentidad = "X-Identidad-Prueba";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
@@ -529,6 +537,12 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
                 new("name", "Usuario de Prueba"),
                 new(ClaimTypes.Role, Request.Headers[EncabezadoRol].ToString())
             };
+
+            // Object ID de Entra, para las pruebas que necesitan saber qué usuario de EOP es.
+            if (Request.Headers.TryGetValue(EncabezadoIdentidad, out var identidadExterna))
+            {
+                claims.Add(new Claim("oid", identidadExterna.ToString()));
+            }
 
             var identidad = new ClaimsIdentity(claims, Nombre);
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identidad), Nombre);

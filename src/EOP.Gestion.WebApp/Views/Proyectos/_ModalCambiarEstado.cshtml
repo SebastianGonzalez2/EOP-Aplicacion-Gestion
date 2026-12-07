@@ -1,0 +1,41 @@
+@using EOP.Gestion.Core.Entidades.Proyectos
+@model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
+
+@* Elegir y confirmar el nuevo estado (US-030 / RF-51), con el diálogo de la guía de diseño
+   (sección 18.1). «Cancelar» y la X solo cierran: no se envía nada. El botón es primario porque
+   el cambio se puede deshacer volviendo a cambiar el estado. *@
+
+<div class="modal fade" id="modal-cambiar-estado" tabindex="-1" aria-labelledby="titulo-cambiar-estado" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formulario-cambiar-estado" class="modal-content" method="post"
+              asp-controller="Proyectos" asp-action="CambiarEstado" asp-route-id="@Model.Id">
+
+            <div class="modal-header">
+                <h2 class="modal-title text-break" id="titulo-cambiar-estado">¿Cambiar el estado de @Model.Nombre?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancelar"></button>
+            </div>
+
+            <div class="modal-body">
+                <p>El estado actual es <strong>@NombreDeEstadoProyecto.Obtener(Model.Estado)</strong>.</p>
+
+                <label for="nuevo-estado" class="form-label">Nuevo estado<span class="obligatorio" aria-hidden="true">*</span></label>
+                <select id="nuevo-estado" name="nuevoEstado" class="form-select" required aria-required="true">
+                    <option value="">Seleccioná un estado</option>
+                    @foreach (EstadoProyecto estado in Enum.GetValues<EstadoProyecto>())
+                    {
+                        @* Solo se ofrecen los otros cuatro: desde cualquiera se puede pasar a cualquiera. *@
+                        if (estado != Model.Estado)
+                        {
+                            <option value="@((int)estado)">@NombreDeEstadoProyecto.Obtener(estado)</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-boton-cancelar>Cancelar</button>
+                <button type="submit" class="btn btn-primary" data-boton-confirmar>Cambiar estado</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,33 @@
+using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.Entidades.Usuarios;
+
+namespace EOP.Gestion.Core.ServiciosDominio.Proyectos
+{
+    // Reglas de quién puede hacer qué sobre un proyecto en particular (RF-73).
+    public static class PermisosProyecto
+    {
+        // RF-51: Supervisor y Administrador cambian el estado de cualquier proyecto. El Operador,
+        // solo el de los proyectos donde es el Responsable.
+        public static bool PuedeCambiarEstado(Proyecto proyecto, Usuario usuario)
+        {
+            if (!usuario.Activo)
+            {
+                return false;
+            }
+
+            if (usuario.Rol == RolUsuario.Supervisor || usuario.Rol == RolUsuario.Administrador)
+            {
+                return true;
+            }
+
+            if (usuario.Rol == RolUsuario.Operador)
+            {
+                // Acá no miramos los participantes a propósito: participar en un proyecto
+                // no alcanza para cambiarle el estado.
+                return usuario.Id == proyecto.ResponsableId;
+            }
+
+            return false;
+        }
+    }
+}

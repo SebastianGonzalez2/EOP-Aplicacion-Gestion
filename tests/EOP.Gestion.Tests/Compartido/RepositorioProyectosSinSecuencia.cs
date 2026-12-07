@@ -2,6 +2,7 @@ using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Core.ServiciosDominio.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
 
 namespace EOP.Gestion.Tests.Compartido;
 
@@ -18,4 +19,12 @@ public sealed class RepositorioProyectosSinSecuencia(EopDbContext contexto) : IR
         contexto.Proyectos.Add(proyecto);
         await contexto.SaveChangesAsync(cancellationToken);
     }
+
+    // Lo que no depende de la secuencia usa el repositorio real, que sí funciona en SQLite.
+    public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default) =>
+        new RepositorioProyectos(contexto).ObtenerPorIdAsync(proyectoId, cancellationToken);
+
+    public Task<bool> ActualizarEstadoAsync(
+        int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
+        new RepositorioProyectos(contexto).ActualizarEstadoAsync(proyectoId, responsableIdComprobado, nuevoEstado, cancellationToken);
 }

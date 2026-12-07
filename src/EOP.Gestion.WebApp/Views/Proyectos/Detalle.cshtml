@@ -3,6 +3,9 @@
 
 @{
     ViewData["Title"] = Model.Nombre;
+
+    // Lo calcula el Controller. Esconder el botón es comodidad: el permiso se controla en el POST.
+    bool puedeCambiarEstado = ViewData["PuedeCambiarEstado"] is true;
 }
 
 @* Ficha básica de un proyecto (US-026), con el encabezado y los datos generales de la guía de
@@ -22,7 +25,16 @@
         <h1>@Model.Nombre</h1>
         <p class="text-break">@Model.Codigo</p>
     </div>
-    <partial name="_EtiquetaEstadoProyecto" model="Model.Estado" />
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <partial name="_EtiquetaEstadoProyecto" model="Model.Estado" />
+        @if (puedeCambiarEstado)
+        {
+            <button type="button" class="btn btn-outline-secondary"
+                    data-bs-toggle="modal" data-bs-target="#modal-cambiar-estado">
+                Cambiar estado
+            </button>
+        }
+    </div>
 </div>
 
 <partial name="_Mensajes" />
@@ -69,3 +81,12 @@
         }
     </ul>
 </section>
+
+@if (puedeCambiarEstado)
+{
+    <partial name="_ModalCambiarEstado" model="Model" />
+}
+
+@section Scripts {
+    <script src="~/js/cambiar-estado-proyecto.js" asp-append-version="true"></script>
+}
