@@ -330,3 +330,40 @@ No debemos solucionar fallos usando bases productivas para las pruebas, quitando
 - [Azure SQL Database](azure-sql-database.md): documentación de la base de datos real, distinta del SQL Server temporal de pruebas.
 
 Si cambiamos el workflow, sus pasos o las condiciones de ejecución, también tenemos que actualizar esta guía y verificar una ejecución nueva.
+## 12. Ampliación de la integración continua — S4-T01
+
+### Verificación de migraciones pendientes
+
+Se incorporaron dos nuevos pasos al workflow ci.yml:
+
+- Restaurar herramientas de .NET mediante dotnet tool restore.
+- Verificar cambios pendientes en el modelo de Entity Framework Core
+  mediante dotnet ef migrations has-pending-model-changes.
+
+El objetivo es detectar modificaciones en el modelo de datos que no
+tengan su correspondiente migración antes de integrar los cambios a main.
+
+Si se detectan cambios pendientes, el workflow falla y no continúa
+con la ejecución de las pruebas automatizadas.
+
+Esta verificación no genera migraciones ni modifica la base de datos.
+
+### Resultados de las verificaciones locales
+
+| Verificación | Resultado |
+|---|---|
+| Restauración de herramientas .NET | Correcto |
+| Compilación en Release | Correcto, 12 advertencias |
+| Modelo sin cambios pendientes | Correcto |
+| Modelo con una propiedad temporal sin migración | Detectado correctamente |
+| Código de salida ante cambios pendientes | 1 |
+| Pruebas automatizadas totales | 2401 |
+| Pruebas aprobadas | 2399 |
+| Pruebas fallidas | 0 |
+| Pruebas omitidas | 2 |
+
+La propiedad temporal utilizada para comprobar la detección de cambios
+pendientes fue eliminada y no forma parte de la implementación.
+
+Queda pendiente verificar la ejecución del workflow actualizado
+en GitHub Actions mediante el Pull Request de S4-T01.
