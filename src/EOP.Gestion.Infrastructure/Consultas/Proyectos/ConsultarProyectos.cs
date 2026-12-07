@@ -19,13 +19,8 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
         // seguir disponibles para consulta (RF-46). Los más recientes aparecen primero.
         // La búsqueda por nombre y los filtros (RF-47) son opcionales: el que no se informa no
         // restringe nada, y si se informan varios el proyecto tiene que cumplirlos todos.
-        public async Task<List<ProyectoListadoDto>> EjecutarAsync(
-            string? nombre = null,
-            int? clienteId = null,
-            EstadoProyecto? estado = null,
-            int? tipoProyectoId = null,
-            int? responsableId = null,
-            CancellationToken cancellationToken = default)
+        public async Task<List<ProyectoListadoDto>> EjecutarAsync(string? nombre = null,int? clienteId = null,EstadoProyecto? estado = null,int? tipoProyectoId = null,
+            int? responsableId = null,CancellationToken cancellationToken = default)
         {
             // Arrancamos con todos los proyectos y vamos agregando condiciones. Todavía no se
             // consulta la base: EF Core arma un solo SELECT con todos los WHERE recién al final.
@@ -83,6 +78,7 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
 
                 select new ProyectoListadoDto
                 {
+                    Id = proyecto.Id,
                     Codigo = proyecto.Codigo,
                     Nombre = proyecto.Nombre,
                     NombreCliente = cliente.Nombre,

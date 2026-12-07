@@ -162,7 +162,13 @@
 
                         <tr>
                             <td class="col-principal">
-                                <span class="d-block fw-semibold text-break">@proyecto.Nombre</span>
+
+                                @* S4-T08: el nombre permite acceder a la ficha del proyecto seleccionado. *@
+                                <a asp-controller="Proyectos"
+                                   asp-action="Detalle"
+                                   asp-route-id="@proyecto.Id"
+                                   class="nombre d-block fw-semibold text-break">@proyecto.Nombre</a>
+
                                 @* El código es largo y se corta con «…»; completo se ve al pasar el mouse. *@
                                 <span class="codigo" title="@proyecto.Codigo">@proyecto.Codigo</span>
                             </td>
