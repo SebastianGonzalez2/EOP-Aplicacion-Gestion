@@ -60,11 +60,14 @@ public sealed class ListadoProyectosTests : IDisposable
         string[] columnas = Regex.Matches(contenido, "<th scope=\"col\">(.*?)</th>")
             .Select(columna => columna.Groups[1].Value)
             .ToArray();
+
         Assert.Equal(
             ["Proyecto", "Cliente", "Estado", "Tipo de proyecto", "Responsable", "Fecha de inicio"], columnas);
 
         string fila = Assert.Single(ObtenerFilas(contenido));
+
         Assert.Equal(6, Regex.Matches(fila, "<td").Count);
+
         foreach (string dato in new[]
                  {
                      "Auditoría energética", "PRO-20261207-PRUEBA-0001", "Cliente activo", "Pendiente de inicio",
@@ -76,10 +79,12 @@ public sealed class ListadoProyectosTests : IDisposable
 
         // La fecha estimada de finalización no es una columna del listado.
         Assert.DoesNotContain("20/01/2027", contenido);
+
         // En la tabla la etiqueta va en tamaño normal; la grande es la de la ficha.
         Assert.DoesNotContain("fs-6", fila);
-        // El acceso a la ficha (S4-T08) todavía no está.
-        Assert.DoesNotContain("/Proyectos/Detalle", contenido);
+
+        // S4-T08: el nombre del proyecto permite acceder a su ficha.
+        Assert.Contains("/Proyectos/Detalle/", fila);
     }
 
     [Fact]
@@ -102,12 +107,15 @@ public sealed class ListadoProyectosTests : IDisposable
             ("Obra en ejecución", "En ejecución"),
             ("Obra pendiente", "Pendiente de inicio")
         ];
+
         Assert.Equal(esperado.Length, filas.Count);
+
         Assert.All(esperado.Zip(filas), par =>
         {
             Assert.Contains(par.First.Nombre, par.Second);
             Assert.Contains($">{par.First.Estado}<", par.Second);
         });
+
         Assert.Contains("Se muestran 5 proyectos.", contenido);
     }
 
@@ -135,6 +143,7 @@ public sealed class ListadoProyectosTests : IDisposable
         string contenido = ObtenerContenido(await LeerListadoAsync("Operador", consulta));
 
         Assert.Equal(6, ObtenerFilas(contenido).Count);
+
         Assert.All(
             new[] { "clienteId", "estado", "tipoProyectoId", "responsableId" },
             filtro => Assert.Empty(ObtenerSeleccionadas(contenido, filtro)));
@@ -163,6 +172,7 @@ public sealed class ListadoProyectosTests : IDisposable
     public async Task CadaFiltroPorSeparado_MuestraSoloLosQueCoinciden(string filtro, string distinto)
     {
         AgregarProyectosParaFiltrar();
+
         string consulta = filtro switch
         {
             "cliente" => $"?clienteId={_fabrica.ClienteInactivoId}",
@@ -185,6 +195,7 @@ public sealed class ListadoProyectosTests : IDisposable
 
         string consulta = $"?clienteId={_fabrica.ClienteActivoId}&estado={(int)EstadoProyecto.PendienteDeInicio}" +
             $"&tipoProyectoId={_fabrica.TipoProyectoId}&responsableId={_fabrica.UsuarioActivoId}{busqueda}";
+
         List<string> filas = ObtenerFilas(ObtenerContenido(await LeerListadoAsync("Administrador", consulta)));
 
         Assert.Equal(esperados.Length, filas.Count);
@@ -202,6 +213,7 @@ public sealed class ListadoProyectosTests : IDisposable
 
         string consulta = $"?clienteId={_fabrica.ClienteInactivoId}&responsableId={_fabrica.UsuarioInactivoId}" +
             $"&estado={(int)EstadoProyecto.Cancelado}";
+
         string contenido = ObtenerContenido(await LeerListadoAsync(rol, consulta));
 
         Assert.Contains("Proyecto histórico", Assert.Single(ObtenerFilas(contenido)));
@@ -216,9 +228,11 @@ public sealed class ListadoProyectosTests : IDisposable
         Assert.Equal(["Todos", "Cliente activo", "Cliente inactivo"], ObtenerOpciones(contenido, "clienteId"));
         Assert.Equal(["Todos", "Usuario activo", "Usuario inactivo"], ObtenerOpciones(contenido, "responsableId"));
         Assert.Equal(["Todos", "Eficiencia energética", "Obra"], ObtenerOpciones(contenido, "tipoProyectoId"));
+
         Assert.Equal(
             ["Todos", "Pendiente de inicio", "En ejecución", "En pausa", "Finalizado", "Cancelado"],
             ObtenerOpciones(contenido, "estado"));
+
         Assert.Equal(5, Regex.Matches(contenido, "class=\"form-label\"").Count);
     }
 
@@ -229,6 +243,7 @@ public sealed class ListadoProyectosTests : IDisposable
 
         string consulta = $"?nombre=buscada&clienteId={_fabrica.ClienteActivoId}&estado={(int)EstadoProyecto.PendienteDeInicio}" +
             $"&tipoProyectoId={_fabrica.TipoProyectoId}&responsableId={_fabrica.UsuarioActivoId}";
+
         string contenido = ObtenerContenido(await LeerListadoAsync("Operador", consulta));
 
         Assert.Matches("<input id=\"f-nombre\"[^>]*value=\"buscada\"", contenido);
@@ -236,6 +251,7 @@ public sealed class ListadoProyectosTests : IDisposable
         Assert.Equal(["Pendiente de inicio"], ObtenerSeleccionadas(contenido, "estado"));
         Assert.Equal(["Obra"], ObtenerSeleccionadas(contenido, "tipoProyectoId"));
         Assert.Equal(["Usuario activo"], ObtenerSeleccionadas(contenido, "responsableId"));
+
         // El formulario consulta por GET y limpiar es volver al listado sin parámetros.
         Assert.Matches("<form[^>]*method=\"get\"", contenido);
         Assert.Matches("<a[^>]*href=\"/Proyectos\">\\s*<i[^>]*></i>Limpiar filtros", contenido);
@@ -300,6 +316,73 @@ public sealed class ListadoProyectosTests : IDisposable
         Assert.DoesNotContain("Proyecto visible", await respuesta.Content.ReadAsStringAsync());
     }
 
+    // S4-T08: acceso a la ficha del proyecto desde el listado (US-025, RF-46 y RF-73).
+
+    [Theory]
+    [InlineData("Operador")]
+    [InlineData("Supervisor")]
+    [InlineData("Administrador")]
+    public async Task Listado_PermiteAccederALaFichaDelProyectoSeleccionado(string rol)
+    {
+        Agregar(1, "Proyecto alfa");
+        Agregar(2, "Proyecto beta");
+
+        string contenido = ObtenerContenido(await LeerListadoAsync(rol));
+
+        List<string> filas = ObtenerFilas(contenido);
+
+        Assert.Equal(2, filas.Count);
+
+        using HttpClient cliente = CrearCliente(rol);
+
+        // Comprobamos dos proyectos distintos para asegurarnos de que cada enlace
+        // lleva a la ficha correspondiente y no siempre al mismo proyecto.
+        foreach (string nombre in new[] { "Proyecto alfa", "Proyecto beta" })
+        {
+            string fila = Assert.Single(filas, fila => fila.Contains(nombre));
+
+            Match enlace = Regex.Match(
+                fila,
+                "<a[^>]*href=\"(/Proyectos/Detalle/[1-9][0-9]*)\"[^>]*>\\s*"
+                + Regex.Escape(nombre) + "\\s*</a>");
+
+            Assert.True(enlace.Success);
+
+            HttpResponseMessage respuesta =
+                await cliente.GetAsync(enlace.Groups[1].Value);
+
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+
+            string ficha = WebUtility.HtmlDecode(
+                await respuesta.Content.ReadAsStringAsync());
+
+            Assert.Contains($"<h1>{nombre}</h1>", ficha);
+        }
+    }
+
+    [Fact]
+    public async Task Ficha_SinUnRolDeEopSeDeniega()
+    {
+        Agregar(1, "Proyecto protegido");
+
+        string contenido = ObtenerContenido(
+            await LeerListadoAsync("Administrador"));
+
+        Match enlace = Regex.Match(
+            contenido,
+            "href=\"(/Proyectos/Detalle/[1-9][0-9]*)\"");
+
+        Assert.True(enlace.Success);
+
+        // RNF-4: aunque el usuario conozca la URL, el servidor debe comprobar su rol.
+        using HttpClient cliente = CrearCliente("Invitado");
+
+        HttpResponseMessage respuesta =
+            await cliente.GetAsync(enlace.Groups[1].Value);
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
     // Sembrado por la migración junto con «Obra».
     private int OtroTipoProyectoId => _fabrica.TipoProyectoId == 1 ? 2 : 1;
 
@@ -337,6 +420,7 @@ public sealed class ListadoProyectosTests : IDisposable
         int? tipoProyectoId = null)
     {
         using IServiceScope alcance = _fabrica.Services.CreateScope();
+
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
 
         contexto.Proyectos.Add(new Proyecto
@@ -352,6 +436,7 @@ public sealed class ListadoProyectosTests : IDisposable
             FechaEstimadaFinalizacion = new DateOnly(2027, 1, 20),
             FechaCreacion = new DateTime(2026, 12, 7, 15, numero, 0)
         });
+
         contexto.SaveChanges();
     }
 
@@ -362,6 +447,7 @@ public sealed class ListadoProyectosTests : IDisposable
             AllowAutoRedirect = false,
             BaseAddress = new Uri("https://localhost")
         });
+
         cliente.DefaultRequestHeaders.Add(FormularioCrearProyectoTests.EsquemaDePrueba.EncabezadoRol, rol);
 
         return cliente;
@@ -384,6 +470,8 @@ public sealed class ListadoProyectosTests : IDisposable
     {
         string cuerpo = Regex.Match(contenido, "<tbody>.*?</tbody>", RegexOptions.Singleline).Value;
 
-        return Regex.Matches(cuerpo, "<tr>.*?</tr>", RegexOptions.Singleline).Select(fila => fila.Value).ToList();
+        return Regex.Matches(cuerpo, "<tr>.*?</tr>", RegexOptions.Singleline)
+            .Select(fila => fila.Value)
+            .ToList();
     }
 }
