@@ -1,4 +1,4 @@
-@model List<EOP.Gestion.Core.DTOs.Proyectos.ProyectoListadoDto>
+@model EOP.Gestion.WebApp.ViewModels.Proyectos.ListadoProyectosViewModel
 
 @{
     ViewData["Title"] = "Proyectos";
@@ -6,20 +6,26 @@
     // RF-73: los tres roles consultan, pero solo Supervisor y Administrador crean proyectos.
     // Ocultar el botón es comodidad: el control real está en el Controller.
     bool puedeCrearProyectos = User.IsInRole("Supervisor") || User.IsInRole("Administrador");
+
+    // Un criterio mal escrito en la URL (por ejemplo, un texto donde va un número) no llega
+    // a cargarse en los filtros, así que también miramos si hubo errores.
+    bool criteriosValidos = ViewData.ModelState.IsValid;
+    bool hayCriterios = Model.Filtros.HayCriterios || !criteriosValidos;
 }
 
-@* Listado general de proyectos (US-025), con las columnas de RF-46 y la tabla de la sección 13
-   de docs/diseno-visual/diseno-visual.md. El código va debajo del nombre, como indica la guía.
-   La búsqueda y los filtros son de S4-T07 y el acceso a la ficha, de S4-T08. *@
+@* Listado general de proyectos (US-025), con las columnas de RF-46, la búsqueda y los filtros
+   de RF-47, y los paneles de las secciones 12, 13 y 17 de docs/diseno-visual/diseno-visual.md.
+   El código va debajo del nombre, como indica la guía. El acceso a la ficha es de S4-T08. *@
 
 <div class="encabezado">
     <div>
         <h1>Proyectos</h1>
-        <p>Consultá los proyectos registrados en EOP.</p>
+        <p>Buscá un proyecto por nombre o combiná filtros para acotar el listado.</p>
     </div>
 
-    @* Si el listado está vacío, el botón aparece en el mensaje del medio y no lo repetimos acá. *@
-    @if (puedeCrearProyectos && Model.Count > 0)
+    @* Si el listado está vacío, el botón aparece en el mensaje del medio y no lo repetimos acá.
+       Cuando se está buscando, el mensaje del medio ofrece limpiar, así que el alta queda arriba. *@
+    @if (puedeCrearProyectos && (Model.Proyectos.Count > 0 || hayCriterios))
     {
         <a asp-controller="Proyectos" asp-action="Crear" class="btn btn-primary">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
@@ -29,20 +35,106 @@
 
 <partial name="_Mensajes" />
 
+@if (!criteriosValidos)
+{
+    <div class="alert mensaje mensaje-error" role="alert">
+        <i class="bi bi-x-octagon" aria-hidden="true"></i>
+        <div class="mensaje-cuerpo">
+            Alguno de los criterios no es válido. Elegí las opciones de las listas, buscá con hasta
+            200 caracteres o limpiá los filtros.
+        </div>
+    </div>
+}
+
+@* Formulario GET: los criterios quedan en la URL y buscar no modifica ningún proyecto. *@
+<form asp-controller="Proyectos" asp-action="Index"
+      method="get" class="panel mb-3" role="search" aria-label="Filtros de proyectos">
+
+    <div class="panel-cuerpo">
+        <div class="row g-3 align-items-end">
+
+            <div class="col-12 col-xl-4">
+                <label class="form-label" for="f-nombre">Nombre del proyecto</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <input id="f-nombre" name="nombre" type="search" class="form-control border-start-0"
+                           maxlength="200" placeholder="Ej.: auditoría planta" value="@Model.Filtros.Nombre" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label" for="f-cliente">Cliente</label>
+                <select id="f-cliente" name="clienteId" class="form-select" asp-items="Model.Clientes">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label" for="f-estado">Estado</label>
+                <select id="f-estado" name="estado" class="form-select" asp-items="Model.Estados">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label" for="f-tipo">Tipo de proyecto</label>
+                <select id="f-tipo" name="tipoProyectoId" class="form-select" asp-items="Model.TiposProyecto">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label" for="f-responsable">Responsable</label>
+                <select id="f-responsable" name="responsableId" class="form-select" asp-items="Model.Responsables">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+
+            @* Secundario, porque el botón principal de la pantalla es «Nuevo proyecto». *@
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-search me-1" aria-hidden="true"></i>Buscar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-pie d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="text-body-secondary small">La búsqueda y los filtros se combinan: se muestran los proyectos que cumplen todos.</span>
+        @* Limpiar es volver al listado sin nada en la URL. *@
+        <a asp-controller="Proyectos" asp-action="Index" class="btn btn-link btn-sm text-decoration-none p-0">
+            <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtros
+        </a>
+    </div>
+</form>
+
 <section class="panel" aria-label="Listado de proyectos">
 
-    @if (Model.Count == 0)
+    @if (Model.Proyectos.Count == 0)
     {
         <div class="sin-resultados" role="status">
-            <i class="bi bi-inbox" aria-hidden="true"></i>
-            <h2>Todavía no hay proyectos registrados</h2>
-            <p>Cuando se registre un proyecto, va a aparecer en este listado.</p>
-
-            @if (puedeCrearProyectos)
+            @* No es lo mismo que nada coincida a que todavía no haya proyectos (sección 17.1). *@
+            @if (hayCriterios)
             {
-                <a asp-controller="Proyectos" asp-action="Crear" class="btn btn-primary">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h2>No hay proyectos que cumplan estos filtros</h2>
+                <p>Probá quitar alguno de los filtros o buscar con otro nombre.</p>
+                <a asp-controller="Proyectos" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtros
                 </a>
+            }
+            else
+            {
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h2>Todavía no hay proyectos registrados</h2>
+                <p>Cuando se registre un proyecto, va a aparecer en este listado.</p>
+
+                if (puedeCrearProyectos)
+                {
+                    <a asp-controller="Proyectos" asp-action="Crear" class="btn btn-primary">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo proyecto
+                    </a>
+                }
             }
         </div>
     }
@@ -62,7 +154,7 @@
                 </thead>
 
                 <tbody>
-                    @foreach (var proyecto in Model)
+                    @foreach (var proyecto in Model.Proyectos)
                     {
                         // Le avisamos a la etiqueta del estado que va dentro de una tabla.
                         ViewDataDictionary datosEtiqueta = new ViewDataDictionary(ViewData);
@@ -100,13 +192,13 @@
 
         <div class="panel-pie">
             <span class="text-body-secondary small">
-                @if (Model.Count == 1)
+                @if (Model.Proyectos.Count == 1)
                 {
                     @:Se muestra 1 proyecto.
                 }
                 else
                 {
-                    @:Se muestran @Model.Count proyectos.
+                    @:Se muestran @Model.Proyectos.Count proyectos.
                 }
             </span>
         </div>
