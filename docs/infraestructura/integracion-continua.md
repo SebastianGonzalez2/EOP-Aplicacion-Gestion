@@ -3,6 +3,7 @@
 **Fecha original:** 16/11/2026. **Tarea:** [S2-T36](https://trello.com/c/E4LOqFwO).  
 **Actualización:** 26/11/2026, tarea S3-T01 (ampliar la integración continua).  
 **Actualización:** 07/12/2026, tarea S4-T01 (verificar migraciones pendientes, sección 12).  
+**Actualización:** 08/12/2026, incorporación de la rama `deploy` al flujo de integración continua (sección 13).  
 **Objetivo:** explicar qué hace la integración continua, cómo la configuramos en EOP y cómo comprobar que funciona cuando trabajamos con ramas y Pull Requests.
 
 ## Estado actual: GitHub Actions operativo (26/11/2026)
@@ -42,7 +43,8 @@ En EOP usamos **GitHub Actions**, una herramienta de GitHub que ejecuta pasos au
 | **Repositorio** | El lugar de GitHub donde guardamos el código y su historial. |
 | **Rama (branch)** | Una versión de trabajo del código; cada tarea tiene su propia rama. |
 | **`main`** | La rama principal del proyecto, donde integramos los cambios aprobados. |
-| **Pull Request (PR)** | La solicitud para revisar los cambios de una rama antes de unirlos a `main`. |
+| **`deploy`** | Rama permanente que conserva la última versión validada para demostraciones al cliente. No es una rama de desarrollo. |
+| **Pull Request (PR)** | La solicitud para revisar los cambios de una rama antes de unirlos a otra; de una rama de tarea a `main`, o de `main` a `deploy`. |
 | **Fork** | Una copia del repositorio en la cuenta de otra persona, desde la que puede proponernos un PR. |
 | **Workflow** | La lista de pasos automáticos que GitHub tiene que ejecutar. |
 | **Job** | Un trabajo dentro del workflow; nuestro trabajo se llama `compilar-y-probar`. |
@@ -62,8 +64,8 @@ La tarea [S2-T04 — Configurar integración continua](https://trello.com/c/M3ct
 | Configuración | Qué significa |
 |---|---|
 | Nombre: `Integración continua EOP` | Así aparece en la pestaña Actions de GitHub. |
-| Pull Request hacia `main` | Cuando abrimos o actualizamos un PR que propone cambios a la rama principal, GitHub ejecuta las comprobaciones. |
-| Push a `main` | Después de que se actualiza la rama principal, GitHub vuelve a comprobar ese código. |
+| Pull Request hacia `main` o `deploy` | Cuando abrimos o actualizamos un PR hacia alguna de estas ramas, GitHub ejecuta las comprobaciones. |
+| Push a `main` o `deploy` | Después de que se actualiza alguna de estas ramas, GitHub vuelve a comprobar el código integrado. |
 | `workflow_dispatch` | También podemos iniciar el workflow manualmente desde Actions. |
 | `ubuntu-24.04` | GitHub prepara una computadora temporal con Ubuntu (Linux). Es un runner estándar. |
 | `.NET 10` | Es la versión de .NET que utiliza nuestro proyecto para compilar y hacer pruebas. |
@@ -175,7 +177,7 @@ Se guardan los paquetes descargados (`~/.nuget/packages`). La clave depende de l
 
 ### Cancelación de ejecuciones obsoletas
 
-Si subimos un commit nuevo a un PR mientras corre la ejecución anterior, esa se **cancela** porque ya no representa el código actual. Las ejecuciones de `main` y las manuales **no se cancelan** entre sí.
+Si subimos un commit nuevo a un PR mientras corre la ejecución anterior, esa se **cancela** porque ya no representa el código actual. Las ejecuciones de `main`, de `deploy` y las manuales **no se cancelan** entre sí.
 
 ### Límites de tiempo
 
@@ -266,7 +268,7 @@ También se descargaron los artefactos de las ejecuciones #89, #90 y #91: conten
 
 ## 8. ¿Cómo lo usamos al terminar una tarea?
 
-1. Trabajamos en la **rama propia de la tarea**, sin modificar `main` directamente.
+1. Trabajamos en la **rama propia de la tarea**, desde `main` actualizado, sin modificar directamente `main` ni `deploy`.
 2. Compilamos y probamos en nuestra computadora lo que modificamos, desde la carpeta que contiene `EOP.Gestion.slnx`:
 
    ```powershell
@@ -317,7 +319,7 @@ Un resultado **verde** (`success`) indica que terminaron correctamente los pasos
 
 | Qué vemos | Qué revisamos |
 |---|---|
-| No aparece ninguna ejecución | Que el PR apunte a `main`, que no tenga conflictos y que el workflow siga habilitado. En un PR externo puede estar esperando aprobación. |
+| No aparece ninguna ejecución | Que el PR apunte a `main` o `deploy`, que no tenga conflictos y que el workflow siga habilitado. En un PR externo puede estar esperando aprobación. En una promoción inicial a `deploy`, comprobar también que la configuración actualizada de CI esté incluida en el PR. |
 | Falla «Iniciar SQL Server de pruebas» | La descarga de la imagen del contenedor o el arranque de Docker. |
 | Falla «Esperar a que SQL Server esté disponible» | Las últimas líneas del contenedor, que se muestran en ese mismo paso. |
 | Falla `restore` | Problemas al descargar las dependencias del proyecto. |
@@ -433,3 +435,66 @@ de EF Core simulando un entorno sin secretos locales:
 La ejecución de GitHub Actions del workflow actualizado ya está verificada
 (ver los resultados más arriba). Si se suben commits nuevos, hay que revisar
 la ejecución que corresponda a ese commit.
+
+## 13. Rama estable para demostraciones — deploy (08/12/2026)
+
+### Propósito
+
+Se incorpora `deploy` como segunda rama permanente del repositorio. `main` sigue siendo la rama de integración del desarrollo y el punto de partida de las ramas de tarea. `deploy` conserva una versión previamente validada para demostrar al cliente sin incorporar automáticamente los cambios nuevos de `main`.
+
+La rama se creó inicialmente desde el mismo commit de `main` (`c8dc8e9`); esa igualdad no significa que la versión esté validada. En el momento de crearla, las comprobaciones automáticas de ese commit todavía estaban en ejecución.
+
+### Flujo de promoción
+
+```text
+Rama de tarea (desde main)
+        |
+        | PR revisada + CI correcta
+        v
+      main
+        |
+        | Validación del código integrado
+        | PR main -> deploy + revisión + CI correcta
+        v
+      deploy
+        |
+        | CI posterior al merge + prueba del entorno de demo
+        v
+  Versión apta para demostrar
+```
+
+1. Completar e integrar cada tarea a `main` siguiendo la sección 8.
+2. Elegir un commit candidato de `main` con la CI correcta. Verificar manualmente las funcionalidades a demostrar, sus criterios de aceptación y los flujos que podrían haberse afectado (regresión).
+3. Abrir un PR con **base `deploy` y compare `main`**. No es necesario hacerlo por cada tarea: se pueden agrupar varias funcionalidades ya integradas y validadas.
+4. Revisar los cambios, obtener la aprobación del otro integrante y comprobar que el trabajo `compilar-y-probar` del PR termine correctamente. Si llega un commit nuevo a `main` durante la revisión, verificar el nuevo candidato y no usar como evidencia los resultados del anterior.
+5. Integrar la promoción mediante **merge commit** (no squash ni rebase), para conservar la ascendencia de las promociones anteriores. Si hay un fallo, no integrar: corregir en una rama de tarea, llevar la corrección a `main` y volver a validar.
+6. Comprobar la CI posterior al merge y que la aplicación funcione con la configuración y los datos del entorno de demostración. Identificar el commit de `deploy` efectivamente validado con un tag, por ejemplo `demo-v0.1.0`. Conservar el tag como referencia de la versión mostrada.
+
+No hacer push directo, force push ni borrar `deploy`. No desarrollar funcionalidades ni correcciones directamente en ella. Si `main` falla después de una promoción, `deploy` permanece en el último estado promovido hasta que se apruebe una nueva versión. Si falla el entorno de demostración tras una promoción, no considerar esa versión apta; evaluar la recuperación del último tag validado junto con la compatibilidad de datos y migraciones.
+
+### Controles automáticos y protecciones
+
+En `.github/workflows/ci.yml` se amplían los disparadores `push` y `pull_request` a las dos ramas:
+
+```yaml
+on:
+  push:
+    branches: [main, deploy]
+  pull_request:
+    branches: [main, deploy]
+  workflow_dispatch:
+```
+
+Se mantienen todos los pasos existentes: compilación, SQL Server temporal, verificación de migraciones pendientes, pruebas y control de omisiones, cobertura e informes. No se agregan secretos ni se configura un despliegue automático.
+
+La ampliación de CI no equivale a una protección de ramas. El equipo debe configurar y verificar en GitHub las protecciones correspondientes: PR obligatoria, una revisión del otro integrante, check `compilar-y-probar` obligatorio, bloqueo de force push y eliminación, sin excepciones que permitan saltarse estos controles. Es recomendable exigirlas también en `main`. Hasta que estén configuradas, el equipo debe respetar manualmente los controles. Esta actualización de archivos no modifica las protecciones del repositorio.
+
+Para comprobar la ampliación de CI, verificar el resultado del PR de configuración hacia `main` y luego las ejecuciones reales de la primera promoción autorizada hacia `deploy` (PR y push posterior al merge). Registrar sus enlaces y resultados cuando se produzcan; no dar por ejecutadas estas comprobaciones por el solo hecho de modificar el YAML.
+
+### Separación del entorno de demostración
+
+La rama `deploy` protege una versión del código, no una copia de la base de datos ni de los archivos. Si el desarrollo modifica el esquema de una base compartida o los documentos, una versión estable del código podría dejar de funcionar.
+
+Para evitarlo, se recomienda que la demostración utilice una base de datos y almacenamiento de archivos aislados de desarrollo, con datos ficticios, migraciones compatibles y configuración de acceso verificada. Antes de presentar al cliente, comprobar los flujos de autenticación, persistencia y las integraciones que se vayan a mostrar.
+
+La creación de la rama y este cambio de CI no aprovisionan recursos de Azure, no modifican Azure SQL ni Blob Storage y no publican la aplicación en Azure App Service. Esas tareas se gestionan por separado.
