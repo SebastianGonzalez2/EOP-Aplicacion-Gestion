@@ -37,8 +37,8 @@ public class DatosConfirmadosViewModel
     }
 }
 
-// S3-T23: sección Documentos del presupuesto. Por ahora muestra los valores confirmados; la
-// planilla Excel y la propuesta en PDF llegan en sus propias tareas (US-014 y US-016).
+// S3-T23: sección Documentos del presupuesto. Muestra los valores confirmados y permite generar la
+// planilla Excel (S4-T11, US-014). La propuesta en PDF llega en su propia tarea (US-016).
 public class DocumentosPresupuestoViewModel
 {
     public int PresupuestoId { get; init; }
@@ -51,4 +51,11 @@ public class DocumentosPresupuestoViewModel
 
     // Es true si el usuario tiene cambios sin guardar, que no forman parte de lo confirmado.
     public bool TieneCambiosPendientes { get; init; }
+
+    // S4-T11: a esta pantalla solo se llega con datos confirmados, así que para ofrecer el Excel
+    // falta mirar que la confirmación no haya quedado vieja. El servidor lo vuelve a comprobar.
+    public bool PuedeGenerarExcel
+    {
+        get { return !DatosConfirmados.Desactualizada; }
+    }
 }

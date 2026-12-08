@@ -193,7 +193,7 @@ public partial class ConfirmarDatosSqlServerTests : IAsyncLifetime
         Assert.Contains("Total confirmado en dólares USD 155,00", texto);
         Assert.Contains("Cotización aplicada 40 UYU/USD", texto);
         Assert.Contains($"Publicación de la cotización {_fechaPublicacion:dd/MM/yyyy}", texto);
-        Assert.Contains("Todavía no hay documentos disponibles", texto);
+        Assert.Contains("Generar Excel", texto);
 
         Presupuesto confirmado = await LeerPresupuestoAsync(_presupuestoId);
         Assert.Equal(6200m, confirmado.TotalUYUConfirmado);

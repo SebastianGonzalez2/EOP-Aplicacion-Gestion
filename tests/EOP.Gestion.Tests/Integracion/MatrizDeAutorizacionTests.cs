@@ -74,6 +74,8 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // responsable. Documentos lo consultan los mismos usuarios que ven el resumen.
         ["POST ConceptosPresupuesto/ConfirmarDatos"] = "Administrador,Operador,Supervisor",
         ["GET ConceptosPresupuesto/Documentos"] = "Administrador,Operador,Supervisor",
+        // S4-T11 (US-014): descargar el Excel es una consulta, con los mismos permisos que Documentos.
+        ["GET ConceptosPresupuesto/DescargarExcel"] = "Administrador,Operador,Supervisor",
 
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
