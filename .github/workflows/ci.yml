@@ -4,16 +4,16 @@ name: Integración continua EOP
 # a los secretos del repositorio y con un token de solo lectura.
 on:
   push:
-    branches: [main]
+    branches: [main, deploy]
   pull_request:
-    branches: [main]
+    branches: [main, deploy]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # Si subimos un commit nuevo a un PR, la ejecución anterior ya no sirve y se cancela.
-# En main y en las ejecuciones manuales el grupo es distinto cada vez (run_id), así que ahí no se cancela nada.
+# En main, deploy y las ejecuciones manuales el grupo es distinto cada vez (run_id), así que ahí no se cancela nada.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -101,7 +101,7 @@ jobs:
           exit 1
 
       # Verificamos que los cambios en las entidades y configuraciones de EF Core
-      # tengan su correspondiente migración antes de integrar el código a main.
+      # tengan su correspondiente migración antes de integrar el código a main o deploy.
       # Si hay cambios pendientes, el comando falla y no se continúa con las pruebas.
       # Usamos la conexión temporal de SQL Server porque GitHub no tiene
       # configurados los secretos locales de nuestras computadoras.
