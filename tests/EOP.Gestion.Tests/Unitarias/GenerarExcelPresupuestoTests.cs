@@ -507,6 +507,150 @@ public class GenerarExcelPresupuestoTests
         Assert.Equal(30, materiales.Cell(proveedorC.Address.RowNumber, 2).GetDouble());
     }
 
+    // ----- S4-T12: consistencia del archivo generado -----
+
+    // Cada importe que aparece en más de un lugar tiene que ser el mismo en las cuatro hojas, y las
+    // sumas de las filas exportadas tienen que dar los subtotales exportados.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LasCuatroHojas_MuestranLosMismosImportesYSusFilasSuman(bool conMargen)
+    {
+        var datos = CrearDatos(conMargen: conMargen);
+
+        using var libro = await GenerarLibroAsync(datos);
+        var resumen = libro.Worksheet("Resumen");
+        var detalle = libro.Worksheet("Detalle económico");
+        var materiales = libro.Worksheet("Materiales y proveedores");
+        var margen = libro.Worksheet("Margen y cotización");
+
+        double Numero(IXLCell celda) => celda.IsEmpty() ? 0 : celda.GetDouble();
+        double EnFilaDe(IXLWorksheet hoja, string etiqueta, int columna) =>
+            Numero(hoja.Cell(Celda(hoja, etiqueta).Address.RowNumber, columna));
+        void Iguales(double esperado, params double[] valores) =>
+            Assert.All(valores, valor => Assert.Equal(esperado, valor, 8));
+
+        int primerTipo = Celda(resumen, "Subtotal USD original").Address.RowNumber + 1;
+        int filaTotal = primerTipo + 6;
+        var filasDetalle = Enumerable.Range(7, datos.Conceptos.Count).ToList();
+        var filasDeMaterial = filasDetalle.Where(fila => detalle.Cell(fila, 2).GetString() == "Material").ToList();
+
+        // Totales y cotización confirmados.
+        Iguales((double)datos.Presupuesto.TotalUSDConfirmado!.Value,
+            Numero(Debajo(resumen, "IMPORTE TOTAL DEL PRESUPUESTO EN USD")),
+            EnFilaDe(detalle, "Importe total del presupuesto expresado en USD", 10),
+            Numero(Junto(margen, "Importe total del presupuesto expresado en USD")));
+        Iguales((double)datos.Presupuesto.TotalUYUConfirmado!.Value,
+            Numero(Debajo(resumen, "IMPORTE TOTAL DEL PRESUPUESTO EN UYU")),
+            Numero(resumen.Cell(filaTotal, 4)),
+            Numero(resumen.Cell(filaTotal, 7)),
+            EnFilaDe(detalle, "Importe total del presupuesto expresado en UYU", 11),
+            Numero(Junto(margen, "Importe total del presupuesto expresado en UYU")));
+        Iguales((double)datos.Presupuesto.CotizacionConfirmada!.Value,
+            Numero(Junto(resumen, "Cotización aplicada")),
+            Numero(Junto(detalle, "Cotización aplicada")),
+            Numero(Junto(margen, "Cotización aplicada (UYU por USD)")));
+
+        // Subtotales en moneda original.
+        Iguales(filasDetalle.Sum(fila => Numero(detalle.Cell(fila, 10))),
+            Numero(resumen.Cell(filaTotal, 2)),
+            Numero(Junto(detalle, "Subtotal de conceptos registrados en dólares")),
+            Numero(Junto(margen, "Subtotal original USD")));
+        Iguales(filasDetalle.Sum(fila => Numero(detalle.Cell(fila, 11))),
+            Numero(resumen.Cell(filaTotal, 3)),
+            EnFilaDe(detalle, "Subtotal de conceptos registrados en pesos (incluye el margen)", 11),
+            Numero(Junto(margen, "Subtotal original UYU")));
+
+        // Composición por tipo: sale de las filas del detalle y coincide con la hoja de margen.
+        for (int fila = primerTipo; fila < filaTotal; fila++)
+        {
+            string tipo = resumen.Cell(fila, 1).GetString();
+            var delTipo = filasDetalle.Where(f => detalle.Cell(f, 2).GetString() == tipo).ToList();
+            Iguales(delTipo.Sum(f => Numero(detalle.Cell(f, 10))), Numero(resumen.Cell(fila, 2)));
+            Iguales(delTipo.Sum(f => Numero(detalle.Cell(f, 11))), Numero(resumen.Cell(fila, 3)));
+            Iguales(Numero(resumen.Cell(fila, 4)), Numero(resumen.Cell(fila, 7)));
+
+            if (tipo != "Margen")
+            {
+                int filaMargen = Celda(margen, tipo).Address.RowNumber;
+                Iguales(Numero(resumen.Cell(fila, 2)), Numero(margen.Cell(filaMargen, 3)));
+                Iguales(Numero(resumen.Cell(fila, 3)), Numero(margen.Cell(filaMargen, 4)));
+                Iguales(Numero(resumen.Cell(fila, 4)), Numero(margen.Cell(filaMargen, 5)));
+            }
+        }
+
+        // Materiales: las mismas filas del detalle, y sus totales por moneda y por proveedor.
+        for (int indice = 0; indice < filasDeMaterial.Count; indice++)
+        {
+            Assert.Equal(
+                new[] { 4, 5, 6, 7, 8, 10, 11 }.Select(columna => detalle.Cell(filasDeMaterial[indice], columna).Value),
+                Enumerable.Range(1, 7).Select(columna => materiales.Cell(8 + indice, columna).Value));
+        }
+
+        int primerProveedor = Celda(materiales, "Materiales distintos").Address.RowNumber + 1;
+        var proveedores = Enumerable.Range(primerProveedor, 2).ToList();
+        Iguales(filasDeMaterial.Sum(fila => Numero(detalle.Cell(fila, 10))),
+            EnFilaDe(materiales, "Total de materiales registrados en USD", 6),
+            proveedores.Sum(fila => Numero(materiales.Cell(fila, 3))),
+            Numero(materiales.Cell(primerProveedor + 2, 3)));
+        Iguales(filasDeMaterial.Sum(fila => Numero(detalle.Cell(fila, 11))),
+            EnFilaDe(materiales, "Total de materiales registrados en UYU", 7),
+            proveedores.Sum(fila => Numero(materiales.Cell(fila, 4))),
+            Numero(materiales.Cell(primerProveedor + 2, 4)));
+
+        // Costo + margen es el total confirmado en pesos (antes de redondear a dos decimales).
+        double costo = Numero(Debajo(resumen, "COSTO ANTES DEL MARGEN (UYU)"));
+        double importeMargen = 0;
+        if (conMargen)
+        {
+            importeMargen = Numero(Debajo(resumen, "IMPORTE DEL MARGEN (UYU)"));
+            Iguales(importeMargen,
+                Numero(Junto(margen, "Importe del margen (UYU)")),
+                filasDetalle.Where(f => detalle.Cell(f, 2).GetString() == "Margen").Sum(f => Numero(detalle.Cell(f, 11))));
+        }
+
+        Assert.Equal(
+            datos.Presupuesto.TotalUYUConfirmado.Value,
+            Math.Round((decimal)costo + (decimal)importeMargen, 2, MidpointRounding.AwayFromZero));
+    }
+
+    // ClosedXML toma el apóstrofo inicial como marca de texto y lo quita: lo exportado tiene que
+    // ser exactamente lo guardado.
+    [Theory]
+    [InlineData("'Premium' 2x1")]
+    [InlineData("''doble")]
+    [InlineData("=1+1")]
+    [InlineData("00123")]
+    public async Task LosTextosGuardados_SeExportanSinAlterarse(string texto)
+    {
+        var original = CrearDatos();
+        original.Presupuesto.NombreProyecto = texto;
+        original.Conceptos[0] = Material(1, 501, texto, texto, 10m, UnidadMedida.Unidad, 50m, Moneda.USD, texto);
+        var datos = new DatosExcelPresupuestoDto
+        {
+            Presupuesto = original.Presupuesto,
+            NombreCliente = texto,
+            NombreTipoProyecto = texto,
+            NombreResponsable = texto,
+            Conceptos = original.Conceptos,
+            TiposConcepto = original.TiposConcepto
+        };
+
+        using var libro = await GenerarLibroAsync(datos);
+
+        var resumen = libro.Worksheet("Resumen");
+        Assert.All(["Proyecto", "Cliente", "Tipo de proyecto", "Responsable"],
+            etiqueta => Assert.Equal(texto, Junto(resumen, etiqueta).GetString()));
+
+        var detalle = libro.Worksheet("Detalle económico");
+        Assert.All([3, 4, 5], columna => Assert.Equal(texto, detalle.Cell(7, columna).GetString()));
+
+        var materiales = libro.Worksheet("Materiales y proveedores");
+        Assert.All([1, 2], columna => Assert.Equal(texto, materiales.Cell(8, columna).GetString()));
+        int primerProveedor = Celda(materiales, "Materiales distintos").Address.RowNumber + 1;
+        Assert.Contains(texto, Enumerable.Range(primerProveedor, 2).Select(fila => materiales.Cell(fila, 1).GetString()));
+    }
+
     // ----- Precisión numérica -----
 
     [Fact]

@@ -272,6 +272,23 @@ internal static class EstilosExcelPresupuesto
 
     // ----- Textos -----
 
+    // S4-T12: escribe un texto guardado en el sistema (nombres, descripciones) tal cual está.
+    // Hace falta por una particularidad de ClosedXML: igual que cuando se tipea en Excel, toma el
+    // apóstrofo inicial como la marca de «esto es texto» y lo saca. Un concepto guardado como
+    // 'Premium' saldría como Premium'. Si agregamos un apóstrofo más, se come el nuestro y el texto
+    // queda igual al guardado.
+    public static void EscribirTexto(IXLCell celda, string texto)
+    {
+        if (texto.StartsWith('\''))
+        {
+            celda.Value = "'" + texto;
+        }
+        else
+        {
+            celda.Value = texto;
+        }
+    }
+
     // Los mismos nombres de estado que se muestran en la aplicación (RF-02).
     public static string NombreEstado(EstadoPresupuesto estado)
     {
