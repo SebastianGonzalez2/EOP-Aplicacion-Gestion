@@ -1,3 +1,4 @@
+@using EOP.Gestion.Core.CasosDeUso.Presupuestos
 @model EOP.Gestion.WebApp.ViewModels.Presupuestos.DocumentosPresupuestoViewModel
 
 @{
@@ -14,8 +15,8 @@
 }
 
 @* S3-T23 (US-013, RF-31): sección Documentos del presupuesto, a la que se llega al confirmar los
-   datos. Por ahora muestra lo confirmado: generar el Excel (US-014) y cargar la propuesta en PDF
-   (US-016) son tareas posteriores, así que todavía no hay acciones sobre documentos. *@
+   datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014). Cargar la propuesta en
+   PDF (US-016) es una tarea posterior. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
@@ -57,14 +58,43 @@
             <h2 id="titulo-documentos">Documentos</h2>
         </div>
 
-        <div class="sin-resultados" role="status">
-            <i class="bi bi-file-earmark" aria-hidden="true"></i>
-            <h2>Todavía no hay documentos disponibles</h2>
-            <p>La planilla Excel y la propuesta comercial en PDF se incorporan en próximas entregas.</p>
+        <div class="panel-cuerpo">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h3 class="h6 mb-1">
+                        <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Planilla Excel
+                    </h3>
+                    <p class="small text-body-secondary mb-0">
+                        Detalle interno con los datos guardados y confirmados. Se genera en el momento y no se almacena.
+                    </p>
+                </div>
+
+                @* Es un botón y no un enlace: descargar-excel.js pide el archivo sin salir de la
+                   pantalla, así puede mostrar el avance y saber cuándo terminó. *@
+                <button type="button" class="btn btn-primary" id="boton-generar-excel"
+                        data-url="@Url.Action("DescargarExcel", new { id = Model.PresupuestoId })"
+                        disabled="@(!Model.PuedeGenerarExcel)"
+                        aria-describedby="motivo-excel-deshabilitado">
+                    Generar Excel
+                </button>
+            </div>
+
+            @if (!Model.PuedeGenerarExcel)
+            {
+                <p class="small mt-3 mb-0" id="motivo-excel-deshabilitado">
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>@GenerarExcelPresupuesto.MensajeConfirmacionDesactualizada
+                </p>
+            }
+
+            <div class="alert mensaje mensaje-error mt-3 mb-0 d-none" role="alert" id="error-generar-excel">
+                <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                <div class="mensaje-cuerpo"></div>
+            </div>
         </div>
 
         <div class="panel-pie small text-body-secondary">
             La propuesta comercial se prepara fuera del sistema y tiene que reflejar los valores confirmados.
+            La carga del PDF se incorpora en una próxima entrega.
         </div>
     </section>
 
@@ -92,3 +122,7 @@
         </a>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/descargar-excel.js" asp-append-version="true"></script>
+}

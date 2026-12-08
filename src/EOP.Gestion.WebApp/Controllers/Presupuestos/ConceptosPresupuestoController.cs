@@ -22,6 +22,10 @@ public class ConceptosPresupuestoController : Controller
     // Cuántos materiales muestra cada página del selector de materiales.
     private const int MaterialesPorPagina = 10;
 
+    // Con este tipo de contenido el navegador sabe que lo que llega es una planilla .xlsx.
+    private const string TipoContenidoExcel =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private readonly IRepositorioUsuarios _usuarios;
     private readonly IRepositorioConceptosPresupuesto _repositorio;
     private readonly IAlmacenBorradorPresupuesto _almacenBorrador;
@@ -41,6 +45,7 @@ public class ConceptosPresupuestoController : Controller
     private readonly GuardarBorradorPresupuesto _guardarBorrador;
     private readonly DescartarCambiosPresupuesto _descartarCambios;
     private readonly ConfirmarDatosPresupuesto _confirmarDatos;
+    private readonly GenerarExcelPresupuesto _generarExcel;
     private readonly ILogger<ConceptosPresupuestoController> _logger;
 
     public ConceptosPresupuestoController(
@@ -63,6 +68,7 @@ public class ConceptosPresupuestoController : Controller
         DescartarCambiosPresupuesto descartarCambios,
         CalcularTotalesPresupuesto calcularTotales,
         ConfirmarDatosPresupuesto confirmarDatos,
+        GenerarExcelPresupuesto generarExcel,
         ILogger<ConceptosPresupuestoController> logger)
     {
         _usuarios = usuarios;
@@ -84,6 +90,7 @@ public class ConceptosPresupuestoController : Controller
         _descartarCambios = descartarCambios;
         _calcularTotales = calcularTotales;
         _confirmarDatos = confirmarDatos;
+        _generarExcel = generarExcel;
         _logger = logger;
     }
 
@@ -320,6 +327,66 @@ public class ConceptosPresupuestoController : Controller
             PuedeEditar = puedeEditar,
             TieneCambiosPendientes = tieneCambiosPendientes
         });
+    }
+
+    // S4-T11 (US-014, RF-38): «Generar Excel» desde Documentos. Es un GET porque solo consulta: no
+    // cambia el presupuesto. El archivo se arma en memoria, se manda y no queda guardado en ningún lado.
+    //
+    // Los permisos y la confirmación actualizada los revisa el caso de uso, así que escribir la
+    // dirección a mano no saltea nada. Si no se puede generar, respondemos con un código de error y
+    // el motivo en texto, que descargar-excel.js muestra en la misma pantalla.
+    // NoStore le pide al navegador que no se quede con una copia del archivo.
+    [HttpGet]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DescargarExcel(int id, CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            ResultadoAccionGenerarExcel resultado = await _generarExcel.EjecutarAsync(
+                id, usuario, cancellationToken);
+
+            if (resultado.Estado == ResultadoGenerarExcel.Generado)
+            {
+                return File(resultado.Archivo!, TipoContenidoExcel, resultado.NombreArchivo);
+            }
+
+            if (resultado.Estado == ResultadoGenerarExcel.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado == ResultadoGenerarExcel.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            // Falta confirmar, la confirmación quedó vieja o los importes no se pueden exportar.
+            return Conflict(resultado.MensajeError);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: registramos solo el tipo de error, sin datos del presupuesto.
+            _logger.LogError(
+                "No se pudo generar el Excel del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "No se pudo generar el Excel por un error inesperado. Intentá nuevamente.");
+        }
     }
 
     [HttpPost]
