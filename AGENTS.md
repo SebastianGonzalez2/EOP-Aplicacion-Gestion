@@ -229,12 +229,22 @@ ante cualquier diferencia prevalece `docs/diseno-visual/diseno-visual.md`.
 
 **Idioma** — Entidades, propiedades y textos de interfaz en español, siguiendo el vocabulario del documento (Presupuesto, Proveedor, Relevamiento, Concepto). Palabras clave y tipos del framework en inglés, como corresponde.
 
-**Ramas** — Nunca se trabaja directo sobre `main`. Una rama por tarea:
+**Ramas** — Dos ramas permanentes: `main` (integración del desarrollo) y `deploy` (última versión validada para demostraciones al cliente). Nunca se trabaja directamente sobre ninguna de ellas. Crear una rama por tarea desde `main` actualizado; reutilizarla si ya existe:
 
 ```
 feat/US-053-validaciones-cliente
 fix/US-042-restricciones-acceso
 ```
+
+**Promoción a `deploy`** — El flujo normal es rama de tarea → PR a `main` → validación del código integrado → PR de `main` a `deploy`.
+
+- Antes de abrir o aprobar la PR a `deploy`, comprobar que el commit candidato de `main` pasó la integración continua, que las funcionalidades a demostrar cumplen sus criterios de aceptación y que las pruebas manuales de regresión no detectan problemas. Si `main` cambia, repetir las comprobaciones necesarias sobre el nuevo candidato.
+- La PR a `deploy` debe tener las comprobaciones de CI aprobadas y revisión del otro integrante. Si hay errores, corregirlos en una rama de tarea e integrar primero a `main`; no promover una versión fallida o no validada.
+- No hacer pushes directos, force push ni borrar `deploy`. No sincronizarla automáticamente con cada cambio de `main`. Para las promociones usar merge commit (no squash ni rebase), para conservar la ascendencia de los cambios ya promovidos.
+- Después del merge, comprobar la CI de `deploy` y la ejecución en el entorno de demostración antes de presentarla al cliente. Marcar las versiones relevantes con tags, por ejemplo `demo-v0.1.0`.
+- La rama no sustituye un entorno de ejecución: para las demostraciones se recomienda una base de datos y almacenamiento de archivos aislados de desarrollo, con migraciones, datos y configuración compatibles. No usar datos reales ni secretos en el código o en las pruebas. La creación de la rama no configura Azure ni acredita que la versión inicial haya sido validada.
+
+Las reglas anteriores son obligatorias para el equipo y los asistentes; su aplicación automática mediante protecciones de GitHub requiere configurar las reglas del repositorio.
 
 **Commits** — Mensaje descriptivo que empieza con la referencia:
 
@@ -243,7 +253,7 @@ US-053: validar RUT y correos obligatorios en alta de cliente
 S1-T03: configurar DbContext y migración inicial
 ```
 
-**Pull requests** — Todo cambio entra por PR, revisada por el otro integrante. Antes de aprobar se verifica que compile, funcione y no rompa lo existente. Las versiones de entregas se marcan con tags.
+**Pull requests** — Todo cambio entra por PR, revisada por el otro integrante. Las ramas de tarea apuntan a `main`; las promociones de versiones validadas apuntan de `main` a `deploy`. Antes de aprobar se verifica que compile, funcione y no rompa lo existente, que la CI termine correctamente y que se cumplan los criterios de aceptación aplicables. Las versiones de entregas se marcan con tags.
 
 ### Estilo de código: claridad y facilidad de comprensión
 
@@ -402,7 +412,7 @@ La planificación y la implementación deben basarse en los requerimientos (RF/R
 - No hacer validación solo en el navegador
 - No guardar archivos en la base de datos
 - No eliminar físicamente registros que el documento define como baja lógica
-- No hacer push directo a `main`
+- No hacer push directo a `main` ni a `deploy`
 
 ---
 
