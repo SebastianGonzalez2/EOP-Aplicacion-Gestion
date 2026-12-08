@@ -72,6 +72,9 @@ builder.Services.AddScoped<GuardarBorradorPresupuesto>();
 // S3-T23 (US-013): confirmación de los datos del presupuesto desde el resumen.
 builder.Services.AddScoped<ConfirmarDatosPresupuesto>();
 
+// S4-T10 (US-014): generación del Excel del presupuesto, en memoria y solo con datos confirmados.
+builder.Services.AddScoped<GenerarExcelPresupuesto>();
+
 // S3-T15 (US-003, US-042): descarte voluntario y gestión de los cambios sin guardar al cerrar sesión.
 builder.Services.AddScoped<DescartarCambiosPresupuesto>();
 builder.Services.AddScoped<ConsultarCambiosPendientesDelUsuario>();

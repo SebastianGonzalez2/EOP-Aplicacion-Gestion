@@ -31,6 +31,17 @@ public class ArquitecturaTests
         Assert.DoesNotContain(referencias, nombre => nombre != null && nombre.StartsWith("Azure"));
     }
 
+    // S4-T10: ClosedXML es un detalle de Infrastructure/Excel; Core solo conoce la interfaz.
+    [Fact]
+    public void Core_NoDebeDependerDeClosedXml()
+    {
+        var referencias = Assembly.Load("EOP.Gestion.Core")
+            .GetReferencedAssemblies()
+            .Select(a => a.Name);
+
+        Assert.DoesNotContain(referencias, nombre => nombre != null && nombre.StartsWith("ClosedXML"));
+    }
+
     // S3-T18: la caché y el HttpClient del servicio de cotizaciones son detalles de Infrastructure.
     [Theory]
     [InlineData("Microsoft.Extensions.Caching")]
