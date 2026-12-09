@@ -58,4 +58,15 @@ public class DocumentosPresupuestoViewModel
     {
         get { return !DatosConfirmados.Desactualizada; }
     }
+
+    // S4-T13: solo ofrecemos la carga del PDF cuando el usuario
+    // puede editar el presupuesto y la confirmación está actualizada.
+    // El Controller también comprueba estas condiciones.
+    public bool PuedeCargarPdf
+    {
+        get
+        {
+            return PuedeEditar && !DatosConfirmados.Desactualizada;
+        }
+    }
 }

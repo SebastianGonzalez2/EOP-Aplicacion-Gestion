@@ -15,17 +15,21 @@
 }
 
 @* S3-T23 (US-013, RF-31): sección Documentos del presupuesto, a la que se llega al confirmar los
-   datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014). Cargar la propuesta en
-   PDF (US-016) es una tarea posterior. *@
+   datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014).
+   S4-T13 (US-016): incorpora el formulario y las validaciones de la propuesta comercial PDF. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a asp-controller="Presupuestos" asp-action="Index">Presupuestos</a></li>
+            <li class="breadcrumb-item">
+                <a asp-controller="Presupuestos" asp-action="Index">Presupuestos</a>
+            </li>
+
             <li class="breadcrumb-item">
                 <a asp-action="Index" asp-route-id="@Model.PresupuestoId"
                    asp-route-esperabaCambiosPendientes="@indicadorPendientes">@informacion.Codigo</a>
             </li>
+
             <li class="breadcrumb-item active" aria-current="page">Documentos</li>
         </ol>
     </nav>
@@ -33,6 +37,7 @@
     <div class="encabezado">
         <div class="encabezado-presupuesto">
             <h1>Documentos del presupuesto</h1>
+
             <p class="d-flex flex-wrap align-items-center gap-2">
                 <span class="text-break">@informacion.NombreProyecto · Código: @informacion.Codigo</span>
                 <partial name="_EtiquetaEstadoPresupuesto" model="informacion.Estado" />
@@ -64,13 +69,16 @@
                     <h3 class="h6 mb-1">
                         <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Planilla Excel
                     </h3>
+
                     <p class="small text-body-secondary mb-0">
-                        Detalle interno con los datos guardados y confirmados. Se genera en el momento y no se almacena.
+                        Detalle interno con los datos guardados y confirmados.
+                        Se genera en el momento y no se almacena.
                     </p>
                 </div>
 
                 @* Es un botón y no un enlace: descargar-excel.js pide el archivo sin salir de la
                    pantalla, así puede mostrar el avance y saber cuándo terminó. *@
+
                 <button type="button" class="btn btn-primary" id="boton-generar-excel"
                         data-url="@Url.Action("DescargarExcel", new { id = Model.PresupuestoId })"
                         disabled="@(!Model.PuedeGenerarExcel)"
@@ -86,24 +94,106 @@
                 </p>
             }
 
-            <div class="alert mensaje mensaje-error mt-3 mb-0 d-none" role="alert" id="error-generar-excel">
+            <div class="alert mensaje mensaje-error mt-3 mb-0 d-none"
+                 role="alert" id="error-generar-excel">
+
                 <i class="bi bi-x-octagon" aria-hidden="true"></i>
                 <div class="mensaje-cuerpo"></div>
+            </div>
+
+            <hr class="my-4" />
+
+            @* S4-T13: el formulario permite seleccionar y validar el PDF.
+               El almacenamiento privado se incorpora en S4-T14. *@
+
+            <div>
+                <h3 class="h6 mb-1">
+                    <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Propuesta comercial PDF
+                </h3>
+
+                <p class="small text-body-secondary mb-3">
+                    Seleccioná la propuesta comercial elaborada fuera del sistema.
+                    El documento debe reflejar los valores confirmados del presupuesto.
+                </p>
+
+                @if (Model.PuedeCargarPdf)
+                {
+                    <form asp-action="ValidarPdf"
+                          asp-route-id="@Model.PresupuestoId"
+                          method="post"
+                          enctype="multipart/form-data"
+                          id="formulario-pdf">
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-8">
+                                <label for="archivoPdf" class="form-label">
+                                    Archivo PDF
+                                    <span class="obligatorio" aria-hidden="true">*</span>
+                                </label>
+
+                                <input type="file"
+                                       id="archivoPdf"
+                                       name="archivoPdf"
+                                       class="form-control"
+                                       accept=".pdf,application/pdf"
+                                       aria-describedby="ayuda-archivo-pdf"
+                                       required />
+
+                                <div class="form-text" id="ayuda-archivo-pdf">
+                                    Solo se admiten archivos en formato PDF.
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <button type="submit"
+                                        class="btn btn-outline-secondary w-100"
+                                        id="boton-validar-pdf">
+                                    <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>
+                                    Validar PDF
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                }
+                else if (!Model.PuedeEditar)
+                {
+                    <div class="alert mensaje mensaje-info mb-0" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+
+                        <div class="mensaje-cuerpo">
+                            No podés cargar una propuesta comercial
+                            con los permisos o el estado actual del presupuesto.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert mensaje mensaje-advertencia mb-0" role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+
+                        <div class="mensaje-cuerpo">
+                            Confirmá nuevamente los datos del presupuesto
+                            antes de cargar el PDF.
+                        </div>
+                    </div>
+                }
             </div>
         </div>
 
         <div class="panel-pie small text-body-secondary">
             La propuesta comercial se prepara fuera del sistema y tiene que reflejar los valores confirmados.
-            La carga del PDF se incorpora en una próxima entrega.
+            El almacenamiento privado del PDF se incorpora en una próxima entrega.
         </div>
     </section>
 
     @* RF-31: mientras el presupuesto sea editable se puede volver, cambiar datos y confirmar de nuevo. *@
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="d-flex flex-wrap gap-2">
             <a asp-action="Resumen" asp-route-id="@Model.PresupuestoId"
                asp-route-esperabaCambiosPendientes="@indicadorPendientes"
                class="btn btn-outline-secondary">
+
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al resumen
             </a>
 
@@ -112,6 +202,7 @@
                 <a asp-action="Index" asp-route-id="@Model.PresupuestoId"
                    asp-route-esperabaCambiosPendientes="@indicadorPendientes"
                    class="btn btn-outline-secondary">
+
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Volver a editar
                 </a>
             }
@@ -125,4 +216,5 @@
 
 @section Scripts {
     <script src="~/js/descargar-excel.js" asp-append-version="true"></script>
+    <script src="~/js/validar-pdf.js" asp-append-version="true"></script>
 }

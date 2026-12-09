@@ -77,6 +77,11 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // S4-T11 (US-014): descargar el Excel es una consulta, con los mismos permisos que Documentos.
         ["GET ConceptosPresupuesto/DescargarExcel"] = "Administrador,Operador,Supervisor",
 
+        // S4-T13 (US-016, RF-44): los tres roles pueden validar la propuesta PDF.
+        // El servidor comprueba además el estado, la confirmación económica
+        // y que el Operador sea el responsable del presupuesto.
+        ["POST ConceptosPresupuesto/ValidarPdf"] = "Administrador,Operador,Supervisor",
+
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
         ["GET ConceptosPresupuesto/SeleccionarMaterial"] = "Administrador,Operador,Supervisor",
