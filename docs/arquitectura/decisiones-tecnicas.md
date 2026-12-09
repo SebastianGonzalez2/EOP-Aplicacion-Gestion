@@ -262,7 +262,7 @@ Con S3-T05 ya quedaron cubiertos por `ConfiguracionConceptosPresupuestoTests` y 
 
    El MER también confirma esta decisión: `ConceptoPresupuesto` tiene sus propios `PrecioUnitario` y `Moneda`, además de las referencias a `MaterialId` y `MaterialProveedorId`.
 2. **Diferencias y su justificación.** Son una evolución del diseño preliminar, no errores:
-   - Las unidades de medida son el enum `UnidadMedida` y no la tabla `Unidad`, porque son 14 opciones fijas validadas con EOP (RF-68) y su administración quedó fuera del alcance (US-063 a US-065).
+   - Las unidades de medida son el enum `UnidadMedida` y no la tabla `Unidad`, porque son 14 opciones fijas (RF-68; su validación con EOP sigue pendiente) y su administración quedó fuera del alcance (US-063 a US-065).
    - Moneda, Banco, Estado y Rol se guardan como números con restricciones CHECK, en vez de texto libre, para que la base rechace valores inválidos (DT-08).
    - Agregamos `NombreNormalizado` en Material y Proveedor, y `NumeroCorrelativo` en Presupuesto, para que los índices únicos garanticen los nombres sin duplicados (RF-68, US-009) y el correlativo global del código (RF-01).
    - Los nombres de texto tienen 200 caracteres y no 256, por el criterio común de S1-T27.
