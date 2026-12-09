@@ -11,7 +11,7 @@
 
 ## RF-001 — Crear Presupuesto
 
-> **Precisión de navegación del 09/12/2026 (S4-T30).** Apertura directa del presupuesto recién creado desde la sección Presupuestos. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md). Pendiente confirmar y contrastar el Word oficial e implementar la redirección.
+> **Precisión de navegación del 09/12/2026 (S4-T30).** Apertura directa del presupuesto recién creado desde la sección Presupuestos. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md). Cambio contrastado con el PDF actualizado del anteproyecto (09/12/2026, p. 118); pendiente implementar la redirección.
 
 
 **Descripción**
