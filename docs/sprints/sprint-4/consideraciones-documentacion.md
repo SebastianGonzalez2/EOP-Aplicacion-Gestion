@@ -187,3 +187,48 @@ Documentar la modificación como ajuste funcional de requerimientos existentes, 
 El informe de GPT en Word señaló dos descripciones de tareas del anteproyecto que convendría precisar, sin haberlas modificado: T10 (generación de Excel) debe mencionar los datos económicos confirmados y actualizados, y T19 (identificada en el informe como consulta del presupuesto asociado) debe evitar dar a entender que se conserva un archivo Excel.
 
 Al contrastar con Trello, S4-T10 corresponde efectivamente a la generación de Excel, pero S4-T19 corresponde a US-018 — Implementar validaciones del envío. Por lo tanto, no se debe modificar S4-T19 por esta observación sin identificar primero la tarea exacta de planificación del Word y su correspondencia en Trello. US-032 mantiene la generación a demanda desde el proyecto. Pendiente revisar las descripciones de planificación correspondientes; no se modificaron tareas ni tarjetas en este registro.
+
+## 4. Aclaración funcional — Cliente activo en la creación derivada de proyectos
+
+**Fecha:** 09/12/2026  
+**Origen:** S4-T28 — Revisar modelo de proyectos (PR #146).  
+**Tareas relacionadas:** S4-T23 a S4-T27, S4-T34 y US-055.  
+**Clasificación:** aclaración de requerimientos existentes, sin nuevos RF, RNF ni US.  
+**Estado:** decisión aceptada por el integrante del equipo; Word actualizado según su confirmación y contrastado con el PDF exportado de 466 páginas. Validación formal con EOP pendiente de acreditar. Implementación y pruebas pendientes de las tareas correspondientes.
+
+### 4.1. Motivo y regla acordada
+
+La creación manual ya exige cliente activo, pero RF-52 no explicitaba qué ocurre si el cliente del presupuesto existente se inactiva antes de la creación derivada. Se exige que esté activo al confirmar la creación del proyecto. El servidor debe verificarlo nuevamente al confirmar, aunque ya lo haya comprobado al iniciar el proceso. Si está inactivo, se impide la creación y el registro definitivo de la aprobación, se informa el motivo y se exige reactivación explícita conforme a RF-87 y US-055, sin reactivación automática. Una vez reactivado, se permite un nuevo intento sujeto a las demás validaciones.
+
+Si el presupuesto ya tiene proyecto asociado, la inactivación por sí sola no impide aprobarlo; no se crea otro proyecto ni se modifica automáticamente el estado del cliente. No se modifican las reglas de rechazo, solicitud de modificación, vencimiento, permisos ni conservación de relaciones históricas.
+
+### 4.2. Artefactos afectados
+
+| Artefacto | Cambio | Páginas del PDF actualizado |
+|---|---|---|
+| RF-035 | Aclarar aprobación con y sin proyecto asociado y requisito de reactivación cuando corresponde. | 152–155 |
+| RF-052 | Exigir cliente activo y reactivación explícita antes de completar la creación derivada. | 171–173 |
+| RF-087 | Aplicar la restricción a creación manual y derivada. | 207–208 |
+| US-019 | Ajustar reglas y criterio existente; agregar dos escenarios. | 301–306 |
+| US-027 | Ajustar reglas y criterios existentes; agregar cuatro escenarios y comprobación del servidor al confirmar. | 325–329 |
+| US-055 | Ampliar regla y criterio de utilización de clientes inactivos. | 409–410 |
+
+Se trasladan los cambios textuales de los seis apartados a las copias Markdown, conservando el formato del repositorio. La revisión del modelo (PR #146) es el antecedente histórico de esta decisión; no constituye un defecto del modelo actual.
+
+### 4.3. Pruebas a verificar
+
+- Cliente activo sin proyecto: creación y aprobación conjuntas si se cumplen las demás condiciones.
+- Cliente inactivo sin proyecto: bloquear ambas operaciones e informar la necesidad de reactivación.
+- Cliente inactivado con el formulario abierto: comprobar nuevamente en el servidor antes de completar la operación.
+- Cliente reactivado: permitir un nuevo intento sujeto a las demás validaciones.
+- Presupuesto con proyecto existente y cliente inactivo: permitir aprobación si corresponde, sin duplicar proyecto ni reactivar al cliente.
+- Conservar restricciones de selección para nuevos presupuestos y proyectos manuales, permisos de reactivación y registros históricos.
+
+### 4.4. Seguimiento
+
+- [x] Identificar la ambigüedad y acordar la aclaración con el integrante del equipo.
+- [x] Verificar los seis apartados del anteproyecto exportado a PDF y trasladar sus cambios a las copias Markdown en esta rama.
+- [ ] Revisar e integrar la PR documental conforme a SCM.
+- [ ] Registrar validación formal con EOP cuando exista evidencia.
+- [ ] Implementar la regla y ejecutar pruebas en las tareas correspondientes, sin adelantar funcionalidades.
+- [ ] Incorporar la aclaración y las evidencias al cierre del Sprint 4.
