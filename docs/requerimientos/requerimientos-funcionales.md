@@ -1348,7 +1348,7 @@ Para un presupuesto en estado Enviado / pendiente de respuesta deberán estar di
 - Rechazar;
 - Solicitud de modificación.
 
-Al seleccionar Aprobar y confirmar la acción, el presupuesto deberá pasar al estado Aprobado. Si el presupuesto no se encuentra asociado a un proyecto, deberá iniciarse el proceso de creación del proyecto según RF-52 y recién después de crear el proyecto se cambia el estado a Aprobado. Si ya se encuentra asociado a un proyecto, no deberá crearse otro proyecto.
+Al seleccionar Aprobar y confirmar la acción, si el presupuesto no se encuentra asociado a un proyecto, deberá iniciarse el proceso de creación del proyecto según RF-52 y el presupuesto pasará a estado Aprobado solo después de que se complete correctamente dicha creación. Si ya posee un proyecto asociado, deberá pasar a estado Aprobado sin crear otro proyecto, siempre que se cumplan las demás condiciones establecidas. En este último caso, la inactivación del Cliente no deberá impedir por sí sola registrar la aprobación ni deberá dar lugar a una reactivación automática.
 
 Al seleccionar Rechazar, se solicitará confirmación y se exigirá seleccionar un Motivo de rechazo del catálogo cerrado mediante desplegable. Sin Motivo no se permitirá confirmar; al confirmar, el Presupuesto pasará a Rechazado, quedará almacenado el Motivo junto al Presupuesto y no se generará un Proyecto. Si se cancela, no cambiará el Estado ni se registrarán rechazo o Motivo. El Motivo confirmado quedará disponible para consulta posterior y estadísticas; para Aprobar y Solicitud de modificación no será obligatorio, ni se atribuirá por vencimiento o cancelación.
 
@@ -1358,7 +1358,7 @@ Una nueva versión modificada deberá repetir el resumen y la confirmación de l
 
 Antes de ejecutar las acciones Aprobar, Rechazar o Solicitud de modificación, el sistema deberá solicitar al usuario la confirmación de la acción seleccionada. Para Rechazar, el catálogo definitivo y cerrado confirmado por EOP comprende exactamente: Precio elevado; Falta de presupuesto o recursos del cliente; Proyecto postergado / no es prioridad actualmente; Selección de otro proveedor o competidor; La propuesta no se ajusta a la necesidad del cliente; Falta de aprobación interna del cliente; El cliente ya cuenta con otra solución o proveedor; Otro. El Motivo seleccionado es obligatorio para confirmar el rechazo; sin Motivo no se cambiará el Estado ni se registrará un rechazo parcial. Otro es categoría válida sin texto libre adicional obligatorio.
 
-Cuando la aprobación requiera crear un nuevo proyecto, el presupuesto no deberá cambiar definitivamente a estado Aprobado hasta que el usuario complete y confirme correctamente los datos necesarios para la creación del proyecto según RF-52.
+Cuando la aprobación requiera crear un nuevo proyecto, el presupuesto no deberá cambiar definitivamente a estado Aprobado hasta que el usuario complete y confirme correctamente los datos necesarios y se cree el Proyecto conforme a RF-52. Si el Cliente asociado se encuentra Inactivo, deberá reactivarse previamente mediante el procedimiento de RF-87 para completar la creación y registrar definitivamente la aprobación. Esta restricción se aplica exclusivamente a la aprobación que requiere crear un nuevo Proyecto.
 
 Si el usuario cancela dicho proceso antes de completar la creación del proyecto, no deberá crearse el proyecto ni registrarse la aprobación del presupuesto. Lo mismo se aplicará cuando un error impida completar correctamente la creación del proyecto, conforme a RF-52.
 
@@ -2034,6 +2034,12 @@ El proyecto deberá quedar vinculado al presupuesto aprobado que le dio origen.
 
 El cliente asociado al proyecto deberá corresponder al cliente del presupuesto aprobado.
 
+El Cliente asociado al Presupuesto deberá encontrarse en estado Activo al momento de completar la creación del Proyecto derivado.
+
+Si el Cliente se encuentra Inactivo, el sistema deberá impedir la creación del Proyecto y el registro definitivo de la aprobación del Presupuesto, e informar al usuario que deberá reactivar previamente al Cliente.
+
+La reactivación deberá realizarse mediante el procedimiento establecido en RF-87 y no se efectuará automáticamente.
+
 Si el presupuesto ya se encuentra asociado a un proyecto existente, su aprobación no deberá generar un nuevo proyecto ni solicitar información para la creación de otro.
 
 La información adicional que deberá trasladarse automáticamente desde el presupuesto hacia el proyecto es:
@@ -2069,7 +2075,7 @@ Si se produce un error que impida crear correctamente el proyecto, no deberá qu
 
 Proceso de negocio al que responde: Transición entre presupuestación y ejecución del trabajo.
 
-Dependencias: RF-35; RF-48.
+Dependencias: RF-35; RF-48; RF-87.
 
 Necesidad asociada: N-01 / N-04.
 
@@ -3403,6 +3409,8 @@ Un cliente Inactivo podrá volver posteriormente al estado Activo.
 Antes de cambiar un cliente a estado Inactivo, el sistema deberá solicitar confirmación.
 
 Un cliente Inactivo no deberá estar disponible para su selección al crear nuevos presupuestos o proyectos.
+
+La restricción de utilizar Clientes Inactivos para crear nuevos Proyectos se aplicará tanto a la creación manual (RF-48) como a la creación derivada de un Presupuesto (RF-52).
 
 Proceso de negocio al que responde: Gestión de clientes.
 
