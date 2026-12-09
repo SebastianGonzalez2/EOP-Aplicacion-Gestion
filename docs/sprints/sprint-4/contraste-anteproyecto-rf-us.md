@@ -85,6 +85,12 @@ El prompt para GPT está en [`prompt-gpt-word-sincronizacion.md`](./prompt-gpt-w
 
 **Conclusión:** no hay evidencia documental de la validación. Corresponde que GitHub diga «sujeto a validación», como el Word (G6). Si la aprobación existió por otro canal (reunión, WhatsApp, llamada), hay que registrarla con fecha y medio. Recién ahí se actualiza el Word, y GitHub queda como está hoy.
 
+**Actualización (09/12/2026): validación confirmada.** Sebastián confirmó que EOP validó las 14 unidades que ofrece el formulario (mm, cm, m, km, cm², m², cm³, m³, ml, litro, g, kg, t y unidad). Queda pendiente registrar la fecha y el medio en que EOP dio esa validación. En consecuencia:
+
+- RF-68 (regla 2) y `decisiones-tecnicas.md` pasan a decir que el conjunto **fue validado con EOP**.
+- En el Word se cambia la misma frase de RF-68. El informe del Sprint 1 conserva su texto, porque en ese momento la validación estaba pendiente, y se le agrega una oración que indica que después se confirmó. El prompt está en [prompt-gpt-word-unidades.md](./prompt-gpt-word-unidades.md).
+- El código no cambia: el enum `UnidadMedida` ya tiene esas 14 unidades.
+
 ---
 
 ## 5. Avisos para la implementación (no se tocó código)
