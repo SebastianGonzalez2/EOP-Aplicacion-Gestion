@@ -192,7 +192,7 @@ Al contrastar con Trello, S4-T10 corresponde efectivamente a la generación de E
 
 **Fecha:** 09/12/2026.  
 **Tarea:** S4-T30 [ANA] — Revisar diseño de navegación ([Trello](https://trello.com/c/lsYFxnkW)).  
-**Estado:** A y B acordadas por el usuario; C y D identificadas como desvíos del diseño aprobado. Actualización de copias Markdown propuesta en la rama de la tarea; Word oficial pendiente de actualización y contraste. Correcciones de código pendientes de implementación y verificación. No se crean RF ni US nuevos.
+**Estado:** A y B acordadas por el usuario; C y D identificadas como desvíos del diseño aprobado. Word actualizado según confirmación del usuario; cambios de navegación de RF-01 y US-002 contrastados con el PDF exportado, y copias Markdown sincronizadas en la rama de la tarea (PR #148). Correcciones de código pendientes de implementación y verificación. No se crean RF ni US nuevos.
 
 ### 4.1. A — Acceso al alta de presupuestos desde Inicio
 
@@ -217,7 +217,7 @@ El diseño de accesos y la distinción entre recorridos existentes y pendientes 
 
 - [x] Registrar A y B y los desvíos C y D.
 - [x] Preparar la actualización de RF-001 y US-002 en las copias Markdown de trabajo, conservando la trazabilidad.
-- [ ] Actualizar RF-001 y US-002 en el Word oficial, contrastar su texto con las copias Markdown y revisar si el mockup de US-002 requiere actualización.
+- [x] Actualizar RF-001 y US-002 en Word (confirmación del usuario) y contrastar los cambios de navegación con el PDF «20261022-AP-ATI-336757-321664 Final 2026(5).pdf»: RF-01 p. 118; US-002 descripción p. 242 y criterio de alta exitosa p. 243. Figura 8 (p. 241) revisada visualmente: muestra el formulario dentro de Presupuestos, con acceso de retorno al listado, y no contradice A ni B; no requiere modificación por estas decisiones. No se realizó una auditoría integral del anteproyecto.
 - [ ] Revisar y aprobar la documentación según el proceso de gestión de cambios; integrar por PR a main.
 - [ ] Implementar y verificar B, C y D en una rama de corrección autorizada; registrar PR y resultados reales de compilación, pruebas y comprobación de navegación.
 - [ ] Incorporar estas decisiones, su justificación y las evidencias efectivas al documentar el Sprint 4.
