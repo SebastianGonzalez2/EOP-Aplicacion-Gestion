@@ -32,6 +32,7 @@ Acá está la documentación de trabajo de EOP, organizada por tema. **El antepr
 
 - [decisiones-tecnicas.md](./arquitectura/decisiones-tecnicas.md)
 - [revision-modelo-economico.md](./arquitectura/revision-modelo-economico.md)
+- [revision-modelo-proyectos.md](./arquitectura/revision-modelo-proyectos.md)
 - [revision-reglas-calculo-cotizacion.md](./arquitectura/revision-reglas-calculo-cotizacion.md)
 
 ### infraestructura
