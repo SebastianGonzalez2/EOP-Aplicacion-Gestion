@@ -187,3 +187,37 @@ Documentar la modificación como ajuste funcional de requerimientos existentes, 
 El informe de GPT en Word señaló dos descripciones de tareas del anteproyecto que convendría precisar, sin haberlas modificado: T10 (generación de Excel) debe mencionar los datos económicos confirmados y actualizados, y T19 (identificada en el informe como consulta del presupuesto asociado) debe evitar dar a entender que se conserva un archivo Excel.
 
 Al contrastar con Trello, S4-T10 corresponde efectivamente a la generación de Excel, pero S4-T19 corresponde a US-018 — Implementar validaciones del envío. Por lo tanto, no se debe modificar S4-T19 por esta observación sin identificar primero la tarea exacta de planificación del Word y su correspondencia en Trello. US-032 mantiene la generación a demanda desde el proyecto. Pendiente revisar las descripciones de planificación correspondientes; no se modificaron tareas ni tarjetas en este registro.
+
+## 4. Decisiones de navegación — S4-T30
+
+**Fecha:** 09/12/2026.  
+**Tarea:** S4-T30 [ANA] — Revisar diseño de navegación ([Trello](https://trello.com/c/lsYFxnkW)).  
+**Estado:** A y B acordadas por el usuario; C y D identificadas como desvíos del diseño aprobado. Word actualizado según confirmación del usuario; cambios de navegación de RF-01 y US-002 contrastados con el PDF exportado, y copias Markdown sincronizadas en la rama de la tarea (PR #148). Correcciones de código pendientes de implementación y verificación. No se crean RF ni US nuevos.
+
+### 4.1. A — Acceso al alta de presupuestos desde Inicio
+
+La descripción de US-002 mencionaba una tarjeta Crear Presupuesto en Inicio y el botón de la sección Presupuestos. La Parte C de la guía visual aprobada y la pantalla existente establecen Inicio como panel de bienvenida sin accesos directos. Se acuerda conservar esa pantalla y eliminar de US-002 la referencia a la tarjeta. RF-001 no menciona esa tarjeta; A no exige modificarlo. El acceso futuro desde un Proyecto se mantiene conforme a RF-53 y US-032. No se modifica la pantalla de Inicio.
+
+### 4.2. B — Destino después de crear un presupuesto
+
+El POST de creación redirigía al formulario vacío tras guardar, obligando al usuario a localizar manualmente el nuevo presupuesto. Se acuerda que el alta exitosa iniciada desde la sección Presupuestos abra directamente la pantalla de elaboración del registro recién creado, sin pasar por el listado ni por un formulario vacío. El estado inicial Borrador, responsable, código, validaciones, permisos y mensaje de éxito no cambian. Si falla el alta, se mantiene el formulario y sus errores. No se define aquí la navegación posterior del flujo futuro desde un proyecto (RF-53).
+
+Actualizar RF-001, la descripción y el criterio de aceptación de alta correcta de US-002, y el diseño de navegación. No se modifican los demás criterios. La implementación de B y sus pruebas se realizarán mediante una corrección autorizada, separada del análisis.
+
+### 4.3. C y D — Desvíos respecto de la guía visual
+
+- **C:** el formulario de alta de Presupuestos muestra Inicio como sección padre y Cancelar vuelve a Inicio. La ruta debe ser «Presupuestos > Crear presupuesto», con enlace al listado; Cancelar debe volver al listado sin registrar un presupuesto. Referencia: guía visual, sección 9, y acceso acordado en A.
+- **D:** el menú lateral no reconoce las pantallas de `ConceptosPresupuestoController` como pertenecientes a Presupuestos. Debe marcar Presupuestos como sección activa durante elaboración, resumen, documentos y selección de material, manteniendo la indicación accesible de sección actual. Referencia: guía visual, sección 7.2. No se alteran roles ni autorización del servidor.
+
+Ambos puntos son correcciones de implementación del diseño existente, no cambios funcionales que requieran nuevos RF/US. No se modificó código en S4-T30.
+
+### 4.4. Alcance y seguimiento
+
+El diseño de accesos y la distinción entre recorridos existentes y pendientes se encuentran en [flujo-navegacion-presupuestos-proyectos.md](../../diseno-visual/flujo-navegacion-presupuestos-proyectos.md). No adelantar vínculos, secciones de ficha, creación derivada ni gestión de participantes asignados a otras tareas.
+
+- [x] Registrar A y B y los desvíos C y D.
+- [x] Preparar la actualización de RF-001 y US-002 en las copias Markdown de trabajo, conservando la trazabilidad.
+- [x] Actualizar RF-001 y US-002 en Word (confirmación del usuario) y contrastar los cambios de navegación con el PDF «20261022-AP-ATI-336757-321664 Final 2026(5).pdf»: RF-01 p. 118; US-002 descripción p. 242 y criterio de alta exitosa p. 243. Figura 8 (p. 241) revisada visualmente: muestra el formulario dentro de Presupuestos, con acceso de retorno al listado, y no contradice A ni B; no requiere modificación por estas decisiones. No se realizó una auditoría integral del anteproyecto.
+- [ ] Revisar y aprobar la documentación según el proceso de gestión de cambios; integrar por PR a main.
+- [ ] Implementar y verificar B, C y D en una rama de corrección autorizada; registrar PR y resultados reales de compilación, pruebas y comprobación de navegación.
+- [ ] Incorporar estas decisiones, su justificación y las evidencias efectivas al documentar el Sprint 4.

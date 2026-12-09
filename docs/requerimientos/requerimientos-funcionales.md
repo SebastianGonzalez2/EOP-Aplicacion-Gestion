@@ -11,11 +11,13 @@
 
 ## RF-001 — Crear Presupuesto
 
+> **Precisión de navegación del 09/12/2026 (S4-T30).** Apertura directa del presupuesto recién creado desde la sección Presupuestos. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md). Cambio contrastado con el PDF actualizado del anteproyecto (09/12/2026, p. 118); pendiente implementar la redirección.
+
 
 **Descripción**
 
 
-Por sus permisos base, Operador, Supervisor y Administrador podrán crear Presupuestos; el usuario que los cree quedará automáticamente como Responsable, sin selección manual. Los permisos serán exclusivamente los definidos para cada rol en RF-73, sin excepciones individuales. El sistema deberá permitir a los usuarios autorizados iniciar un nuevo presupuesto, registrando la información básica necesaria para identificar el trabajo a presupuestar.
+Por sus permisos base, Operador, Supervisor y Administrador podrán crear Presupuestos; el usuario que los cree quedará automáticamente como Responsable, sin selección manual. Los permisos serán exclusivamente los definidos para cada rol en RF-73, sin excepciones individuales. El sistema deberá permitir a los usuarios autorizados iniciar un nuevo presupuesto, registrando la información básica necesaria para identificar el trabajo a presupuestar. Al completarse correctamente el alta iniciada desde la sección Presupuestos, el sistema deberá abrir directamente la pantalla de elaboración del presupuesto recién creado.
 
 Al momento de crear el presupuesto, el sistema deberá asignar automáticamente como Responsable al usuario autenticado que realiza su creación. El Responsable no deberá ser seleccionado manualmente por el usuario durante el alta.
 
