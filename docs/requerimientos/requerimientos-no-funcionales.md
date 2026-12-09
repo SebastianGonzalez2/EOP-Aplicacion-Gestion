@@ -17,7 +17,7 @@
 
 El sistema deberá solicitar una confirmación explícita antes de ejecutar acciones que eliminen información o relaciones previamente registradas, o que produzcan cambios relevantes en el ciclo de vida de un registro, cuando así corresponda según los requerimientos funcionales asociados. La confirmación deberá identificar el elemento afectado y permitir al usuario cancelar la operación sin realizar modificaciones.
 
-> **Aclaración autorizada el 02/12/2026 (S3-T37).** Se diferenciaron las filas propuestas por la IA de los conceptos manuales. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **El anteproyecto original en Word todavía no la refleja.**
+> **Aclaración autorizada el 02/12/2026 (S3-T37).** Se diferenciaron las filas propuestas por la IA de los conceptos manuales. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **Incorporada al anteproyecto (PDF del 09/12/2026).**
 
 La eliminación de elementos de la tabla propuestos por el análisis mediante inteligencia artificial, definida en RF-18, no requerirá una confirmación adicional. La eliminación de conceptos agregados manualmente al presupuesto, incluido el Margen (US-011), sí la requerirá.
 

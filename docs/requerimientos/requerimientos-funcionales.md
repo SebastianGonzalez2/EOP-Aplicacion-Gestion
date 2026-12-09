@@ -163,7 +163,7 @@ Prioridad: Alta.
 
 ## RF-005 — Continuar la elaboración o modificación de un presupuesto editable
 
-> **Modificación aprobada el 25/11/2026 (S3-T15, cambio de navegación libre).** Se sustituyó la advertencia obligatoria al acceder a otra sección por la navegación libre con conservación temporal, el indicador de cambios sin guardar, el descarte voluntario y la advertencia al cerrar sesión. Detalle y motivo en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md). **Esta copia Markdown ya refleja el cambio; el anteproyecto original en Word todavía no.**
+> **Modificación aprobada el 25/11/2026 (S3-T15, cambio de navegación libre).** Se sustituyó la advertencia obligatoria al acceder a otra sección por la navegación libre con conservación temporal, el indicador de cambios sin guardar, el descarte voluntario y la advertencia al cerrar sesión. Detalle y motivo en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md). **Incorporada al anteproyecto (PDF del 09/12/2026, p. 121); esta copia se alineó con esa versión el 09/12/2026.**
 
 **Descripción**
 
@@ -178,7 +178,7 @@ Al volver a acceder al Presupuesto deberán conservarse los avances efectivament
 
 Los presupuestos en estado Borrador, Para revisión interna y Solicitud de modificación del cliente deberán poder continuar siendo modificados.
 
-La información registrada deberá conservarse definitivamente únicamente si el usuario presiona Guardar borrador, aunque el usuario abandone la pantalla de elaboración y acceda nuevamente en otro momento. No existirá guardado automático como sustituto de esa acción.
+La información registrada deberá conservarse definitivamente únicamente si el usuario presiona Guardar borrador, aunque el usuario abandone la pantalla de elaboración y acceda nuevamente en otro momento. No existirá guardado automático como sustituto de esa acción. La conservación temporal de cambios no constituye un guardado definitivo. Se mantendrá el guardado explícito mediante Guardar borrador y se aplicarán las reglas de confirmación de datos económicos de RF-31.
 
 La continuación de la elaboración deberá realizarse sobre el mismo presupuesto y no deberá generar automáticamente un nuevo presupuesto.
 
@@ -186,13 +186,13 @@ Los presupuestos cuyo estado no permita edición deberán poder consultarse, per
 
 Los cambios realizados y todavía no guardados se conservarán temporalmente, separados de los datos guardados, para el usuario y el presupuesto correspondientes. El usuario podrá acceder a otras secciones de EOP (por ejemplo, Catálogo de Materiales, Proveedores, Clientes o el listado de presupuestos) o abrir otro presupuesto sin que se le exija guardar ni descartar esos cambios, y sin que se guarden automáticamente.
 
-Al volver a un presupuesto con cambios temporales, el sistema deberá recuperarlos siempre que la sesión del usuario siga disponible y el usuario conserve autorización para editarlo. Cada presupuesto conservará su propio avance temporal de forma independiente, y ningún usuario podrá acceder a los cambios temporales de otro. La conservación temporal no constituye un guardado: puede perderse al expirar la sesión por inactividad, al cerrar el navegador o por reinicios o publicaciones de la aplicación. Cuando el sistema detecte que los cambios temporales esperados ya no están disponibles, deberá informarlo y mostrar la información del último guardado.
+Al volver a un presupuesto con cambios temporales, el sistema deberá recuperarlos siempre que el almacenamiento temporal (la sesión del usuario) siga disponible y el usuario conserve autorización para editarlo. Cada presupuesto conservará su propio avance temporal de forma independiente, y ningún usuario podrá acceder a los cambios temporales de otro. La conservación temporal no constituye un guardado: puede perderse al expirar la sesión por inactividad, al cerrar el navegador o por reinicios o publicaciones de la aplicación. Cuando el sistema detecte que los cambios temporales esperados ya no están disponibles, deberá informarlo y mostrar la información del último guardado.
 
 Mientras existan cambios sin guardar, la pantalla de elaboración deberá mostrar un indicador visible con el texto «Tenés cambios sin guardar. Tus cambios se conservan temporalmente. Guardá el borrador para conservarlos definitivamente.». El indicador deberá desaparecer tras un guardado exitoso o un descarte confirmado, y mantenerse si el guardado falla y los cambios siguen disponibles.
 
 El usuario podrá descartar voluntariamente los cambios sin guardar de un presupuesto, previa confirmación explícita. El descarte eliminará solo los cambios temporales de ese usuario y presupuesto, y el presupuesto volverá a mostrar la información del último guardado, sin modificar los datos guardados.
 
-Si el usuario intenta cerrar sesión desde cualquier sección de EOP con cambios sin guardar en uno o más presupuestos, se mostrará una advertencia que identifique los presupuestos afectados con las opciones: Guardar, Descartar cambios y Continuar editando. Si el guardado de algún presupuesto falla, no se cerrará la sesión y se informará el resultado de cada presupuesto. Los demás borradores no podrán descartarse sin la confirmación del usuario.
+Si el usuario intenta cerrar sesión desde cualquier sección de EOP con cambios sin guardar en uno o más presupuestos, se mostrará una advertencia que identifique los presupuestos afectados con las opciones: Guardar, Descartar cambios y Continuar editando. Los guardados se realizarán de forma independiente por presupuesto. Si el guardado de algún presupuesto falla, no se cerrará la sesión y se informará el resultado de cada presupuesto. Los demás borradores no podrán descartarse sin la confirmación del usuario. El cierre solo se completará cuando todos los guardados requeridos se hayan realizado correctamente o el usuario haya confirmado el descarte. Si el usuario elige Continuar editando, la sesión permanecerá activa.
 
 Ante el cierre de la pestaña o del navegador, la recarga de la página o la salida hacia un sitio externo con cambios sin guardar, el sistema solicitará al navegador su advertencia nativa de abandono. Esa advertencia depende del navegador: no admite mensajes ni botones personalizados y su aparición no está garantizada. No se guardarán ni descartarán cambios automáticamente en esos casos.
 
@@ -676,9 +676,11 @@ Por sus permisos base, el Operador podrá realizar esta acción en Presupuestos 
 **Reglas de negocio**
 
 
-> **Aclaración autorizada el 02/12/2026 (S3-T37).** Se precisó que la excepción de confirmación alcanza solo a las filas propuestas por la IA. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **El anteproyecto original en Word todavía no la refleja.**
+> **Aclaración autorizada el 02/12/2026 (S3-T37).** Se precisó que la excepción de confirmación alcanza solo a las filas propuestas por la IA. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **Incorporada al anteproyecto (PDF del 09/12/2026, p. 135); esta copia se alineó con esa versión el 09/12/2026.**
 
-La eliminación de un elemento propuesto por el análisis mediante inteligencia artificial deberá afectar únicamente a dicha fila y no requerirá una confirmación adicional.
+La eliminación de un elemento de la tabla durante la elaboración del presupuesto deberá afectar únicamente a dicha fila.
+
+Solo podrá omitirse la confirmación adicional al eliminar filas durante la revisión de las propuestas generadas por el análisis mediante inteligencia artificial.
 
 La eliminación de conceptos agregados manualmente no está alcanzada por esta excepción: requerirá confirmación explícita conforme a RNF-1.
 
@@ -721,7 +723,7 @@ Necesidad asociada: N-01 / N-02.
 
 Prioridad: Alta.
 
-## RF-020 — Seleccionar referencia de proveedor y conservar valores históricos
+## RF-020 — Seleccionar referencia de proveedor y conservar precio histórico
 
 
 **Descripción**
@@ -1028,7 +1030,7 @@ Si el presupuesto ya posee un concepto de tipo Margen, el sistema no deberá per
 
 El concepto Margen no deberá utilizarse como base de cálculo de otro margen.
 
-> **Modificación autorizada el 02/12/2026 (S3-T37).** Se agregó la regla siguiente. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **El anteproyecto original en Word todavía no la refleja.**
+> **Modificación autorizada el 02/12/2026 (S3-T37).** Se agregó la regla siguiente. Detalle en [consideraciones-documentacion.md](../sprints/sprint-3/consideraciones-documentacion.md), sección 8. **Incorporada al anteproyecto (PDF del 09/12/2026, p. 143).**
 
 No podrá eliminarse el último concepto de un tipo seleccionado como base del margen. El sistema deberá impedirlo e informar que primero debe quitarse ese tipo de la base o eliminarse el margen. La base no se modificará automáticamente.
 
@@ -1177,7 +1179,7 @@ Confirmar datos y continuar guardará los datos técnicos y económicos del pres
 
 Al confirmar se conservarán los Totales USD y UYU, la cotización aplicada y su fecha de publicación, junto con la fecha de confirmación. Esos valores son los que debe reflejar la propuesta comercial elaborada externamente y los que se conservarán al registrar el envío (RF-29, RF-34).
 
-No se permitirá confirmar un presupuesto sin conceptos, con conceptos que no aporten al total por falta de importe, cantidad, precio o moneda según corresponda, con datos inválidos conforme a las reglas del borrador (incluido el margen), o sin una cotización válida representable con exactitud conforme a RF-29. El sistema deberá informar el motivo del rechazo sin producir cambios parciales. El usuario podrá conservar el borrador conforme a sus propias validaciones.
+No se permitirá confirmar un presupuesto sin conceptos, con conceptos que no aporten al total por falta de importe, cantidad, precio o moneda según corresponda, con datos inválidos conforme a las reglas del borrador (incluido el margen), o sin una cotización válida representable con exactitud conforme a RF-29. Tampoco se permitirá confirmar cuando los subtotales, el margen o los totales no puedan calcularse, o cuando los totales en USD y UYU no puedan conservarse con dos decimales. El sistema deberá informar el motivo del rechazo sin producir cambios parciales. El usuario podrá conservar el borrador conforme a sus propias validaciones.
 
 Si la cotización cambia entre la consulta del resumen y la confirmación, no se confirmarán los datos: se mostrarán los totales actualizados para que el usuario los revise y confirme nuevamente.
 
@@ -1430,7 +1432,7 @@ Prioridad: Alta.
 **Descripción**
 
 
-El sistema deberá generar a demanda, a partir de los datos técnicos y económicos registrados para un presupuesto, el contenido de la planilla de costos y materiales destinado a la descarga Excel.
+El sistema deberá generar a demanda, a partir de los conceptos guardados y los valores económicos de una confirmación actualizada del presupuesto, el contenido de la planilla de costos y materiales destinado a la descarga Excel.
 
 La información comprenderá los conceptos, materiales, cantidades, referencias de proveedores, precios históricos, mano de obra, costos adicionales, costos indirectos, margen y totales que correspondan, conforme al formato que acuerde EOP.
 
@@ -1438,9 +1440,9 @@ La información comprenderá los conceptos, materiales, cantidades, referencias 
 **Reglas de negocio**
 
 
-La planilla solo podrá generarse cuando los datos económicos del presupuesto estén confirmados y la confirmación esté actualizada, conforme a RF-31. Si nunca se confirmaron los datos o se guardaron modificaciones económicas después de la última confirmación, deberá confirmarse nuevamente antes de generar el Excel.
+La planilla solo podrá generarse si los datos económicos del presupuesto están confirmados y la confirmación está actualizada, conforme a RF-31. Si nunca se confirmaron los datos o se guardaron modificaciones económicas después de la última confirmación, no se podrá generar la planilla hasta que se confirmen correctamente los datos.
 
-Cada generación utilizará los conceptos guardados y los importes confirmados que correspondan al presupuesto, junto con la cotización conservada en la confirmación, sin alterar cálculos ni registros. No se combinarán conceptos modificados pendientes de confirmar con importes de una confirmación anterior. Una nueva publicación de la cotización no cambiará por sí sola los valores confirmados.
+Cada generación utilizará los conceptos guardados y los valores económicos confirmados del presupuesto, incluida la cotización conservada en la confirmación, sin alterar cálculos ni registros. No se mezclarán conceptos modificados pendientes de confirmar con importes de una confirmación anterior. Una nueva publicación de la cotización del dólar no desactualizará por sí sola la confirmación ni cambiará los valores confirmados que se usen en la planilla.
 
 Los valores de la planilla deberán coincidir con los datos económicos y las monedas del presupuesto; no se sustituirán precios históricos por valores más recientes del catálogo.
 
@@ -1464,23 +1466,23 @@ Prioridad: Media.
 **Descripción**
 
 
-El sistema deberá permitir al usuario autorizado solicitar la generación y descarga inmediata de un archivo .xlsx con la planilla de costos y materiales del presupuesto, conforme a RF-37.
+El sistema deberá permitir al usuario autorizado solicitar la generación y descarga inmediata de un archivo .xlsx con la planilla de costos y materiales del presupuesto, conforme a RF-37 y solo si la confirmación económica está actualizada.
 
-El archivo se generará nuevamente cada vez que se solicite; no se almacenará como documento versionado del presupuesto ni se administrará una copia vigente en Azure Blob Storage.
+El archivo se generará nuevamente en cada solicitud que cumpla esa condición; no se almacenará como documento versionado del presupuesto ni se administrará una copia vigente en Azure Blob Storage.
 
 
 **Reglas de negocio**
 
 
-El archivo descargado deberá corresponder al presupuesto seleccionado, a sus conceptos guardados y a los valores económicos y la cotización de su confirmación actualizada, conforme a RF-31 y RF-37.
+El archivo descargado deberá corresponder al presupuesto seleccionado y reflejar sus conceptos guardados y los valores económicos de la confirmación actualizada, conforme a RF-37.
 
-Cualquier usuario con acceso de consulta al presupuesto podrá generar y descargar el archivo, conforme a RF-73, siempre que los datos económicos estén confirmados y la confirmación esté actualizada. La operación es de solo lectura.
+Cualquier usuario con acceso de consulta al presupuesto podrá generar y descargar el archivo solo si la confirmación económica está actualizada, conforme a RF-37 y RF-73; la operación es de solo lectura. Esta condición se aplica tanto desde Documentos del presupuesto como desde la pestaña Presupuesto del proyecto asociado.
 
-Si el usuario accede a una sección que ofrece la generación del Excel y los datos económicos no fueron confirmados o la confirmación está desactualizada, la opción estará deshabilitada y se informará el motivo. Cuando corresponda, se indicará que debe volver al resumen y confirmar los datos económicos. Una vez realizada una confirmación exitosa, la opción volverá a estar disponible para los usuarios autorizados.
+Si el usuario puede consultar la sección, pero los datos económicos nunca se confirmaron o la confirmación está desactualizada, la acción estará deshabilitada. El sistema informará si falta la primera confirmación o si se guardaron modificaciones económicas después de la última. Cuando corresponda, indicará que se debe volver al resumen del presupuesto para confirmar los datos. Una vez confirmados correctamente, la generación y descarga volverán a estar disponibles para los usuarios autorizados.
 
-El servidor comprobará estas condiciones antes de generar el archivo, incluso ante una solicitud directa. Las mismas condiciones se aplicarán desde Documentos del presupuesto y desde la pestaña Presupuesto de un proyecto asociado.
+El servidor comprobará que la confirmación económica esté actualizada antes de generar el archivo, incluso si el usuario solicita la generación directamente. Si no se cumple esta condición, rechazará la operación sin generar ni descargar el archivo y sin modificar el presupuesto.
 
-La generación se hará a demanda; no se exigirá marcar la planilla previa como desactualizada ni impedir nuevas descargas cuando no existan cambios.
+La generación se hará a demanda; no se exigirá marcar la planilla previa como desactualizada ni impedir nuevas descargas cuando no existan cambios y la confirmación económica siga actualizada. Guardar el presupuesto sin modificaciones no desactualizará la confirmación, conforme a RF-31.
 
 El archivo .xlsx no se guardará ni versionará dentro de la aplicación, ni figurará como documento almacenado del presupuesto.
 
@@ -1492,7 +1494,7 @@ La estructura y presentación final de la planilla estarán sujetas a validació
 
 Proceso de negocio al que responde: Elaboración de documentación interna del presupuesto.
 
-Dependencias: RF-37; RF-29; RF-31; RF-73.
+Dependencias: RF-37; RF-29; RF-73.
 
 Necesidad asociada: N-01.
 
@@ -1681,6 +1683,8 @@ El documento PDF cargado deberá quedar asociado al presupuesto correspondiente 
 
 
 La propuesta comercial final deberá cargarse en formato PDF.
+
+Solo podrá cargarse la propuesta comercial final cuando los datos económicos del presupuesto estén confirmados y la confirmación esté actualizada, conforme a RF-31. Si nunca se confirmaron, el sistema indicará que primero deben confirmarse desde el resumen del presupuesto; si se guardaron modificaciones económicas después de la última confirmación, indicará que deben confirmarse nuevamente antes de cargar el PDF. En ambos casos no se almacenará ni reemplazará ningún archivo.
 
 El archivo PDF deberá quedar asociado al presupuesto correspondiente.
 
@@ -2625,7 +2629,7 @@ En el alta se seleccionará manualmente el proveedor y se ingresará precio unit
 
 El nombre de Material será obligatorio y único por denominación completa normalizada, ignorando diferencias de mayúsculas, minúsculas y espacios innecesarios.
 
-La Unidad será obligatoria y se seleccionará exclusivamente entre las 14 opciones fijas disponibles (mm, cm, m, km, cm², m², cm³, m³, ml, litro, g, kg, t y unidad). Esta lista de unidades fue validada con EOP; no se podrán crear ni administrar unidades desde este formulario.
+La Unidad será obligatoria y se seleccionará exclusivamente entre las 14 opciones fijas disponibles (mm, cm, m, km, cm², m², cm³, m³, ml, litro, g, kg, t y unidad). Este conjunto de unidades queda sujeto a validación con EOP. No se podrán crear ni administrar unidades desde este formulario.
 
 Todo material nuevo deberá registrar al menos una primera relación material-proveedor válida en la misma operación de alta.
 
@@ -2687,7 +2691,7 @@ Una vez establecida la vinculación, los accesos posteriores deberán identifica
 
 Un usuario que se encuentre en estado Inactivo no deberá poder acceder a las funcionalidades de la aplicación, aunque su identidad haya sido autenticada correctamente por Microsoft Entra ID.
 
-El usuario deberá poder cerrar su sesión. Si existen cambios sin guardar en presupuestos, antes de cerrar la sesión se aplicará la advertencia definida en RF-005 (Guardar, Descartar cambios o Continuar editando); sin cambios pendientes, el cierre de sesión seguirá el flujo normal. Al cerrar la sesión no deberán quedar disponibles los cambios temporales del usuario. *(Regla complementada el 25/11/2026 por S3-T15; pendiente de incorporar al anteproyecto en Word.)*
+El usuario deberá poder cerrar su sesión. Si existen cambios sin guardar en presupuestos, antes de cerrar la sesión se aplicará la advertencia definida en RF-005 (Guardar, Descartar cambios o Continuar editando); sin cambios pendientes, el cierre de sesión seguirá el flujo normal. Al cerrar la sesión no deberán quedar disponibles los cambios temporales del usuario. *(Regla complementada el 25/11/2026 por S3-T15; incorporada al anteproyecto, PDF del 09/12/2026.)*
 
 Si la identidad autenticada no corresponde a un usuario habilitado registrado en EOP, no deberá permitirse el acceso a la aplicación
 
