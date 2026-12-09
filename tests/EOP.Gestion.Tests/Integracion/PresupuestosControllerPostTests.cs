@@ -24,6 +24,7 @@ namespace EOP.Gestion.Tests.Integracion;
 public class PresupuestosControllerPostTests : IDisposable
 {
     private const string IdentidadMicrosoft = "entra-usuario-prueba";
+    private const int IdAsignadoPorElRepositorio = 42;
 
     private readonly SqliteConnection _conexion;
     private readonly EopDbContext _contexto;
@@ -137,11 +138,14 @@ public class PresupuestosControllerPostTests : IDisposable
 
         IActionResult resultado = await _controller.Crear(modelo);
 
-        // Después de guardar debe redirigir al formulario.
+        // Después de guardar debe abrir la pantalla de elaboración del presupuesto
+        // recién creado, usando el Id real que le asignó el repositorio.
         var redireccion =
             Assert.IsType<RedirectToActionResult>(resultado);
 
-        Assert.Equal("Crear", redireccion.ActionName);
+        Assert.Equal("Index", redireccion.ActionName);
+        Assert.Equal("ConceptosPresupuesto", redireccion.ControllerName);
+        Assert.Equal(IdAsignadoPorElRepositorio, redireccion.RouteValues!["id"]);
 
         // Comprobamos que el caso de uso preparó correctamente
         // el presupuesto que se envió al repositorio.
@@ -241,6 +245,8 @@ public class PresupuestosControllerPostTests : IDisposable
             Presupuesto presupuesto,
             CancellationToken cancellationToken = default)
         {
+            // El repositorio real recibe el Id de la base al guardar; acá lo simulamos.
+            presupuesto.Id = IdAsignadoPorElRepositorio;
             presupuesto.NumeroCorrelativo = 1;
 
             presupuesto.Codigo = GeneradorCodigoPresupuesto.Generar(
