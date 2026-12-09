@@ -14,6 +14,8 @@ using EOP.Gestion.WebApp.ViewModels.Presupuestos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web;
+using EOP.Gestion.Infrastructure.Almacenamiento;
+
 
 namespace EOP.Gestion.WebApp.Controllers;
 
@@ -328,6 +330,97 @@ public class ConceptosPresupuestoController : Controller
             TieneCambiosPendientes = tieneCambiosPendientes
         });
     }
+
+
+
+    // S4-T13 (US-016, RF-44): recibimos la propuesta comercial
+    // y comprobamos los permisos y el formato del archivo.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> ValidarPdf(
+        int id,
+        IFormFile? archivoPdf,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(
+            id, cancellationToken);
+
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        // No alcanza con ocultar el formulario.
+        // También tenemos que comprobar los permisos en el servidor.
+        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        if (!presupuesto.TieneDatosConfirmados)
+        {
+            TempData["MensajeAdvertencia"] =
+                "Primero tenés que confirmar los datos del presupuesto.";
+
+            return RedirectToAction(nameof(Resumen), new { id });
+        }
+
+        if (presupuesto.ConfirmacionDesactualizada)
+        {
+            TempData["MensajeError"] =
+                "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.";
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+
+        if (archivoPdf == null)
+        {
+            TempData["MensajeError"] = "Seleccioná un archivo PDF.";
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+
+        using Stream contenido = archivoPdf.OpenReadStream();
+
+        string? error = ValidadorPdfPresupuesto.ObtenerError(
+            archivoPdf.FileName, contenido);
+
+        if (error != null)
+        {
+            TempData["MensajeError"] = error;
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+
+        // Si pasó las validaciones básicas, comprobamos
+        // que el documento tenga una estructura PDF interpretable.
+        error = ValidadorEstructuraPdf.ObtenerError(contenido);
+
+        if (error != null)
+        {
+            TempData["MensajeError"] = error;
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+
+        // El almacenamiento privado se implementará en S4-T14.
+        // Por ahora comprobamos el archivo sin almacenarlo.
+        TempData["MensajeAdvertencia"] =
+            "El archivo superó las comprobaciones de formato PDF, pero todavía no fue almacenado.";
+
+        return RedirectToAction(nameof(Documentos), new { id });
+    }
+
+
+
 
     // S4-T11 (US-014, RF-38): «Generar Excel» desde Documentos. Es un GET porque solo consulta: no
     // cambia el presupuesto. El archivo se arma en memoria, se manda y no queda guardado en ningún lado.
