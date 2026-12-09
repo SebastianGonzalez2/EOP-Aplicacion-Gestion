@@ -73,13 +73,13 @@ public class GeneradorExcelPresupuesto : IGeneradorExcelPresupuesto
         int fila = 7;
         EscribirDatoGeneral(hoja, fila, "Código", 1).Value = contenido.Codigo;
         fila++;
-        EscribirDatoGeneral(hoja, fila, "Proyecto", 2).Value = contenido.NombreProyecto;
+        EscribirTexto(EscribirDatoGeneral(hoja, fila, "Proyecto", 2), contenido.NombreProyecto);
         fila++;
-        EscribirDatoGeneral(hoja, fila, "Cliente", 3).Value = contenido.NombreCliente;
+        EscribirTexto(EscribirDatoGeneral(hoja, fila, "Cliente", 3), contenido.NombreCliente);
         fila++;
-        EscribirDatoGeneral(hoja, fila, "Tipo de proyecto", 4).Value = contenido.NombreTipoProyecto;
+        EscribirTexto(EscribirDatoGeneral(hoja, fila, "Tipo de proyecto", 4), contenido.NombreTipoProyecto);
         fila++;
-        EscribirDatoGeneral(hoja, fila, "Responsable", 5).Value = contenido.NombreResponsable;
+        EscribirTexto(EscribirDatoGeneral(hoja, fila, "Responsable", 5), contenido.NombreResponsable);
         fila++;
         EscribirDatoGeneral(hoja, fila, "Estado del presupuesto", 6).Value = NombreEstado(contenido.Estado);
         fila++;
@@ -521,7 +521,7 @@ public class GeneradorExcelPresupuesto : IGeneradorExcelPresupuesto
 
         foreach (ResumenProveedorExcel proveedor in contenido.Proveedores)
         {
-            hoja.Cell(filaActual, 1).Value = proveedor.Proveedor;
+            EscribirTexto(hoja.Cell(filaActual, 1), proveedor.Proveedor);
             EscribirEntero(hoja.Cell(filaActual, 2), proveedor.CantidadMaterialesDistintos);
             EscribirImporte(hoja.Cell(filaActual, 3), proveedor.TotalUSD, Moneda.USD);
             EscribirImporte(hoja.Cell(filaActual, 4), proveedor.TotalUYU, Moneda.UYU);
@@ -712,7 +712,7 @@ public class GeneradorExcelPresupuesto : IGeneradorExcelPresupuesto
     {
         if (!string.IsNullOrWhiteSpace(texto))
         {
-            celda.Value = texto;
+            EscribirTexto(celda, texto);
         }
     }
 
