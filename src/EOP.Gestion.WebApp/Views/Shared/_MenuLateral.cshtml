@@ -35,6 +35,14 @@
     {
         string? controladorActual = ViewContext.RouteData.Values["controller"] as string;
 
+        // Las pantallas de elaboración, resumen, documentos y selección de material
+        // las atiende ConceptosPresupuestoController, pero para el usuario siguen
+        // siendo parte de la sección Presupuestos.
+        if (string.Equals(controladorActual, "ConceptosPresupuesto", StringComparison.OrdinalIgnoreCase))
+        {
+            controladorActual = "Presupuestos";
+        }
+
         if (string.Equals(controladorActual, controlador, StringComparison.OrdinalIgnoreCase))
         {
             return "page";

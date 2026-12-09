@@ -182,7 +182,11 @@ namespace EOP.Gestion.WebApp.Controllers
             // Mostramos el código del presupuesto registrado.
             TempData["MensajeExito"] ="El presupuesto se creó correctamente. Código: " +presupuesto.Codigo;
 
-            return RedirectToAction(nameof(Crear));
+            // Después de crear, llevamos al usuario directo a la pantalla de elaboración del
+            // presupuesto nuevo (la misma a la que se entra desde el listado). Usamos el Id real
+            // que EF Core le asignó al guardar. El mensaje de éxito viaja en TempData y lo muestra
+            // esa pantalla, que también incluye _Mensajes.
+            return RedirectToAction("Index", "ConceptosPresupuesto", new { id = presupuesto.Id });
         }
 
 
