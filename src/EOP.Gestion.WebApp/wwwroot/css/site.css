@@ -227,6 +227,12 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .mensaje-error       { background: var(--tono-negativo-fondo); color: var(--tono-negativo-texto); }
 .mensaje-info        { background: var(--eop-hoja);            color: var(--eop-bosque); }
 
+/* Avisos flotantes (toast): quedan fijos arriba al centro, justo debajo de la barra superior, y
+   no empujan el contenido. El ancho nunca pasa el de la pantalla, para el celular (RNF-14).
+   La caja que los contiene deja pasar los clics (pointer-events) para no tapar lo que hay atrás
+   cuando no hay ningún aviso; los avisos en sí sí reciben clics. */
+.avisos-flotantes { position: fixed; top: 4.75rem; left: 50%; transform: translateX(-50%); width: min(32rem, calc(100% - 1.5rem)); z-index: 1090; display: flex; flex-direction: column; gap: .5rem; pointer-events: none; }
+.avisos-flotantes .toast { --bs-toast-max-width: 100%; width: 100%; margin: 0; box-shadow: 0 .5rem 1.5rem rgba(15, 59, 45, .18); pointer-events: auto; }
 /* ---------- Sin resultados y sin dato (sección 17) ---------- */
 .sin-resultados { text-align: center; padding: 3rem 1.25rem; }
 .sin-resultados > .bi { font-size: 2rem; color: var(--eop-texto-2); display: block; margin-bottom: .75rem; }

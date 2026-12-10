@@ -644,30 +644,44 @@ El tono es solo visual: no implica reglas de transición ni permisos.
 Una sola forma para los cuatro tipos (la misma del aviso de la alternativa A): fondo del
 tono, sin borde, radio `.5rem`, ícono a la izquierda, título opcional en negrita.
 
+El mismo componente se usa de dos formas:
+
+- **Aviso de resultado (toast):** lo que pasó con la operación que el usuario acaba de hacer.
+  Flota arriba al centro, dentro de `.avisos-flotantes`.
+- **Aviso fijo:** explica el estado de la pantalla. Va dentro de la página, con `.alert`.
+
 ```html
-<div class="alert mensaje mensaje-exito alert-dismissible" role="status">
-  <i class="bi bi-check-circle" aria-hidden="true"></i>
-  <div class="mensaje-cuerpo">Cliente registrado.</div>
-  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar mensaje"></button>
+<!-- Aviso de resultado: ya lo genera la vista parcial _Mensajes -->
+<div class="avisos-flotantes">
+  <div class="toast show mensaje mensaje-exito" role="status" data-bs-delay="5000">
+    <i class="bi bi-check-circle" aria-hidden="true"></i>
+    <div class="mensaje-cuerpo">Cliente registrado.</div>
+    <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Cerrar mensaje"></button>
+  </div>
 </div>
 
+<!-- Aviso fijo -->
 <div class="alert mensaje mensaje-error" role="alert">
   <i class="bi bi-x-octagon" aria-hidden="true"></i>
   <div class="mensaje-cuerpo"><strong>No se guardó la factura.</strong>No hay una cotización histórica válida para la fecha indicada.</div>
 </div>
 ```
 
-| Tipo | Clase | Fondo / texto | Ícono | `role` | ¿Se cierra? |
+| Tipo | Clase | Fondo / texto | Ícono | `role` | Como toast, ¿cuándo se cierra? |
 |---|---|---|---|---|---|
-| Éxito | `.mensaje-exito` | tono Éxito | `bi-check-circle` | `status` | Sí (`alert-dismissible`) |
-| Advertencia | `.mensaje-advertencia` | tono Atención | `bi-exclamation-triangle` | `alert` | No: queda hasta salir de la pantalla |
-| Error | `.mensaje-error` | tono Negativo | `bi-x-octagon` | `alert` | No |
-| Información | `.mensaje-info` (equivale a `.aviso`) | `--eop-hoja` / `--eop-bosque` | `bi-info-circle` | `status` | No |
+| Éxito | `.mensaje-exito` | tono Éxito | `bi-check-circle` | `status` | Solo a los 5 segundos, o con la cruz |
+| Advertencia | `.mensaje-advertencia` | tono Atención | `bi-exclamation-triangle` | `alert` | Solo con la cruz (`data-bs-autohide="false"`) |
+| Error | `.mensaje-error` | tono Negativo | `bi-x-octagon` | `alert` | Solo con la cruz (`data-bs-autohide="false"`) |
+| Información | `.mensaje-info` (equivale a `.aviso`) | `--eop-hoja` / `--eop-bosque` | `bi-info-circle` | `status` | No se usa como toast: es un aviso fijo |
 
 ### 16.2 Cuándo y dónde
 
-- Van **debajo del encabezado de página y arriba del contenido**, a todo el ancho; en un
-  formulario rechazado, dentro del panel arriba de la primera sección.
+- Los **avisos de resultado** (éxito, advertencia y error que el Controller deja en `TempData`)
+  son **toast**: arriba al centro, debajo de la barra superior, sin mover el contenido de la
+  página. En celular ocupan casi todo el ancho. Se incluyen con `<partial name="_Mensajes" />`.
+- Los **avisos fijos** van **debajo del encabezado de página y arriba del contenido**, a todo el
+  ancho; en un formulario rechazado, dentro del panel arriba de la primera sección.
+- Los errores de cada campo siguen debajo del campo.
 - **Éxito:** después de una operación correcta. Se usa el patrón Post/Redirect/Get y el texto
   viaja en `TempData`; se muestra una sola vez. Texto corto con el mismo verbo de la acción
   («Proyecto creado.», «Documento eliminado.»).

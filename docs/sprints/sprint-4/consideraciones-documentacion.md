@@ -272,11 +272,11 @@ Se trasladan los cambios textuales de los seis apartados a las copias Markdown, 
 **Fecha:** 10/12/2026.  
 **Origen:** pedido del integrante del equipo.  
 **Clasificación:** decisión de diseño de la interfaz; no se crean ni modifican RF, RNF ni US.  
-**Estado:** acordada; implementación y actualización de la guía visual pendientes.
+**Estado:** acordada e implementada en la rama `feat/S4-avisos-toast`, con la guía visual actualizada; pendiente de revisión e integración a `main`.
 
 ### 6.1. Cambio acordado
 
-Hoy los avisos de resultado (éxito, advertencia y error) aparecen dentro de la página, debajo del encabezado, y desplazan el contenido ([guía de diseño visual](../../diseno-visual/diseno-visual.md), sección 16). Pasarán a mostrarse como mensajes flotantes (toast), arriba y al centro de la pantalla, sin mover el contenido:
+Antes, los avisos de resultado (éxito, advertencia y error) aparecían dentro de la página, debajo del encabezado, y desplazaban el contenido. Pasan a mostrarse como mensajes flotantes (toast), arriba y al centro de la pantalla, sin mover el contenido ([guía de diseño visual](../../diseno-visual/diseno-visual.md), sección 16):
 
 - Éxito: se cierra solo a los 5 segundos y también puede cerrarse a mano.
 - Advertencia y error: permanecen hasta que el usuario los cierra.
@@ -290,6 +290,7 @@ Los RNF no establecen dónde ni cómo se presentan estos avisos, y el cambio no 
 ### 6.3. Seguimiento
 
 - [x] Registrar la decisión.
-- [ ] Actualizar la sección 16 de la guía de diseño visual.
-- [ ] Implementar los toast y probarlos en escritorio y celular (RNF-014).
+- [x] Actualizar la sección 16 de la guía de diseño visual.
+- [x] Implementar los toast y probarlos en escritorio y celular (RNF-014): `AvisosFlotantesNavegadorTests`, a 1366 y 375 px.
+- [ ] Revisar e integrar mediante Pull Request.
 - [ ] Incorporar la decisión y una captura al documentar el Sprint 4.

@@ -38,3 +38,10 @@ document.addEventListener("mousedown", function (evento) {
         evento.preventDefault();
     }
 });
+
+// Avisos flotantes (toast) de Views/Shared/_Mensajes.cshtml. show() hace que Bootstrap empiece a
+// contar el tiempo: los de éxito se cierran solos y los de error y advertencia no, según lo que
+// diga cada uno en su HTML. Si el usuario pone el mouse encima, Bootstrap frena la cuenta.
+document.querySelectorAll(".avisos-flotantes .toast").forEach(function (aviso) {
+    bootstrap.Toast.getOrCreateInstance(aviso).show();
+});
