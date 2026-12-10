@@ -142,6 +142,34 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         Assert.Equal(EstadoProyecto.EnEjecucion, Assert.Single(await LeerProyectosAsync()).Estado);
     }
 
+    // La ventana es alta a propósito: así la página no tiene desplazamiento vertical y, si algo se
+    // mueve mientras se aprieta el botón, el clic cae afuera. Con una ventana más baja, que esto pase
+    // o no depende de las fuentes de cada sistema operativo.
+    [FactEnNavegador]
+    public async Task Alta_AlCorregirUnDatoRechazado_UnSoloClicCreaElProyecto()
+    {
+        int responsableId = await CrearUsuarioAsync(RolUsuario.Operador, "Ana Responsable");
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Supervisor, alto: 1600);
+
+        await pagina.GotoAsync("/Proyectos/Crear");
+        await pagina.FillAsync("#Nombre", "Auditoría planta");
+        await pagina.SelectOptionAsync("#ClienteId", _clienteId.ToString());
+        await pagina.SelectOptionAsync("#TipoProyectoId", _tipoProyectoId.ToString());
+        await pagina.SelectOptionAsync("#ResponsableId", responsableId.ToString());
+        await pagina.FillAsync("#FechaInicio", "2027-01-11");
+        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-10");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
+        await Expect(pagina.Locator("[data-valmsg-for='FechaEstimadaFinalizacion']"))
+            .ToContainTextAsync("no puede ser anterior a la fecha de inicio");
+
+        // El foco queda en el campo corregido y se aprieta el botón directamente, como haría una persona.
+        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-11");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
+
+        await Expect(pagina).ToHaveURLAsync(new Regex("/Proyectos/Detalle/\\d+$"));
+        Assert.Single(await LeerProyectosAsync());
+    }
+
     [TheoryEnNavegador]
     [InlineData(375, 812)]
     [InlineData(768, 1024)]
