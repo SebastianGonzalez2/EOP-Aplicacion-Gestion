@@ -95,6 +95,11 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         return proyecto;
     }
 
+    private static PrepararProyectoNuevo CrearPreparacion(EopDbContext contexto) => new(
+        new ConsultaReferenciasPresupuesto(contexto),
+        new RepositorioUsuarios(contexto),
+        TimeProvider.System);
+
     private async Task<Proyecto> AgregarConContextoNuevoAsync(Proyecto proyecto)
     {
         using EopDbContext contexto = CrearContexto();
@@ -271,11 +276,7 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         Proyecto proyecto = CrearProyecto();
         using (EopDbContext contexto = CrearContexto())
         {
-            var casoDeUso = new CrearProyecto(
-                new RepositorioProyectos(contexto),
-                new ConsultaReferenciasPresupuesto(contexto),
-                new RepositorioUsuarios(contexto),
-                TimeProvider.System);
+            var casoDeUso = new CrearProyecto(CrearPreparacion(contexto), new RepositorioProyectos(contexto));
 
             Assert.Empty(await casoDeUso.EjecutarAsync(proyecto));
         }
@@ -290,6 +291,32 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         Assert.Equal("Tipo de prueba", ficha.NombreTipoProyecto);
         Assert.Equal("Ana Pereira", ficha.NombreResponsable);
         Assert.Equal(["Ana Pereira"], ficha.NombresParticipantes);
+    }
+
+    // S4-T26: preparar no gasta números. El proyecto preparado por fuera del alta manual toma su
+    // código recién al guardarse, de la misma secuencia y sin saltos.
+    [FactConSqlServer]
+    public async Task PrepararNoGastaCorrelativos_YLosDosCaminosDeCreacionCompartenLaSecuencia()
+    {
+        Proyecto manual = CrearProyecto("Obra manual");
+        Proyecto preparado = CrearProyecto("Obra preparada");
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            PrepararProyectoNuevo preparacion = CrearPreparacion(contexto);
+            Assert.Empty(await preparacion.EjecutarAsync(preparado));
+            Assert.Empty(await preparacion.EjecutarAsync(preparado));
+
+            Assert.Empty(await new CrearProyecto(preparacion, new RepositorioProyectos(contexto)).EjecutarAsync(manual));
+        }
+
+        Assert.Equal(1, await ContarAsync());
+
+        await AgregarConContextoNuevoAsync(preparado);
+
+        Assert.Equal((1, 2), (manual.NumeroCorrelativo, preparado.NumeroCorrelativo));
+        using EopDbContext contextoDeLectura = CrearContexto();
+        Assert.Equal(1, await contextoDeLectura.ParticipantesProyecto.CountAsync(p => p.ProyectoId == preparado.Id));
     }
 
     [FactConSqlServer]

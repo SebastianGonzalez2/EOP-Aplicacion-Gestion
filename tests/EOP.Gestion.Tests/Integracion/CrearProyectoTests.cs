@@ -56,11 +56,14 @@ public sealed class CrearProyectoTests : IDisposable
         _conexion.Dispose();
     }
 
-    private CrearProyecto CrearCasoDeUso() => new(
-        new RepositorioProyectosSinSecuencia(_contexto),
+    private PrepararProyectoNuevo CrearPreparacion() => new(
         new ConsultaReferenciasPresupuesto(_contexto),
         new RepositorioUsuarios(_contexto),
         new RelojFijo(Ahora));
+
+    private CrearProyecto CrearCasoDeUso() => new(
+        CrearPreparacion(),
+        new RepositorioProyectosSinSecuencia(_contexto));
 
     private Proyecto CrearProyectoValido() => new()
     {
@@ -91,6 +94,59 @@ public sealed class CrearProyectoTests : IDisposable
         // A las 01:30 UTC en Uruguay todavía es el día anterior.
         Assert.StartsWith("PRO-20261207-", guardado.Codigo);
         Assert.Equal(_responsable.Id, Assert.Single(guardado.Participantes).UsuarioId);
+    }
+
+    // S4-T26: la preparación es lo que va a reutilizar la aprobación de presupuestos (US-027),
+    // que necesita decidir ella cuándo guardar.
+    [Fact]
+    public async Task Preparar_DatosValidos_DejaElProyectoListoSinGuardarloNiAsignarleCodigo()
+    {
+        Proyecto proyecto = CrearProyectoValido();
+        proyecto.Nombre = "  Instalación solar  ";
+        proyecto.Estado = EstadoProyecto.Finalizado;
+
+        var errores = await CrearPreparacion().EjecutarAsync(proyecto);
+
+        Assert.Empty(errores);
+        Assert.Equal("Instalación solar", proyecto.Nombre);
+        Assert.Equal(EstadoProyecto.PendienteDeInicio, proyecto.Estado);
+        Assert.Equal(Ahora.UtcDateTime, proyecto.FechaCreacion);
+        Assert.Equal(_responsable.Id, Assert.Single(proyecto.Participantes).UsuarioId);
+
+        Assert.Equal((0, 0, string.Empty), (proyecto.Id, proyecto.NumeroCorrelativo, proyecto.Codigo));
+        // Tampoco queda anotado en el contexto: un SaveChanges ajeno no puede guardarlo sin querer.
+        Assert.Equal(EntityState.Detached, _contexto.Entry(proyecto).State);
+        Assert.Equal(0, await _contexto.SaveChangesAsync());
+        Assert.Equal(0, await _contexto.Proyectos.CountAsync());
+    }
+
+    [Fact]
+    public async Task Preparar_DosVecesElMismoProyecto_NoRepiteAlResponsableComoParticipante()
+    {
+        Proyecto proyecto = CrearProyectoValido();
+        PrepararProyectoNuevo preparacion = CrearPreparacion();
+
+        Assert.Empty(await preparacion.EjecutarAsync(proyecto));
+        Assert.Empty(await preparacion.EjecutarAsync(proyecto));
+
+        Assert.Equal(_responsable.Id, Assert.Single(proyecto.Participantes).UsuarioId);
+    }
+
+    [Fact]
+    public async Task Preparar_ConErrores_DejaElProyectoComoEstaba()
+    {
+        Proyecto proyecto = CrearProyectoValido();
+        proyecto.Nombre = "  Instalación solar  ";
+        proyecto.Estado = EstadoProyecto.Finalizado;
+        proyecto.ClienteId = 9999;
+
+        var errores = await CrearPreparacion().EjecutarAsync(proyecto);
+
+        Assert.Equal(nameof(Proyecto.ClienteId), Assert.Single(errores).Campo);
+        Assert.Equal("  Instalación solar  ", proyecto.Nombre);
+        Assert.Equal(EstadoProyecto.Finalizado, proyecto.Estado);
+        Assert.Equal(default, proyecto.FechaCreacion);
+        Assert.Empty(proyecto.Participantes);
     }
 
     [Fact]
