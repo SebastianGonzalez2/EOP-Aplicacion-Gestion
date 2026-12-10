@@ -3,11 +3,11 @@
 **Proyecto:** EOP — Sistema de Gestión  
 **Sprint:** 4  
 **Fecha de revisión:** 10/12/2026  
-**Referencia:** [PR #152](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/152), código revisado en el commit [0445422](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/04454225f2004033c5b100ba7ea32aeb9dda75f1).
+**Referencia:** [PR #152](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/152), código revisado hasta el commit [63c33a1](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/63c33a1).
 
 ## 1. Objetivo y alcance
 
-Verificar la gestión inicial de proyectos ya implementada: creación manual, códigos internos únicos, incorporación automática del responsable como participante, listado, búsqueda, filtros, ficha y cambios de estado. Se revisaron las pruebas existentes, se agregaron 13 casos automatizados y se corrigió un problema de adaptabilidad de la interfaz.
+Verificar la gestión inicial de proyectos ya implementada: creación manual, códigos internos únicos, incorporación automática del responsable como participante, listado, búsqueda, filtros, ficha y cambios de estado. Se revisaron las pruebas existentes, se agregaron 14 casos automatizados y se corrigieron dos problemas de la interfaz.
 
 Trazabilidad: US-025 (RF-046/047), US-026 (RF-048/049 y la incorporación inicial del responsable), US-028 (RF-054/055 en el alcance de la ficha existente), US-030 (RF-051), RF-056 en lo relativo a la incorporación automática y RF-073 para los permisos aplicables. RNF-004, RNF-010, RNF-014 y RNF-018. No se incorporan nuevos requerimientos ni funcionalidades.
 
@@ -20,7 +20,7 @@ Trazabilidad: US-025 (RF-046/047), US-026 (RF-048/049 y la incorporación inicia
 
 ## 3. Casos nuevos
 
-Los identificadores de esta tabla son locales al informe (T31-01 a T31-13); no sustituyen la numeración de la matriz de testing del sprint.
+Los identificadores de esta tabla son locales al informe (T31-01 a T31-14); no sustituyen la numeración de la matriz de testing del sprint.
 
 | ID | Caso y datos de entrada | Resultado esperado y comprobación en el código |
 |---|---|---|
@@ -38,39 +38,51 @@ Los identificadores de esta tabla son locales al informe (T31-01 a T31-13); no s
 | T31-11 | Intentar eliminar físicamente el tipo de proyecto asociado. | SQL Server rechaza el borrado; se conservan proyecto y participantes. |
 | T31-12 | Intentar eliminar físicamente al usuario responsable. | SQL Server rechaza el borrado por una restricción referencial; se conservan proyecto y participantes. |
 | T31-13 | Intentar eliminar físicamente al usuario participante adicional. | SQL Server rechaza el borrado por la FK de participantes; se conservan proyecto y participantes. |
+| T31-14 | Supervisor, pantalla 1366 × 1600 px. El servidor rechaza una fecha de fin anterior a la de inicio; se corrige el campo y, sin salir de él, se hace un solo clic en Crear proyecto. | El formulario se envía con ese único clic, se abre la ficha y queda un proyecto guardado. |
 
-Los cinco casos de navegador incluyen el recorrido completo (un caso) y dos recorridos parametrizados para dos resoluciones cada uno (cuatro casos). Las cuatro fechas y los cuatro borrados se prueban mediante casos parametrizados independientes.
+Los seis casos de navegador incluyen el recorrido completo (un caso), la corrección de un dato rechazado (un caso) y dos recorridos parametrizados para dos resoluciones cada uno (cuatro casos). Las cuatro fechas y los cuatro borrados se prueban mediante casos parametrizados independientes.
 
 ## 4. Cobertura preexistente reutilizada
 
 Se revisaron pruebas existentes de alta válida, campos obligatorios, nombre demasiado largo, identificadores inexistentes, clientes y responsables inactivos, permisos de alta por rol, consulta de ficha y proyecto inexistente; códigos y correlativos únicos, secuencia global independiente de presupuestos, altas simultáneas, agotamiento de la secuencia en 9999, conservación del código, límites de nombre, estados válidos, filtros combinados, participantes duplicados y guardado sin persistencia parcial cuando falla un participante. No se duplicaron esas pruebas.
 
-## 5. Incidencia y corrección
+## 5. Incidencias y correcciones
+
+### 5.1. Mensaje largo en pantallas chicas
 
 **Incidencia (RNF-014):** el aviso de éxito al crear un proyecto incluye su código completo. Con un nombre de 200 caracteres sin espacios, el texto podía ensanchar la página en celular o tablet.
 
 **Corrección:** en `src/EOP.Gestion.WebApp/wwwroot/css/site.css`, el estilo compartido `.mensaje-cuerpo` conserva `flex: 1` e incorpora `min-width: 0` y `overflow-wrap: anywhere`. Así el cuerpo del mensaje puede reducirse y dividir un texto largo en varios renglones, en lugar de desplazar horizontalmente la página. Los casos T31-04 y T31-05 cubren la regresión. Al tratarse de un estilo compartido, la suite completa ayuda a detectar efectos en otros flujos.
 
+### 5.2. Clic perdido al corregir un campo del alta
+
+**Incidencia (US-026):** si el servidor rechazaba un dato, el usuario lo corregía y hacía clic en Crear proyecto sin salir antes del campo, el formulario podía no enviarse. Se detectó porque T31-01 falló en la integración continua con una `TimeoutException`.
+
+**Causa:** al apretar el botón, el campo perdía el foco, la validación del navegador borraba su mensaje de error y el botón subía 46 px antes de que se soltara el mouse. El clic caía fuera del botón. En las ejecuciones locales no se veía porque, con la página desplazada hasta abajo, el acortamiento se compensaba y el botón quedaba bajo el cursor; con la disposición de la integración continua (Linux) no.
+
+**Corrección:** en `src/EOP.Gestion.WebApp/wwwroot/js/crear-proyecto.js`, el botón Crear proyecto ya no le saca el foco al campo al apretarlo, por lo que nada se mueve durante el clic. La validación se sigue haciendo al enviar el formulario. T31-14 usa una ventana alta para reproducir el problema en cualquier sistema operativo: falla sin la corrección y pasa con ella.
+
 No se modificaron reglas de negocio, entidades, repositorios ni migraciones.
 
 ## 6. Archivos de código y pruebas
 
-- [GestionProyectosNavegadorTests.cs](../../../tests/EOP.Gestion.Tests/EndToEnd/GestionProyectosNavegadorTests.cs): cinco casos de navegador.
+- [GestionProyectosNavegadorTests.cs](../../../tests/EOP.Gestion.Tests/EndToEnd/GestionProyectosNavegadorTests.cs): seis casos de navegador.
+- [crear-proyecto.js](../../../src/EOP.Gestion.WebApp/wwwroot/js/crear-proyecto.js): corrección del clic perdido.
 - [FormularioCrearProyectoTests.cs](../../../tests/EOP.Gestion.Tests/Integracion/FormularioCrearProyectoTests.cs): cuatro casos de fechas inexistentes.
 - [ProyectosSqlServerTests.cs](../../../tests/EOP.Gestion.Tests/Integracion/ProyectosSqlServerTests.cs): cuatro casos de integridad referencial.
 - [site.css](../../../src/EOP.Gestion.WebApp/wwwroot/css/site.css): corrección visual.
 
 ## 7. Resultados y evidencia
 
-La descripción del PR #152 informa dos ejecuciones locales de la suite completa con SQL Server, compilación Release sin errores y sin cambios de modelo pendientes de migración.
+Compilación Release sin errores y dos ejecuciones locales consecutivas de la suite completa con SQL Server y navegador sobre el commit 63c33a1:
 
-| Ejecución informada (por corrida) | Total | Aprobadas | Fallidas | Omitidas |
+| Ejecución local (por corrida) | Total | Aprobadas | Fallidas | Omitidas |
 |---|---:|---:|---:|---:|
-| Suite completa | 2565 | 2563 | 0 | 2 |
+| Suite completa | 2566 | 2564 | 0 | 2 |
 
-Las dos omisiones corresponden a las pruebas contra la API real de datosUruguay. Se inspeccionaron los cambios y las aserciones del código; no se repitió la ejecución local ni se examinaron informes TRX o capturas en esta revisión documental. La utilidad de navegador permite generar capturas si se configura EOP_EVIDENCIAS_DIR, pero no se verificó su existencia. Los resultados locales se registran como informados, no como una ejecución independiente.
+Las dos omisiones corresponden a las pruebas contra la API real de datosUruguay.
 
-La [integración continua del PR](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/152/checks) estaba en ejecución al consultarla. Antes de integrar, verificar el resultado del último commit del PR y la revisión del compañero. El informe no acredita por sí mismo la aprobación de CI o el merge.
+La [ejecución de integración continua sobre el commit 5f75140](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/actions/runs/48618157776) falló en T31-01 por la incidencia 5.2. El resultado posterior a la corrección figura en los [checks del PR #152](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/152/checks); antes de integrar, el del último commit debe estar aprobado.
 
 ## 8. Límites y conclusión
 
