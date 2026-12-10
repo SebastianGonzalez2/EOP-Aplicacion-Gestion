@@ -214,7 +214,9 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .aviso { background: var(--eop-hoja); color: var(--eop-bosque); }
 .mensaje { margin-bottom: 1.25rem; }
 .mensaje > .bi { font-size: 1.15rem; line-height: 1.3; flex-shrink: 0; }
-.mensaje-cuerpo { flex: 1; }
+/* Un mensaje puede traer un texto largo sin espacios (por ejemplo, el código de un proyecto).
+   Con esto se corta en varios renglones en vez de ensanchar la página en el celular (RNF-14). */
+.mensaje-cuerpo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mensaje-cuerpo strong { display: block; font-weight: 700; }
 .mensaje-cuerpo ul { margin: .35rem 0 0; padding-left: 1.1rem; }
 .mensaje-cuerpo a { color: inherit; font-weight: 600; }

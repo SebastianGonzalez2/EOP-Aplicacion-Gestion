@@ -7,6 +7,14 @@ if (formularioCrearProyecto) {
     const textoOriginalDelBotonCrear = botonCrear.textContent;
     let seEstaCreando = false;
 
+    // Si el usuario corrige un campo con error y aprieta el botón directamente, el campo pierde el
+    // foco, se borra su mensaje y el botón sube antes de que se suelte el mouse: el clic cae afuera
+    // y no se envía nada. Evitando que el botón le saque el foco al campo, nada se mueve en el medio.
+    // La validación se hace igual, al enviar el formulario.
+    botonCrear.addEventListener("mousedown", function (evento) {
+        evento.preventDefault();
+    });
+
     formularioCrearProyecto.addEventListener("submit", function (evento) {
         // "Actualizar lista de clientes" también envía el formulario, pero a otra dirección
         // y sin crear nada.

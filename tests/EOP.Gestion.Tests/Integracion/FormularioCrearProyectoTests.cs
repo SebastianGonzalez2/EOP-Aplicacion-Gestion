@@ -155,6 +155,24 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         }
     }
 
+    // El campo de fecha del navegador no deja escribir esto, pero un pedido armado a mano sí.
+    [Theory]
+    [InlineData("FechaInicio", "2027-02-29")]
+    [InlineData("FechaInicio", "no es una fecha")]
+    [InlineData("FechaEstimadaFinalizacion", "2027-13-01")]
+    [InlineData("FechaEstimadaFinalizacion", "2027-04-31")]
+    public async Task Enviar_FechaInexistente_LaRechazaEnElServidor(string campo, string valor)
+    {
+        Dictionary<string, string> datos = DatosCompletos();
+        datos[campo] = valor;
+        int proyectosAntes = _fabrica.ContarProyectos();
+
+        string html = await EnviarAsync(Ruta, datos);
+
+        Assert.Matches(PatronDeError(campo), html);
+        Assert.Equal(proyectosAntes, _fabrica.ContarProyectos());
+    }
+
     [Theory]
     [InlineData("Supervisor")]
     [InlineData("Administrador")]
