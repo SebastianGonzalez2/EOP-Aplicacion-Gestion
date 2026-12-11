@@ -416,6 +416,50 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         Assert.Contains("PK_ParticipantesProyecto", excepcion.GetBaseException().Message);
     }
 
+    // Clientes y usuarios se inactivan, no se borran: la base no deja romper la relación.
+    [TheoryConSqlServer]
+    [InlineData("Clientes", "FK_Proyectos_Clientes")]
+    [InlineData("TiposProyecto", "FK_Proyectos_TiposProyecto")]
+    [InlineData("Responsable", "FK_")]
+    [InlineData("Participante", "FK_ParticipantesProyecto_Usuarios")]
+    public async Task BorrarUnRegistroQueUsaUnProyecto_LoRechazaLaBase(string registro, string restriccion)
+    {
+        int participanteId;
+        using (EopDbContext contexto = CrearContexto())
+        {
+            var participante = new Usuario
+            {
+                NombreCompleto = "Bruno Díaz",
+                CorreoCorporativo = "bruno@eop.com.uy",
+                Rol = RolUsuario.Operador,
+                Activo = true
+            };
+            contexto.Add(participante);
+            await contexto.SaveChangesAsync();
+            participanteId = participante.Id;
+        }
+
+        Proyecto proyecto = CrearProyecto();
+        proyecto.IncorporarParticipante(_responsableId);
+        proyecto.IncorporarParticipante(participanteId);
+        await AgregarConContextoNuevoAsync(proyecto);
+
+        using EopDbContext contextoDeBorrado = CrearContexto();
+        Task<int> Borrar() => registro switch
+        {
+            "Clientes" => contextoDeBorrado.Clientes.Where(c => c.Id == _clienteId).ExecuteDeleteAsync(),
+            "TiposProyecto" => contextoDeBorrado.TiposProyecto.Where(t => t.Id == _tipoProyectoId).ExecuteDeleteAsync(),
+            "Responsable" => contextoDeBorrado.Usuarios.Where(u => u.Id == _responsableId).ExecuteDeleteAsync(),
+            _ => contextoDeBorrado.Usuarios.Where(u => u.Id == participanteId).ExecuteDeleteAsync()
+        };
+
+        SqlException excepcion = await Assert.ThrowsAsync<SqlException>(Borrar);
+
+        Assert.Contains(restriccion, excepcion.Message);
+        Assert.Equal(1, await ContarAsync());
+        Assert.Equal(2, await contextoDeBorrado.ParticipantesProyecto.CountAsync());
+    }
+
     [Fact]
     public void EstadosDeProyecto_SonExactamenteLosCinco() =>
         Assert.Equal([1, 2, 3, 4, 5], Enum.GetValues<EstadoProyecto>().Select(e => (int)e));

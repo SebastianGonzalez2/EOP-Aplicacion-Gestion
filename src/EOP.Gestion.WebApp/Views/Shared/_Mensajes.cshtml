@@ -7,29 +7,38 @@
     Estilos y textos según la sección 16 de docs/diseno-visual/diseno-visual.md:
     - Éxito: se puede cerrar. role="status" para que el lector de pantalla lo anuncie sin interrumpir.
     - Error y advertencia: quedan visibles. role="alert" porque el usuario tiene que enterarse ya.
+
+    Se muestran como "toast": cartelitos que flotan arriba al centro de la pantalla, sin empujar
+    el contenido. Usamos el componente Toast de Bootstrap, que se activa en site.js. El de éxito
+    se cierra solo a los 5 segundos (data-bs-delay); el de error y el de advertencia tienen
+    data-bs-autohide="false", así que quedan hasta que el usuario los cierra con la cruz.
 *@
 
-@if (TempData["MensajeExito"] is string mensajeExito)
-{
-    <div class="alert mensaje mensaje-exito alert-dismissible" role="status">
-        <i class="bi bi-check-circle" aria-hidden="true"></i>
-        <div class="mensaje-cuerpo">@mensajeExito</div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar mensaje"></button>
-    </div>
-}
+<div class="avisos-flotantes">
+    @if (TempData["MensajeExito"] is string mensajeExito)
+    {
+        <div class="toast show mensaje mensaje-exito" role="status" data-bs-delay="5000">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">@mensajeExito</div>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
 
-@if (TempData["MensajeAdvertencia"] is string mensajeAdvertencia)
-{
-    <div class="alert mensaje mensaje-advertencia" role="alert">
-        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-        <div class="mensaje-cuerpo">@mensajeAdvertencia</div>
-    </div>
-}
+    @if (TempData["MensajeAdvertencia"] is string mensajeAdvertencia)
+    {
+        <div class="toast show mensaje mensaje-advertencia" role="alert" data-bs-autohide="false">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">@mensajeAdvertencia</div>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
 
-@if (TempData["MensajeError"] is string mensajeError)
-{
-    <div class="alert mensaje mensaje-error" role="alert">
-        <i class="bi bi-x-octagon" aria-hidden="true"></i>
-        <div class="mensaje-cuerpo">@mensajeError</div>
-    </div>
-}
+    @if (TempData["MensajeError"] is string mensajeError)
+    {
+        <div class="toast show mensaje mensaje-error" role="alert" data-bs-autohide="false">
+            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">@mensajeError</div>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Cerrar mensaje"></button>
+        </div>
+    }
+</div>
