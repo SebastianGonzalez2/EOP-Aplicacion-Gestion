@@ -1,0 +1,21 @@
+diff --git a/tests/EOP.Gestion.Tests/EndToEnd/AplicacionEnNavegador.cs b/tests/EOP.Gestion.Tests/EndToEnd/AplicacionEnNavegador.cs
+index 8e1d6a0..ab05a3b 100644
+--- a/tests/EOP.Gestion.Tests/EndToEnd/AplicacionEnNavegador.cs
++++ b/tests/EOP.Gestion.Tests/EndToEnd/AplicacionEnNavegador.cs
+@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
+ using Microsoft.AspNetCore.Hosting;
+ using Microsoft.AspNetCore.Http;
+ using Microsoft.Extensions.DependencyInjection;
++using Microsoft.Extensions.DependencyInjection.Extensions;
+ using Microsoft.Playwright;
+ 
+ namespace EOP.Gestion.Tests.EndToEnd;
+@@ -53,6 +54,8 @@ internal sealed class AplicacionEnNavegador : IAsyncDisposable
+                 opciones.Configuration.EndSessionEndpoint = app.UrlBase + RutaCierre;
+             });
+             servicios.AddSingleton<IStartupFilter>(new PantallasDeEntraSimulado(app));
++            servicios.RemoveAll<EOP.Gestion.Core.Interfaces.Almacenamiento.IServicioAlmacenamiento>();
++            servicios.AddSingleton<EOP.Gestion.Core.Interfaces.Almacenamiento.IServicioAlmacenamiento>(AlmacenamientoSimulado.Instancia);
+         });
+         app._fabrica.Entra.UrlDeLaApp = app.UrlBase;
+         app._fabrica.UseKestrel(opciones => opciones.ListenLocalhost(puerto, escucha => escucha.UseHttps(app._certificado)));

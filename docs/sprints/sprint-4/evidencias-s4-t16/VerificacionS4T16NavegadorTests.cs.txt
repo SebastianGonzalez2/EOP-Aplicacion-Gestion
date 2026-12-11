@@ -1,0 +1,536 @@
+using System.Text.RegularExpressions;
+using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.DTOs.Almacenamiento;
+using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
+using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Tests.Compartido;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace EOP.Gestion.Tests.EndToEnd;
+
+// S4-T16 (US-017): verificación funcional en un navegador real (Edge/Chrome con Playwright) sobre la
+// aplicación completa. Solo se sustituyen Microsoft Entra ID, datosUruguay y Azure Blob Storage.
+// Es un recorrido de verificación; no forma parte de la suite de pruebas del repositorio.
+public class VerificacionS4T16NavegadorTests : IAsyncLifetime
+{
+    private const string MensajeEnviado =
+        "El presupuesto pasó a revisión interna. Todavía no se envió nada al cliente.";
+
+    private readonly string _cadenaConexion = ServidorSqlDePrueba.CrearCadenaParaBaseNueva();
+    private AplicacionEnNavegador? _aplicacion;
+
+    private AplicacionEnNavegador App => _aplicacion!;
+
+    public async Task InitializeAsync()
+    {
+        if (RequisitosEnNavegador.MotivoParaOmitir != null)
+        {
+            return;
+        }
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            await contexto.Database.MigrateAsync();
+
+            contexto.Add(new Cliente
+            {
+                Nombre = "Cliente de Prueba S.A.",
+                Rut = "215521750017",
+                CorreoContacto = "cliente@ejemplo.com",
+                NumeroWhatsApp = "+59899123456"
+            });
+            contexto.Add(new TipoProyecto { Nombre = "Iluminación" });
+            await contexto.SaveChangesAsync();
+        }
+
+        DateTime ayer = ZonaHorariaUruguay.ConvertirUtcALocal(DateTime.UtcNow).AddDays(-1);
+        AlmacenamientoSimulado.Reiniciar();
+        _aplicacion = await AplicacionEnNavegador.IniciarAsync(_cadenaConexion);
+        _aplicacion.DatosUruguay.ConPublicacion(ayer.ToString("yyyy-MM-dd"), 40m);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_aplicacion == null)
+        {
+            return;
+        }
+
+        string[] errores = [.. _aplicacion.ErroresDeScript];
+        await _aplicacion.DisposeAsync();
+
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Database.EnsureDeletedAsync();
+
+        Assert.Empty(errores);
+    }
+
+    // ---------- Caso 1: flujo exitoso ----------
+
+    [FactEnNavegador]
+    public async Task Caso1_FlujoExitoso()
+    {
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Operador);
+
+        int id = await CrearPresupuestoAsync(pagina, "Instalación Caso 1");
+        Registrar($"C1 presupuesto creado por el Operador: id={id}, estado={(await LeerAsync(id)).Estado}");
+        await Captura(pagina, "c1-01-presupuesto-creado");
+
+        await ElaborarYConfirmarAsync(pagina, id);
+        await Captura(pagina, "c1-02-documentos-sin-pdf");
+        Assert.False(await BotonRevision(pagina).IsEnabledAsync());
+
+        await CargarPdfAsync(pagina, "propuesta.pdf");
+        await Captura(pagina, "c1-03-documentos-con-pdf-vigente");
+
+        await Expect(BotonRevision(pagina)).ToBeEnabledAsync();
+        Presupuesto antes = await LeerAsync(id);
+        Registrar($"C1 antes: estado={antes.Estado}, pdfVigente={antes.PdfComercialVigente}, totalUYU={antes.TotalUYUConfirmado}, totalUSD={antes.TotalUSDConfirmado}");
+
+        await BotonRevision(pagina).ClickAsync();
+        await Expect(pagina.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+        await Expect(pagina.Locator(".encabezado")).ToContainTextAsync("Para revisión interna");
+        await Expect(pagina.Locator("#estado-revision-interna")).ToBeVisibleAsync();
+        await Expect(pagina.Locator("#formulario-revision-interna")).ToHaveCountAsync(0);
+        await Captura(pagina, "c1-04-para-revision-interna");
+
+        // Persistencia: recargar y volver al listado.
+        await pagina.ReloadAsync();
+        await Expect(pagina.Locator(".encabezado")).ToContainTextAsync("Para revisión interna");
+        await pagina.GotoAsync("/Presupuestos");
+        ILocator fila = pagina.Locator("tbody tr").Filter(new() { HasText = "Instalación Caso 1" });
+        await Expect(fila).ToContainTextAsync("Para revisión interna");
+        await Expect(fila).Not.ToContainTextAsync("Enviado");
+        await Captura(pagina, "c1-05-listado");
+
+        Presupuesto despues = await LeerAsync(id);
+        Registrar($"C1 después: estado={despues.Estado}, pdfVigente={despues.PdfComercialVigente}, totalUYU={despues.TotalUYUConfirmado}, totalUSD={despues.TotalUSDConfirmado}");
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, despues.Estado);
+        Assert.Equal(antes.ReferenciaPdfComercial, despues.ReferenciaPdfComercial);
+        Assert.Equal(antes.NombrePdfComercial, despues.NombrePdfComercial);
+        Assert.Equal(antes.TotalUYUConfirmado, despues.TotalUYUConfirmado);
+        Assert.Equal(antes.TotalUSDConfirmado, despues.TotalUSDConfirmado);
+        Assert.Equal(antes.CotizacionConfirmada, despues.CotizacionConfirmada);
+        Assert.Equal(antes.FechaConfirmacion, despues.FechaConfirmacion);
+        Assert.Equal(antes.Codigo, despues.Codigo);
+        Assert.Equal(antes.NombreProyecto, despues.NombreProyecto);
+        Assert.Equal(antes.ResponsableId, despues.ResponsableId);
+        Assert.True(despues.PdfComercialVigente);
+        Assert.NotEqual(EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente, despues.Estado);
+        Assert.Equal(1, AlmacenamientoSimulado.Instancia.CantidadGuardados);
+    }
+
+    // ---------- Caso 2: sin PDF ----------
+
+    [FactEnNavegador]
+    public async Task Caso2_SinPdf_NoSePuedeEnviar()
+    {
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Operador);
+
+        int id = await CrearPresupuestoAsync(pagina, "Instalación Caso 2");
+        await ElaborarYConfirmarAsync(pagina, id);
+
+        await Expect(BotonRevision(pagina)).ToBeDisabledAsync();
+        await Expect(pagina.Locator("#motivo-revision-interna-no-disponible"))
+            .ToContainTextAsync("tiene que haber una propuesta comercial PDF vigente");
+        await Captura(pagina, "c2-01-boton-deshabilitado-sin-pdf");
+
+        string antes = await FotoAsync(id);
+
+        // Se saltea el botón deshabilitado enviando el formulario a mano desde el navegador.
+        await EnviarDirectoAsync(pagina, id);
+        await Expect(pagina.Locator(".toast.mensaje-error"))
+            .ToContainTextAsync("tiene que haber una propuesta comercial PDF vigente");
+        await Captura(pagina, "c2-02-envio-forzado-rechazado");
+
+        Assert.Equal(antes, await FotoAsync(id));
+        Registrar($"C2 estado tras envío forzado: {(await LeerAsync(id)).Estado}");
+        Assert.Equal(EstadoPresupuesto.Borrador, (await LeerAsync(id)).Estado);
+    }
+
+    // ---------- Caso 3: PDF desactualizado ----------
+
+    [FactEnNavegador]
+    public async Task Caso3_PdfDesactualizado()
+    {
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Operador);
+
+        int id = await CrearPresupuestoAsync(pagina, "Instalación Caso 3");
+        await ElaborarYConfirmarAsync(pagina, id);
+        await CargarPdfAsync(pagina, "primero.pdf");
+        await Expect(BotonRevision(pagina)).ToBeEnabledAsync();
+
+        // Modificar y guardar conceptos económicos.
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Index/{id}");
+        await AgregarImporteAsync(pagina, TipoConcepto.TrasladoId, "Flete adicional", "500", "UYU");
+        await GuardarAsync(pagina);
+
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Documentos/{id}");
+        Presupuesto tras = await LeerAsync(id);
+        Registrar($"C3 tras guardar: pdfDesactualizado={tras.PdfComercialDesactualizado}, confirmacionDesactualizada={tras.ConfirmacionDesactualizada}, tienePdf={tras.TienePdfComercial}");
+        Assert.True(tras.PdfComercialDesactualizado);
+        Assert.True(tras.ConfirmacionDesactualizada);
+        Assert.True(tras.TienePdfComercial);
+        await Expect(pagina.Locator("#vigencia-pdf-comercial")).ToHaveTextAsync("Desactualizado");
+        await Expect(BotonRevision(pagina)).ToBeDisabledAsync();
+        await Expect(pagina.Locator("#motivo-revision-interna-no-disponible"))
+            .ToContainTextAsync("Confirmá nuevamente los datos del presupuesto");
+        await Captura(pagina, "c3-01-pdf-desactualizado");
+
+        // Envío forzado con la confirmación desactualizada: se rechaza.
+        string antes = await FotoAsync(id);
+        await EnviarDirectoAsync(pagina, id);
+        await Expect(pagina.Locator(".toast.mensaje-advertencia"))
+            .ToContainTextAsync("Confirmá nuevamente los datos del presupuesto antes de enviarlo a revisión interna");
+        Assert.Equal(antes, await FotoAsync(id));
+
+        // Confirmar de nuevo: la confirmación se actualiza, pero el PDF sigue desactualizado.
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Resumen/{id}");
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Confirmar datos y continuar" }).ClickAsync();
+        await Expect(pagina).ToHaveURLAsync(new Regex($"/Documentos/{id}"));
+
+        Presupuesto reconfirmado = await LeerAsync(id);
+        Registrar($"C3 tras reconfirmar: pdfDesactualizado={reconfirmado.PdfComercialDesactualizado}, confirmacionDesactualizada={reconfirmado.ConfirmacionDesactualizada}");
+        Assert.False(reconfirmado.ConfirmacionDesactualizada);
+        Assert.True(reconfirmado.PdfComercialDesactualizado);
+        await Expect(pagina.Locator("#vigencia-pdf-comercial")).ToHaveTextAsync("Desactualizado");
+        await Expect(BotonRevision(pagina)).ToBeDisabledAsync();
+        await Expect(pagina.Locator("#motivo-revision-interna-no-disponible"))
+            .ToContainTextAsync("tiene que haber una propuesta comercial PDF vigente");
+        await Captura(pagina, "c3-02-reconfirmado-pdf-sigue-desactualizado");
+
+        antes = await FotoAsync(id);
+        await EnviarDirectoAsync(pagina, id);
+        await Expect(pagina.Locator(".toast.mensaje-error"))
+            .ToContainTextAsync("tiene que haber una propuesta comercial PDF vigente");
+        Assert.Equal(antes, await FotoAsync(id));
+        Assert.Equal(EstadoPresupuesto.Borrador, (await LeerAsync(id)).Estado);
+
+        // Sustituir el PDF: vuelve a estar vigente y se habilita el envío.
+        await CargarPdfAsync(pagina, "actualizado.pdf");
+        await Expect(pagina.Locator("#vigencia-pdf-comercial")).ToHaveTextAsync("Vigente");
+        await Expect(BotonRevision(pagina)).ToBeEnabledAsync();
+        await Captura(pagina, "c3-03-pdf-sustituido-boton-habilitado");
+
+        await BotonRevision(pagina).ClickAsync();
+        await Expect(pagina.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, (await LeerAsync(id)).Estado);
+        Assert.Equal(2, AlmacenamientoSimulado.Instancia.CantidadGuardados);
+    }
+
+    // ---------- Caso 4: permisos ----------
+
+    [FactEnNavegador]
+    public async Task Caso4_Permisos()
+    {
+        // El Operador responsable prepara tres presupuestos (uno por perfil que va a actuar).
+        var (idOperador, objetoOperador) = await App.CrearUsuarioAsync(RolUsuario.Operador);
+        IBrowserContext contextoOperador = await App.AbrirNavegadorAsync(objetoOperador);
+        IPage paginaOperador = await App.IniciarSesionAsync(contextoOperador);
+
+        int paraOperador = await PrepararConPdfAsync(paginaOperador, "Permisos Operador");
+        int paraSupervisor = await PrepararConPdfAsync(paginaOperador, "Permisos Supervisor");
+        int paraAdministrador = await PrepararConPdfAsync(paginaOperador, "Permisos Administrador");
+        int paraNoResponsable = await PrepararConPdfAsync(paginaOperador, "Permisos Ajeno");
+        Registrar($"C4 presupuestos preparados por el Operador responsable (usuario {idOperador}): {paraOperador}, {paraSupervisor}, {paraAdministrador}, {paraNoResponsable}");
+
+        // Operador responsable.
+        await paginaOperador.GotoAsync($"/ConceptosPresupuesto/Documentos/{paraOperador}");
+        await Expect(BotonRevision(paginaOperador)).ToBeEnabledAsync();
+        await BotonRevision(paginaOperador).ClickAsync();
+        await Expect(paginaOperador.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+        await Captura(paginaOperador, "c4-01-operador-responsable");
+
+        // Supervisor sobre un presupuesto ajeno.
+        var (_, paginaSupervisor) = await EntrarComoAsync(RolUsuario.Supervisor);
+        await paginaSupervisor.GotoAsync($"/ConceptosPresupuesto/Documentos/{paraSupervisor}");
+        await Expect(BotonRevision(paginaSupervisor)).ToBeEnabledAsync();
+        await Captura(paginaSupervisor, "c4-02-supervisor-boton-habilitado");
+        await BotonRevision(paginaSupervisor).ClickAsync();
+        await Expect(paginaSupervisor.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+
+        // Administrador sobre un presupuesto ajeno.
+        var (_, paginaAdmin) = await EntrarComoAsync(RolUsuario.Administrador);
+        await paginaAdmin.GotoAsync($"/ConceptosPresupuesto/Documentos/{paraAdministrador}");
+        await Expect(BotonRevision(paginaAdmin)).ToBeEnabledAsync();
+        await Captura(paginaAdmin, "c4-03-administrador-boton-habilitado");
+        await BotonRevision(paginaAdmin).ClickAsync();
+        await Expect(paginaAdmin.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+
+        // Operador que NO es responsable: no puede ver Documentos ni enviar por acceso directo.
+        var (_, paginaAjeno) = await EntrarComoAsync(RolUsuario.Operador);
+        await paginaAjeno.GotoAsync($"/ConceptosPresupuesto/Documentos/{paraNoResponsable}");
+        await Expect(paginaAjeno).ToHaveURLAsync(new Regex("/Cuenta/AccesoDenegado"));
+        await Captura(paginaAjeno, "c4-04-operador-no-responsable-documentos-denegado");
+
+        string antes = await FotoAsync(paraNoResponsable);
+        await EnviarDirectoAsync(paginaAjeno, paraNoResponsable);
+        await Expect(paginaAjeno).ToHaveURLAsync(new Regex("/Cuenta/AccesoDenegado"));
+        await Captura(paginaAjeno, "c4-05-operador-no-responsable-envio-directo-denegado");
+        Assert.Equal(antes, await FotoAsync(paraNoResponsable));
+
+        foreach ((string nombre, int idPresupuesto) in new[]
+        {
+            ("Operador responsable", paraOperador), ("Supervisor", paraSupervisor),
+            ("Administrador", paraAdministrador), ("Operador NO responsable (rechazado)", paraNoResponsable)
+        })
+        {
+            Registrar($"C4 {nombre}: presupuesto {idPresupuesto} quedó en {(await LeerAsync(idPresupuesto)).Estado}");
+        }
+
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, (await LeerAsync(paraOperador)).Estado);
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, (await LeerAsync(paraSupervisor)).Estado);
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, (await LeerAsync(paraAdministrador)).Estado);
+        Assert.Equal(EstadoPresupuesto.Borrador, (await LeerAsync(paraNoResponsable)).Estado);
+    }
+
+    // ---------- Caso 5: estado no permitido y envío repetido ----------
+
+    [FactEnNavegador]
+    public async Task Caso5_EnvioRepetido()
+    {
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Operador);
+        int id = await PrepararConPdfAsync(pagina, "Instalación Caso 5");
+
+        await BotonRevision(pagina).ClickAsync();
+        await Expect(pagina.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+
+        // Ya está en revisión: no hay botón y se informa el estado.
+        await pagina.ReloadAsync();
+        await Expect(pagina.Locator("#formulario-revision-interna")).ToHaveCountAsync(0);
+        await Expect(pagina.Locator("#estado-revision-interna")).ToContainTextAsync("revisión interna");
+        await Captura(pagina, "c5-01-ya-en-revision-sin-boton");
+
+        Presupuesto antes = await LeerAsync(id);
+        string foto = await FotoAsync(id);
+
+        await EnviarDirectoAsync(pagina, id);
+        await Expect(pagina.Locator(".toast.mensaje-error"))
+            .ToContainTextAsync("Solo se puede enviar a revisión interna un presupuesto en Borrador o en Solicitud de modificación del cliente.");
+        await Captura(pagina, "c5-02-reenvio-rechazado");
+
+        Presupuesto despues = await LeerAsync(id);
+        Registrar($"C5 estado antes={antes.Estado}, después del reenvío={despues.Estado}, fotoIgual={foto == await FotoAsync(id)}");
+        Assert.Equal(foto, await FotoAsync(id));
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, despues.Estado);
+    }
+
+    // ---------- Caso 6: solicitud de modificación del cliente ----------
+
+    [FactEnNavegador]
+    public async Task Caso6_SolicitudDeModificacion_VuelveARevisionInterna()
+    {
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Operador);
+        int id = await PrepararConPdfAsync(pagina, "Instalación Caso 6");
+
+        await BotonRevision(pagina).ClickAsync();
+        await Expect(pagina.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+
+        // LIMITACIÓN: el registro de la respuesta del cliente (US-019) todavía no existe. Se simula con
+        // datos de prueba en una base aislada: se deja el presupuesto en Solicitud de modificación del cliente.
+        await CambiarEstadoAsync(id, EstadoPresupuesto.SolicitudDeModificacionDelCliente);
+        Registrar($"C6 estado preparado directamente en la base de prueba: {(await LeerAsync(id)).Estado}");
+
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Documentos/{id}");
+        await Expect(pagina.Locator(".encabezado")).ToContainTextAsync("Solicitud de modificación del cliente");
+        await Captura(pagina, "c6-01-solicitud-de-modificacion");
+
+        // Se hacen las modificaciones pedidas por el cliente.
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Index/{id}");
+        await AgregarImporteAsync(pagina, TipoConcepto.TrasladoId, "Ajuste pedido por el cliente", "300", "UYU");
+        await GuardarAsync(pagina);
+
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Documentos/{id}");
+        await Expect(BotonRevision(pagina)).ToBeDisabledAsync();
+        await Captura(pagina, "c6-02-modificado-boton-deshabilitado");
+
+        // Reconfirmar y cargar un PDF actualizado.
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Resumen/{id}");
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Confirmar datos y continuar" }).ClickAsync();
+        await Expect(pagina).ToHaveURLAsync(new Regex($"/Documentos/{id}"));
+        await Expect(BotonRevision(pagina)).ToBeDisabledAsync();
+
+        await CargarPdfAsync(pagina, "actualizado.pdf");
+        await Expect(BotonRevision(pagina)).ToBeEnabledAsync();
+        await Captura(pagina, "c6-03-pdf-actualizado-boton-habilitado");
+
+        await BotonRevision(pagina).ClickAsync();
+        await Expect(pagina.GetByText(MensajeEnviado)).ToBeVisibleAsync();
+        await Expect(pagina.Locator(".encabezado")).ToContainTextAsync("Para revisión interna");
+        await Captura(pagina, "c6-04-vuelve-a-revision-interna");
+
+        Presupuesto final = await LeerAsync(id);
+        Registrar($"C6 estado final: {final.Estado}, pdfVigente={final.PdfComercialVigente}");
+        Assert.Equal(EstadoPresupuesto.ParaRevisionInterna, final.Estado);
+        Assert.True(final.PdfComercialVigente);
+    }
+
+    // ---------- Ayudas ----------
+
+    private static ILocator BotonRevision(IPage pagina) => pagina.Locator("#boton-enviar-revision-interna");
+
+    private EopDbContext CrearContexto() =>
+        new(new DbContextOptionsBuilder<EopDbContext>().UseSqlServer(_cadenaConexion).Options);
+
+    private async Task<(IBrowserContext Navegador, IPage Pagina)> EntrarComoAsync(RolUsuario rol)
+    {
+        var (_, objectId) = await App.CrearUsuarioAsync(rol);
+        IBrowserContext navegador = await App.AbrirNavegadorAsync(objectId);
+        return (navegador, await App.IniciarSesionAsync(navegador));
+    }
+
+    private async Task<Presupuesto> LeerAsync(int id)
+    {
+        using EopDbContext contexto = CrearContexto();
+        return await contexto.Presupuestos.AsNoTracking().SingleAsync(p => p.Id == id);
+    }
+
+    // Todo lo que guarda el presupuesto, para comprobar que una operación rechazada no cambió nada.
+    private async Task<string> FotoAsync(int id)
+    {
+        Presupuesto p = await LeerAsync(id);
+        return System.Text.Json.JsonSerializer.Serialize(p);
+    }
+
+    private async Task CambiarEstadoAsync(int id, EstadoPresupuesto estado)
+    {
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Presupuestos.Where(p => p.Id == id).ExecuteUpdateAsync(c => c.SetProperty(p => p.Estado, estado));
+    }
+
+    private async Task<int> CrearPresupuestoAsync(IPage pagina, string nombre)
+    {
+        await pagina.GotoAsync("/Presupuestos/Crear");
+        await pagina.Locator("#ClienteId").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+        await pagina.Locator("#NombreProyecto").FillAsync(nombre);
+        await pagina.Locator("#TipoProyectoId").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+        await pagina.Locator("#PlazoVigenciaDias").FillAsync("30");
+        await pagina.Locator("main button[type=submit]").ClickAsync();
+        await Expect(pagina).ToHaveURLAsync(new Regex(@"/ConceptosPresupuesto/Index/\d+"));
+
+        return int.Parse(Regex.Match(pagina.Url, @"/Index/(\d+)").Groups[1].Value);
+    }
+
+    private async Task ElaborarYConfirmarAsync(IPage pagina, int id)
+    {
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Index/{id}");
+        await AgregarImporteAsync(pagina, TipoConcepto.ManoDeObraId, "Instalación", "2500", "UYU");
+        await AgregarImporteAsync(pagina, TipoConcepto.AlquilerId, "Andamios", "100", "USD");
+        await GuardarAsync(pagina);
+
+        await pagina.GotoAsync($"/ConceptosPresupuesto/Resumen/{id}");
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Confirmar datos y continuar" }).ClickAsync();
+        await Expect(pagina).ToHaveURLAsync(new Regex($"/Documentos/{id}"));
+    }
+
+    private async Task<int> PrepararConPdfAsync(IPage pagina, string nombre)
+    {
+        int id = await CrearPresupuestoAsync(pagina, nombre);
+        await ElaborarYConfirmarAsync(pagina, id);
+        await CargarPdfAsync(pagina, "propuesta.pdf");
+        return id;
+    }
+
+    private static async Task CargarPdfAsync(IPage pagina, string nombreArchivo)
+    {
+        await pagina.Locator("#archivoPdf").SetInputFilesAsync(new FilePayload
+        {
+            Name = nombreArchivo,
+            MimeType = "application/pdf",
+            Buffer = PdfDePrueba.Crear()
+        });
+        await pagina.Locator("#boton-validar-pdf").ClickAsync();
+        await Expect(pagina.GetByText("La propuesta comercial se guardó correctamente.")).ToBeVisibleAsync();
+    }
+
+    private static async Task AgregarImporteAsync(IPage pagina, int tipoId, string descripcion, string importe, string moneda)
+    {
+        await pagina.Locator("[data-bs-target='#modalAgregarConcepto']").ClickAsync();
+        await Expect(pagina.Locator("#modalAgregarConcepto [data-selector-tipo]")).ToBeFocusedAsync();
+        await pagina.Locator("#modalAgregarConcepto [data-selector-tipo]").SelectOptionAsync(tipoId.ToString());
+        await pagina.Locator("#Entrada_Descripcion").FillAsync(descripcion);
+        await pagina.Locator("#Entrada_Importe").FillAsync(importe);
+        await pagina.Locator("#Entrada_Moneda").SelectOptionAsync(moneda);
+        await pagina.Locator("#modalAgregarConcepto button[type=submit]").ClickAsync();
+        await Expect(pagina.Locator("section[aria-labelledby=titulo-conceptos] tbody tr")
+            .Filter(new() { HasText = descripcion })).ToBeVisibleAsync();
+    }
+
+    private static async Task GuardarAsync(IPage pagina)
+    {
+        await pagina.Locator("#formulario-guardar-borrador button").ClickAsync();
+        await Expect(pagina.GetByText("El borrador se guardó correctamente.")).ToBeVisibleAsync();
+    }
+
+    // Acceso directo: arma y envía en el navegador el mismo POST del botón, con un token antifalsificación
+    // válido de la sesión, para comprobar que el servidor decide aunque la pantalla no ofrezca el botón.
+    private static async Task EnviarDirectoAsync(IPage pagina, int id)
+    {
+        await pagina.GotoAsync("/Presupuestos/Crear");
+        await pagina.EvaluateAsync($$"""
+            () => {
+                const token = document.querySelector('input[name=__RequestVerificationToken]').value;
+                const formulario = document.createElement('form');
+                formulario.method = 'post';
+                formulario.action = '/ConceptosPresupuesto/EnviarARevisionInterna/{{id}}';
+                const campo = document.createElement('input');
+                campo.type = 'hidden';
+                campo.name = '__RequestVerificationToken';
+                campo.value = token;
+                formulario.appendChild(campo);
+                document.body.appendChild(formulario);
+                formulario.submit();
+            }
+            """);
+        await pagina.WaitForLoadStateAsync(LoadState.NetworkIdle);
+    }
+
+    private static async Task Captura(IPage pagina, string nombre)
+    {
+        string? carpeta = Environment.GetEnvironmentVariable("EOP_EVIDENCIAS_DIR");
+        if (!string.IsNullOrWhiteSpace(carpeta))
+        {
+            await pagina.ScreenshotAsync(new()
+            {
+                Path = Path.Combine(carpeta, nombre + ".png"),
+                FullPage = true,
+                Animations = ScreenshotAnimations.Disabled
+            });
+        }
+    }
+
+    private static void Registrar(string linea)
+    {
+        string? archivo = Environment.GetEnvironmentVariable("EOP_REGISTRO_S4T16");
+        if (!string.IsNullOrWhiteSpace(archivo))
+        {
+            File.AppendAllText(archivo, linea + Environment.NewLine);
+        }
+    }
+}
+
+// Almacenamiento en memoria para la verificación: no se usa Azure real.
+internal sealed class AlmacenamientoSimulado : IServicioAlmacenamiento
+{
+    public static AlmacenamientoSimulado Instancia { get; } = new();
+
+    public int CantidadGuardados { get; private set; }
+
+    public static void Reiniciar() => Instancia.CantidadGuardados = 0;
+
+    public async Task<string> GuardarAsync(ArchivoParaGuardar archivo, CancellationToken cancellationToken = default)
+    {
+        using var memoria = new MemoryStream();
+        await archivo.Contenido.CopyToAsync(memoria, cancellationToken);
+        CantidadGuardados++;
+        return $"propuestas-comerciales/{Guid.NewGuid():N}.pdf";
+    }
+
+    public Task<ArchivoDescargado?> ObtenerAsync(string referencia, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+}
