@@ -1,5 +1,4 @@
-﻿
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
@@ -257,6 +256,18 @@ public class PresupuestosControllerPostTests : IDisposable
             PresupuestoGuardado = presupuesto;
 
             return Task.CompletedTask;
+        }
+
+        // S4-T14: estas pruebas solo verifican la creación
+        // del presupuesto, no el almacenamiento del PDF.
+        public Task<bool> AsociarPdfComercialSiPuedeEditarAsync(
+            Presupuesto presupuesto,
+            Usuario usuario,
+            string referencia,
+            string nombreArchivo,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
         }
     }
 

@@ -73,7 +73,11 @@ public class ConfiguracionPresupuestosTests
     [Fact]
     public void Presupuesto_TieneLasRestriccionesCheckEsperadas()
     {
-        string[] restricciones = ObtenerEntidad<Presupuesto>().GetCheckConstraints().Select(r => r.Name!).Order().ToArray();
+        string[] restricciones = ObtenerEntidad<Presupuesto>()
+            .GetCheckConstraints()
+            .Select(r => r.Name!)
+            .Order()
+            .ToArray();
 
         Assert.Equal(
             [
@@ -84,6 +88,8 @@ public class ConfiguracionPresupuestosTests
                 "CK_Presupuestos_CotizacionConfirmadaPositiva",
                 "CK_Presupuestos_EstadoValido",
                 "CK_Presupuestos_NombreProyectoNoVacio",
+                // S4-T14: la referencia y el nombre del PDF deben guardarse juntos.
+                "CK_Presupuestos_PdfComercialCompleto",
                 "CK_Presupuestos_PlazoVigenciaPositivo"
             ],
             restricciones);

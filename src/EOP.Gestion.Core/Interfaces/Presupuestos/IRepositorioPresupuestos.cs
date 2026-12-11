@@ -1,4 +1,5 @@
 using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.Entidades.Usuarios;
 
 namespace EOP.Gestion.Core.Interfaces.Presupuestos
 {
@@ -11,6 +12,11 @@ namespace EOP.Gestion.Core.Interfaces.Presupuestos
         // recibe. El que llama NO los informa: el código nunca lo elige el usuario.
         // Si el presupuesto no se puede guardar (por ejemplo, el cliente no existe) lanza la
         // excepción de la base y no queda nada guardado.
-        Task AgregarConCodigoAsignadoAsync(Presupuesto presupuesto, CancellationToken cancellationToken = default);
+        Task AgregarConCodigoAsignadoAsync(Presupuesto presupuesto,CancellationToken cancellationToken = default);
+
+        // S4-T14: guarda la referencia y el nombre del PDF comercial.
+        // Antes de guardar vuelve a comprobar los permisos y que
+        // el presupuesto no haya cambiado mientras se subía el archivo.
+        Task<bool> AsociarPdfComercialSiPuedeEditarAsync(Presupuesto presupuesto,Usuario usuario,string referencia,string nombreArchivo,CancellationToken cancellationToken = default);
     }
 }
