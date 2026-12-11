@@ -589,10 +589,16 @@ public partial class GuardadoYEdicionNavegadorTests : IAsyncLifetime
         await Expect(pagina.Locator("[data-bs-target='#confirmarDescartarCambios']")).ToHaveCountAsync(0);
     }
 
-    private static async Task AssertSinDesplazamientoHorizontalAsync(IPage pagina) =>
+    private static async Task AssertSinDesplazamientoHorizontalAsync(IPage pagina)
+    {
+        // El contenido puede verse antes de que las hojas de estilo terminen de cargar, y la página
+        // sin estilos sí desborda. Sin esta espera la prueba falla de a ratos en equipos lentos.
+        await pagina.WaitForLoadStateAsync(LoadState.Load);
+
         Assert.True(
             await pagina.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
             "La pantalla se desplaza horizontalmente.");
+    }
 
     // Anota los diálogos nativos del navegador (como la advertencia beforeunload) y los responde.
     private sealed class DialogosNativos
