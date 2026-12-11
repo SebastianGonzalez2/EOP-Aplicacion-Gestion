@@ -87,6 +87,22 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             get { return TienePdfComercial && !PdfComercialDesactualizado; }
         }
 
+        // S4-T16 (US-017, RF-32): pasa el presupuesto a «Para revisión interna». Solo se llega
+        // desde Borrador o desde Solicitud de modificación del cliente. Las demás condiciones
+        // (datos confirmados, PDF vigente, permisos) las comprueban el caso de uso y el repositorio.
+        // Esto no envía nada al cliente: solo cambia el estado.
+        public void PasarARevisionInterna()
+        {
+            if (Estado != EstadoPresupuesto.Borrador
+                && Estado != EstadoPresupuesto.SolicitudDeModificacionDelCliente)
+            {
+                throw new InvalidOperationException(
+                    "Solo un presupuesto en Borrador o en Solicitud de modificación del cliente puede pasar a revisión interna.");
+            }
+
+            Estado = EstadoPresupuesto.ParaRevisionInterna;
+        }
+
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.
         // No toca el estado del presupuesto, porque confirmar no lo envía a revisión (RF-31).
         public void ConfirmarDatosEconomicos( decimal totalUYU,decimal totalUSD,decimal cotizacion,DateOnly fechaCotizacion,DateTime fechaConfirmacionUtc)

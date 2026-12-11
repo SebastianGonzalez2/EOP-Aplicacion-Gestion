@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.Entidades.Catalogo;
+using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
@@ -308,6 +309,15 @@ public sealed class NavegacionPresupuestosTests : IDisposable
 
             contexto.Presupuestos.Add(presupuesto);
             await contexto.SaveChangesAsync(cancellationToken);
+        }
+
+        // S4-T16: este repositorio no se usa para enviar a revisión interna.
+        public Task<EstadoEnviarARevisionInterna> EnviarARevisionInternaSiCumpleAsync(
+            int presupuestoId,
+            Usuario usuario,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
         }
 
         // S4-T14: este repositorio se utiliza para las pruebas

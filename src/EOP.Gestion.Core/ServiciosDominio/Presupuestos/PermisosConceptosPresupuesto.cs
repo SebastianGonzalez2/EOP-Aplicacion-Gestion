@@ -22,6 +22,26 @@ public static class PermisosConceptosPresupuesto
         return usuario.Rol is RolUsuario.Supervisor or RolUsuario.Administrador;
     }
 
+    // S4-T16 (US-017, RF-73): quién puede enviar un presupuesto a revisión interna. Es el mismo
+    // criterio de rol y responsabilidad que para editar, pero sin mirar el estado: el estado lo
+    // juzga ReglasRevisionInternaPresupuesto, así se puede informar el motivo exacto del rechazo.
+    // Operador solo si es el Responsable; Supervisor y Administrador sobre cualquier presupuesto.
+    public static bool PuedeEnviarARevisionInterna(Presupuesto presupuesto, Usuario usuario)
+    {
+        if (!usuario.Activo)
+        {
+            return false;
+        }
+
+        if (usuario.Rol == RolUsuario.Operador)
+        {
+            return usuario.Id == presupuesto.ResponsableId;
+        }
+
+        return usuario.Rol == RolUsuario.Supervisor
+            || usuario.Rol == RolUsuario.Administrador;
+    }
+
     // S3-T21 (US-013, RF-73): el resumen lo pueden consultar el Operador responsable del
     // presupuesto, el Supervisor y el Administrador. Acá no miramos el estado porque consultar
     // no modifica nada; para volver a editar sigue mandando PuedeEditar.

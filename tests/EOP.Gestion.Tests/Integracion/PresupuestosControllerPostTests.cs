@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
@@ -256,6 +257,15 @@ public class PresupuestosControllerPostTests : IDisposable
             PresupuestoGuardado = presupuesto;
 
             return Task.CompletedTask;
+        }
+
+        // S4-T16: este repositorio falso no se usa para enviar a revisión interna.
+        public Task<EstadoEnviarARevisionInterna> EnviarARevisionInternaSiCumpleAsync(
+            int presupuestoId,
+            Usuario usuario,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
         }
 
         // S4-T14: estas pruebas solo verifican la creación
