@@ -62,19 +62,26 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             get { return FechaConfirmacion.HasValue; }
         }
 
+        // S4-T14 (US-016, RF-44): guardamos solamente la referencia
+        // que devuelve Azure Blob Storage, no el contenido del PDF.
+        public string? ReferenciaPdfComercial { get; private set; }
+
+        // Es el nombre comercial que verá el usuario al descargar el PDF.
+        // No tiene por qué coincidir con el nombre interno del archivo en Azure.
+        public string? NombrePdfComercial { get; private set; }
+
+        public bool TienePdfComercial
+        {
+            get { return ReferenciaPdfComercial != null; }
+        }
+
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.
         // No toca el estado del presupuesto, porque confirmar no lo envía a revisión (RF-31).
-        public void ConfirmarDatosEconomicos(
-            decimal totalUYU,
-            decimal totalUSD,
-            decimal cotizacion,
-            DateOnly fechaCotizacion,
-            DateTime fechaConfirmacionUtc)
+        public void ConfirmarDatosEconomicos( decimal totalUYU,decimal totalUSD,decimal cotizacion,DateOnly fechaCotizacion,DateTime fechaConfirmacionUtc)
         {
             if (cotizacion <= 0)
             {
-                throw new ArgumentOutOfRangeException(
-                    nameof(cotizacion), "La cotización confirmada tiene que ser mayor que cero.");
+                throw new ArgumentOutOfRangeException( nameof(cotizacion), "La cotización confirmada tiene que ser mayor que cero.");
             }
 
             TotalUYUConfirmado = totalUYU;
@@ -93,6 +100,36 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             {
                 ConfirmacionDesactualizada = true;
             }
+        }
+
+        // S4-T14: asociamos el PDF al presupuesto después
+        // de que el archivo se haya guardado correctamente en Azure.
+        public void AsociarPdfComercial(string referencia,string nombreArchivo)
+        {
+            if (string.IsNullOrWhiteSpace(referencia))
+            {
+                throw new ArgumentException(
+                    "La referencia del PDF es obligatoria.",
+                    nameof(referencia));
+            }
+
+            if (string.IsNullOrWhiteSpace(nombreArchivo))
+            {
+                throw new ArgumentException(
+                    "El nombre del PDF es obligatorio.",
+                    nameof(nombreArchivo));
+            }
+
+            // En esta tarea implementamos la primera asociación.
+            // La sustitución del documento corresponde a S4-T15.
+            if (TienePdfComercial)
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto ya tiene un PDF comercial asociado.");
+            }
+
+            ReferenciaPdfComercial = referencia;
+            NombrePdfComercial = nombreArchivo;
         }
     }
 }

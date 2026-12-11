@@ -12,7 +12,7 @@ if (formularioPdf && botonValidarPdf) {
             return;
         }
 
-        mostrarProcesando(botonValidarPdf, "Validando PDF...");
+        mostrarProcesando(botonValidarPdf, "Guardando PDF...");
     });
 
     // Si el usuario vuelve con el botón Atrás del navegador,

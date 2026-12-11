@@ -16,7 +16,8 @@
 
 @* S3-T23 (US-013, RF-31): sección Documentos del presupuesto, a la que se llega al confirmar los
    datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014).
-   S4-T13 (US-016): incorpora el formulario y las validaciones de la propuesta comercial PDF. *@
+   S4-T13 (US-016): incorpora el formulario y las validaciones de la propuesta comercial PDF.
+   S4-T14 (US-016): almacenamiento privado y asociación del PDF al presupuesto. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
@@ -104,7 +105,8 @@
             <hr class="my-4" />
 
             @* S4-T13: el formulario permite seleccionar y validar el PDF.
-               El almacenamiento privado se incorpora en S4-T14. *@
+               S4-T14: guarda el documento en el almacenamiento privado
+               y muestra el nombre comercial asociado al presupuesto. *@
 
             <div>
                 <h3 class="h6 mb-1">
@@ -116,7 +118,22 @@
                     El documento debe reflejar los valores confirmados del presupuesto.
                 </p>
 
-                @if (Model.PuedeCargarPdf)
+                @if (Model.TienePdfComercial)
+                {
+                    <div class="alert mensaje mensaje-info mb-0" role="status">
+                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+
+                        <div class="mensaje-cuerpo">
+                            <strong>Propuesta comercial almacenada</strong>
+
+                            <p class="mb-0 mt-1 text-break"
+                               id="nombre-pdf-comercial">
+                                @Model.NombrePdfComercial
+                            </p>
+                        </div>
+                    </div>
+                }
+                else if (Model.PuedeCargarPdf)
                 {
                     <form asp-action="ValidarPdf"
                           asp-route-id="@Model.PresupuestoId"
@@ -146,10 +163,10 @@
 
                             <div class="col-md-4">
                                 <button type="submit"
-                                        class="btn btn-outline-secondary w-100"
+                                        class="btn btn-primary w-100"
                                         id="boton-validar-pdf">
-                                    <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>
-                                    Validar PDF
+                                    <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>
+                                    Cargar PDF
                                 </button>
                             </div>
                         </div>
@@ -182,7 +199,7 @@
 
         <div class="panel-pie small text-body-secondary">
             La propuesta comercial se prepara fuera del sistema y tiene que reflejar los valores confirmados.
-            El almacenamiento privado del PDF se incorpora en una próxima entrega.
+            El PDF se conserva en el almacenamiento privado de la aplicación.
         </div>
     </section>
 

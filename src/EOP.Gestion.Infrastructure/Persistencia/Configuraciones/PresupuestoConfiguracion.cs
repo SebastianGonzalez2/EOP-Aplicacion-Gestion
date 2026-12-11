@@ -43,6 +43,15 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
             tabla.HasCheckConstraint(
                 "CK_Presupuestos_CotizacionConfirmadaPositiva",
                 "[CotizacionConfirmada] IS NULL OR [CotizacionConfirmada] > 0");
+
+            // S4-T14 (RF-44): si existe un PDF comercial, tiene que tener
+            // tanto la referencia de Azure como su nombre comercial.
+            // Si todavía no se cargó un PDF, ambos campos quedan en NULL.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_PdfComercialCompleto",
+                "([ReferenciaPdfComercial] IS NULL AND [NombrePdfComercial] IS NULL) OR " +
+                "([ReferenciaPdfComercial] IS NOT NULL AND [NombrePdfComercial] IS NOT NULL " +
+                "AND TRIM([ReferenciaPdfComercial]) <> '' AND TRIM([NombrePdfComercial]) <> '')");
         });
 
         builder.HasKey(p => p.Id);
@@ -97,6 +106,22 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
 
         // Es una propiedad calculada a partir de FechaConfirmacion: no tiene columna propia.
         builder.Ignore(p => p.TieneDatosConfirmados);
+
+        // S4-T14: en SQL Server guardamos la referencia privada del archivo,
+        // no los bytes del PDF ni una URL pública.
+        builder.Property(p => p.ReferenciaPdfComercial)
+            .HasMaxLength(250)
+            .IsRequired(false);
+
+        // Nombre comercial con el formato establecido en RF-44:
+        // Pres. AAAAMMDD - Nombre del Proyecto.pdf
+        builder.Property(p => p.NombrePdfComercial)
+            .HasMaxLength(250)
+            .IsRequired(false);
+
+        // Esta propiedad se calcula a partir de la referencia del PDF.
+        // No necesitamos una columna adicional en la base de datos.
+        builder.Ignore(p => p.TienePdfComercial);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de
         // proyecto que tenga presupuestos. (Clientes y usuarios de todas formas se inactivan.)
