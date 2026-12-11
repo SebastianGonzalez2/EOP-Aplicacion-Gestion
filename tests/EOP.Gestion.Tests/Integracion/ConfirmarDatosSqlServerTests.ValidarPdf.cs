@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.DTOs.Almacenamiento;
 using EOP.Gestion.Core.Entidades.Presupuestos;
@@ -96,7 +97,12 @@ public partial class ConfirmarDatosSqlServerTests
         // El documento aparece en la pantalla, pero no su referencia privada.
         Assert.Contains(guardado.NombrePdfComercial!, pagina);
         Assert.DoesNotContain(_almacenamientoPdf.Referencia, pagina);
-        Assert.DoesNotContain("id=\"formulario-pdf\"", pagina);
+
+        // S4-T15: el PDF queda vigente y se ofrece sustituirlo.
+        Assert.False(guardado.PdfComercialDesactualizado);
+        Assert.True(guardado.PdfComercialVigente);
+        Assert.Contains(">Vigente<", pagina);
+        Assert.Contains("Sustituir PDF", pagina);
 
         // El almacenamiento no modifica los datos técnicos ni económicos.
         Assert.Equal(
@@ -295,56 +301,426 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Equal(antes, await FotoDelPresupuestoAsync());
     }
 
-    // S4-T15 se encargará de la sustitución.
-    // Por ahora no permitimos una segunda carga.
-    [FactConSqlServer]
-    public async Task ValidarPdf_YaExisteDocumento_NoLoSobrescribe()
+    // ----- S4-T15: sustitución y vigencia -----
+
+    // Confirma los datos y carga un primer PDF, para que cada prueba parta de un presupuesto con
+    // propuesta comercial vigente.
+    private async Task<FabricaConEntraSimulado.Navegador> IniciarConPdfVigenteAsync(
+        FabricaConEntraSimulado fabrica,
+        RolUsuario rol = RolUsuario.Administrador,
+        bool esResponsable = false)
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabricaPdf();
-
-        var navegador = await IniciarSesionAsync(
-            fabrica, RolUsuario.Administrador);
+        var navegador = await IniciarSesionAsync(fabrica, rol, esResponsable);
 
         await ConfirmarDesdeElResumenAsync(navegador);
 
-        byte[] pdf = PdfDePrueba.Crear();
+        using var respuesta = await EnviarPdfAsync(
+            navegador, "Primera.pdf", PdfDePrueba.Crear());
 
-        using var primeraRespuesta = await EnviarPdfAsync(
-            navegador, "PrimeraPropuesta.pdf", pdf);
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.True((await LeerPresupuestoAsync(_presupuestoId)).PdfComercialVigente);
+
+        return navegador;
+    }
+
+    private async Task<string> LeerDestinoDelEnvioAsync(
+        FabricaConEntraSimulado.Navegador navegador,
+        string nombreArchivo,
+        byte[] bytes)
+    {
+        using var respuesta = await EnviarPdfAsync(navegador, nombreArchivo, bytes);
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+        return respuesta.Headers.Location!.ToString();
+    }
+
+    [TheoryConSqlServer]
+    [InlineData(RolUsuario.Administrador, false)]
+    [InlineData(RolUsuario.Supervisor, false)]
+    [InlineData(RolUsuario.Operador, true)]
+    public async Task Sustituir_UsuarioAutorizado_ReemplazaElPdfAnterior(
+        RolUsuario rol, bool esResponsable)
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica, rol, esResponsable);
+
+        Presupuesto primero = await LeerPresupuestoAsync(_presupuestoId);
+        string referenciaAnterior = primero.ReferenciaPdfComercial!;
+
+        byte[] pdfNuevo = PdfDePrueba.Crear();
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", pdfNuevo);
+
+        string pagina = await LeerPaginaAsync(navegador, destino);
+
+        Assert.Contains("La propuesta comercial se guardó correctamente.", pagina);
+
+        Presupuesto sustituido = await LeerPresupuestoAsync(_presupuestoId);
+
+        // Un único PDF asociado: la referencia es la nueva y el nombre mantiene la nomenclatura
+        // de RF-44, sin sufijos de versión.
+        Assert.Equal(2, _almacenamientoPdf.CantidadIntentos);
+        Assert.NotEqual(referenciaAnterior, sustituido.ReferenciaPdfComercial);
+        Assert.Equal(_almacenamientoPdf.Referencia, sustituido.ReferenciaPdfComercial);
+        Assert.Equal(pdfNuevo, _almacenamientoPdf.ContenidoGuardado);
+        Assert.Equal(
+            "Pres. 20261130 - Proyecto Confirmación.pdf",
+            sustituido.NombrePdfComercial);
+        Assert.True(sustituido.PdfComercialVigente);
 
         Assert.Equal(
-            HttpStatusCode.Redirect,
-            primeraRespuesta.StatusCode);
+            FotoSinPdfComercial(primero),
+            FotoSinPdfComercial(sustituido));
+    }
 
-        Presupuesto primero =
-            await LeerPresupuestoAsync(_presupuestoId);
+    [FactConSqlServer]
+    public async Task Sustituir_CuandoFallaElAlmacenamiento_ConservaElPdfAnterior()
+    {
+        await using var fabrica = CrearFabricaPdf();
 
-        Assert.True(primero.TienePdfComercial);
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        // Dejamos el PDF desactualizado para comprobar también que un intento fallido no lo
+        // hace pasar por vigente.
+        await GuardarModificacionTecnicaAsync(navegador);
+        await ConfirmarNuevamenteAsync(navegador);
+
+        string antes = await FotoDelPresupuestoAsync();
+        Presupuesto anterior = await LeerPresupuestoAsync(_presupuestoId);
+
+        _almacenamientoPdf.DebeFallar = true;
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", PdfDePrueba.Crear());
+
+        string pagina = await LeerPaginaAsync(navegador, destino);
+
+        Assert.Contains("No se pudo guardar el PDF.", pagina);
+        Assert.Contains(anterior.NombrePdfComercial!, pagina);
+
+        Presupuesto despues = await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.Equal(anterior.ReferenciaPdfComercial, despues.ReferenciaPdfComercial);
+        Assert.True(despues.PdfComercialDesactualizado);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Sustituir_CuandoFallaSqlServer_ConservaElPdfAnterior()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        string antes = await FotoDelPresupuestoAsync();
+        Presupuesto anterior = await LeerPresupuestoAsync(_presupuestoId);
+
+        // Cualquier cambio de la referencia del PDF va a fallar en la base.
+        using (EopDbContext contexto = CrearContexto())
+        {
+            // El DDL no admite parámetros; la referencia la generó el propio almacenamiento simulado.
+#pragma warning disable EF1003
+            await contexto.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Presupuestos ADD CONSTRAINT " +
+                $"CK_Prueba_MismoPdf CHECK (ReferenciaPdfComercial = '{anterior.ReferenciaPdfComercial}')");
+#pragma warning restore EF1003
+        }
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", PdfDePrueba.Crear());
+
+        string pagina = await LeerPaginaAsync(navegador, destino);
+
+        Assert.Contains("No se pudo guardar la propuesta comercial.", pagina);
+
+        Presupuesto despues = await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.Equal(anterior.ReferenciaPdfComercial, despues.ReferenciaPdfComercial);
+        Assert.Equal(anterior.NombrePdfComercial, despues.NombrePdfComercial);
+        Assert.True(despues.PdfComercialVigente);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Sustituir_ConArchivoIncorrecto_ConservaElPdfAnterior()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
 
         string antes = await FotoDelPresupuestoAsync();
 
-        // Aunque el formulario ya no aparezca,
-        // simulamos un segundo POST directo al servidor.
-        using var segundaRespuesta = await EnviarPdfAsync(
-            navegador, "SegundaPropuesta.pdf", PdfDePrueba.Crear());
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", Encoding.UTF8.GetBytes("No es un PDF."));
 
-        Assert.Equal(
-            HttpStatusCode.Redirect,
-            segundaRespuesta.StatusCode);
-
-        string pagina = await LeerPaginaAsync(
-            navegador, segundaRespuesta.Headers.Location!.ToString());
+        string pagina = await LeerPaginaAsync(navegador, destino);
 
         Assert.Contains(
-            "El presupuesto ya tiene una propuesta comercial asociada.",
+            "El archivo seleccionado no tiene un formato PDF válido.", pagina);
+
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Sustituir_OperadorNoResponsable_AccesoDenegadoYConservaElPdf()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        await IniciarConPdfVigenteAsync(fabrica);
+
+        var operador = await IniciarSesionAsync(fabrica, RolUsuario.Operador);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            operador, "Segunda.pdf", PdfDePrueba.Crear());
+
+        Assert.Contains("/Cuenta/AccesoDenegado", destino);
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+
+        // Tampoco puede consultar Documentos de un presupuesto ajeno.
+        HttpResponseMessage consulta = await operador.GetAsync(
+            RutaDocumentos(_presupuestoId));
+
+        Assert.Equal(HttpStatusCode.Redirect, consulta.StatusCode);
+        Assert.Contains(
+            "/Cuenta/AccesoDenegado", consulta.Headers.Location!.ToString());
+    }
+
+    [FactConSqlServer]
+    public async Task Sustituir_PresupuestoNoEditable_AccesoDenegadoYConservaElPdf()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        await CambiarEstadoAsync(EstadoPresupuesto.Aprobado);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        string pagina = await LeerPaginaAsync(
+            navegador, RutaDocumentos(_presupuestoId));
+
+        Assert.DoesNotContain("id=\"formulario-pdf\"", pagina);
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", PdfDePrueba.Crear());
+
+        Assert.Contains("/Cuenta/AccesoDenegado", destino);
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Sustituir_ConConfirmacionDesactualizada_SeRechazaYConservaElPdf()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        await GuardarModificacionTecnicaAsync(navegador);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, RutaDocumentos(_presupuestoId));
+
+        Assert.DoesNotContain("id=\"formulario-pdf\"", pagina);
+        Assert.Contains(
+            "Confirmá nuevamente los datos del presupuesto antes de sustituir el PDF.",
+            pagina);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Segunda.pdf", PdfDePrueba.Crear());
+
+        pagina = await LeerPaginaAsync(navegador, destino);
+
+        Assert.Contains(
+            "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.",
             pagina);
 
         Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
-        Assert.Equal(pdf, _almacenamientoPdf.ContenidoGuardado);
-
         Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task GuardarModificaciones_DejanElPdfDesactualizadoAunqueNoSeConfirmeDeNuevo()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        Presupuesto antes = await LeerPresupuestoAsync(_presupuestoId);
+
+        await GuardarModificacionTecnicaAsync(navegador);
+
+        Presupuesto despues = await LeerPresupuestoAsync(_presupuestoId);
+
+        // El PDF se conserva, pero ya no es vigente, y la confirmación quedó pendiente.
+        Assert.True(despues.PdfComercialDesactualizado);
+        Assert.False(despues.PdfComercialVigente);
+        Assert.True(despues.ConfirmacionDesactualizada);
+        Assert.Equal(antes.ReferenciaPdfComercial, despues.ReferenciaPdfComercial);
+        Assert.Equal(antes.NombrePdfComercial, despues.NombrePdfComercial);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, RutaDocumentos(_presupuestoId));
+
+        Assert.Contains(">Desactualizado<", pagina);
+        Assert.Contains(despues.NombrePdfComercial!, pagina);
+        Assert.Contains("Primero confirmá nuevamente los datos económicos", pagina);
+    }
+
+    [FactConSqlServer]
+    public async Task CambiosTemporalesDescarteYGuardadoSinCambios_NoAlteranLaVigencia()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        // Cambio temporal sin guardar.
+        await AgregarTrasladoPendienteAsync(navegador);
+
+        Assert.True((await LeerPresupuestoAsync(_presupuestoId)).PdfComercialVigente);
+
+        // Descarte de ese cambio.
+        string conceptos = await LeerPaginaAsync(
+            navegador, $"/ConceptosPresupuesto/Index/{_presupuestoId}");
+
+        using var descarte = await navegador.PostAsync(
+            $"/ConceptosPresupuesto/DescartarCambios/{_presupuestoId}",
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = Regex.Match(
+                    conceptos, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value,
+                ["borradorId"] = Regex.Match(
+                    conceptos, "name=\"borradorId\" value=\"([^\"]*)\"").Groups[1].Value,
+                ["versionBorrador"] = Regex.Match(
+                    conceptos, "name=\"versionBorrador\" value=\"([^\"]*)\"").Groups[1].Value
+            });
+
+        Assert.Equal(HttpStatusCode.Redirect, descarte.StatusCode);
+
+        // Guardado sin modificaciones.
+        await GuardarBorradorAsync(navegador);
+
+        Presupuesto despues = await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.True(despues.PdfComercialVigente);
+        Assert.False(despues.ConfirmacionDesactualizada);
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task PublicarOtraCotizacion_NoInvalidaElPdf()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        PublicarNuevaCotizacion(fabrica, 45m);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, RutaDocumentos(_presupuestoId));
+
+        Assert.Contains(">Vigente<", pagina);
+        Assert.True((await LeerPresupuestoAsync(_presupuestoId)).PdfComercialVigente);
+    }
+
+    [FactConSqlServer]
+    public async Task ConfirmarNuevamente_NoRecuperaLaVigenciaYLaNuevaCargaSi()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        await GuardarModificacionTecnicaAsync(navegador);
+        await ConfirmarNuevamenteAsync(navegador);
+
+        Presupuesto reconfirmado = await LeerPresupuestoAsync(_presupuestoId);
+
+        // Los datos económicos están al día, pero el PDF sigue desactualizado.
+        Assert.False(reconfirmado.ConfirmacionDesactualizada);
+        Assert.True(reconfirmado.PdfComercialDesactualizado);
+        Assert.False(reconfirmado.PdfComercialVigente);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, RutaDocumentos(_presupuestoId));
+
+        Assert.Contains(">Desactualizado<", pagina);
+        Assert.Contains("Cargá un PDF actualizado", pagina);
+        Assert.Contains("Sustituir PDF", pagina);
+
+        string destino = await LeerDestinoDelEnvioAsync(
+            navegador, "Actualizada.pdf", PdfDePrueba.Crear());
+
+        pagina = await LeerPaginaAsync(navegador, destino);
+
+        Presupuesto actualizado = await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.True(actualizado.PdfComercialVigente);
+        Assert.NotEqual(reconfirmado.ReferenciaPdfComercial, actualizado.ReferenciaPdfComercial);
+        Assert.Contains(">Vigente<", pagina);
+        Assert.DoesNotContain("aviso-pdf-desactualizado", pagina);
+    }
+
+    [FactConSqlServer]
+    public async Task ConfirmarNuevamenteConOtraCotizacion_DejaElPdfDesactualizado()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        PublicarNuevaCotizacion(fabrica, 45m);
+
+        // Se vuelve a confirmar sin haber guardado cambios, pero con la cotización nueva.
+        await ConfirmarNuevamenteAsync(navegador);
+
+        Presupuesto presupuesto = await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.Equal(45m, presupuesto.CotizacionConfirmada);
+        Assert.True(presupuesto.PdfComercialDesactualizado);
+        Assert.False(presupuesto.PdfComercialVigente);
+    }
+
+    [FactConSqlServer]
+    public async Task ConfirmarNuevamenteConLosMismosValores_NoAlteraLaVigencia()
+    {
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarConPdfVigenteAsync(fabrica);
+
+        await ConfirmarNuevamenteAsync(navegador);
+
+        Assert.True((await LeerPresupuestoAsync(_presupuestoId)).PdfComercialVigente);
+    }
+
+    // Agrega un concepto y guarda el borrador: es una modificación técnica y económica guardada.
+    private async Task GuardarModificacionTecnicaAsync(
+        FabricaConEntraSimulado.Navegador navegador)
+    {
+        await AgregarTrasladoPendienteAsync(navegador);
+        await GuardarBorradorAsync(navegador);
+    }
+
+    private async Task ConfirmarNuevamenteAsync(
+        FabricaConEntraSimulado.Navegador navegador)
+    {
+        Dictionary<string, string> formulario =
+            await LeerFormularioDeConfirmacionAsync(navegador, _presupuestoId);
+
+        string destino = await ConfirmarAsync(navegador, _presupuestoId, formulario);
+
+        Assert.Equal(RutaDocumentos(_presupuestoId), destino);
     }
 
     // Si Azure completa la subida pero SQL Server falla,
@@ -478,7 +854,8 @@ public partial class ConfirmarDatosSqlServerTests
             presupuesto.CotizacionConfirmada,
             presupuesto.FechaCotizacionConfirmada,
             presupuesto.FechaConfirmacion,
-            presupuesto.ConfirmacionDesactualizada
+            presupuesto.ConfirmacionDesactualizada,
+            presupuesto.PdfComercialDesactualizado
         });
     }
 
@@ -519,8 +896,10 @@ public partial class ConfirmarDatosSqlServerTests
     private sealed class AlmacenamientoPdfDePrueba
         : IServicioAlmacenamiento
     {
-        public string Referencia { get; } =
-            "propuestas-comerciales/0123456789abcdef0123456789abcdef.pdf";
+        // S4-T15: como el almacenamiento real, cada guardado genera una referencia nueva.
+        // Esta propiedad devuelve la del último guardado.
+        public string Referencia =>
+            $"propuestas-comerciales/{CantidadIntentos:x32}.pdf";
 
         public int CantidadIntentos { get; private set; }
 

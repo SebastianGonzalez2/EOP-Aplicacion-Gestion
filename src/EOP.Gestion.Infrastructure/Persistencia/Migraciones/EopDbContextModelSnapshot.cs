@@ -314,6 +314,11 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("NumeroCorrelativo")
                         .HasColumnType("int");
 
+                    b.Property<bool>("PdfComercialDesactualizado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("PlazoVigenciaDias")
                         .HasColumnType("int");
 
@@ -364,6 +369,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                             t.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
 
                             t.HasCheckConstraint("CK_Presupuestos_PdfComercialCompleto", "([ReferenciaPdfComercial] IS NULL AND [NombrePdfComercial] IS NULL) OR ([ReferenciaPdfComercial] IS NOT NULL AND [NombrePdfComercial] IS NOT NULL AND TRIM([ReferenciaPdfComercial]) <> '' AND TRIM([NombrePdfComercial]) <> '')");
+
+                            t.HasCheckConstraint("CK_Presupuestos_PdfDesactualizadoConPdf", "[PdfComercialDesactualizado] = 0 OR [ReferenciaPdfComercial] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Presupuestos_PlazoVigenciaPositivo", "[PlazoVigenciaDias] > 0");
                         });

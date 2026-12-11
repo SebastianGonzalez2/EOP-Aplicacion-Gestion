@@ -90,6 +90,8 @@ public class ConfiguracionPresupuestosTests
                 "CK_Presupuestos_NombreProyectoNoVacio",
                 // S4-T14: la referencia y el nombre del PDF deben guardarse juntos.
                 "CK_Presupuestos_PdfComercialCompleto",
+                // S4-T15: solo puede estar desactualizado un PDF que existe.
+                "CK_Presupuestos_PdfDesactualizadoConPdf",
                 "CK_Presupuestos_PlazoVigenciaPositivo"
             ],
             restricciones);

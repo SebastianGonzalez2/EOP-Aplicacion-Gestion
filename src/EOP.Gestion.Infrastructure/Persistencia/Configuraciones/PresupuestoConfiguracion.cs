@@ -52,6 +52,11 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
                 "([ReferenciaPdfComercial] IS NULL AND [NombrePdfComercial] IS NULL) OR " +
                 "([ReferenciaPdfComercial] IS NOT NULL AND [NombrePdfComercial] IS NOT NULL " +
                 "AND TRIM([ReferenciaPdfComercial]) <> '' AND TRIM([NombrePdfComercial]) <> '')");
+
+            // S4-T15 (RF-44): solo puede estar desactualizado un PDF que existe.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_PdfDesactualizadoConPdf",
+                "[PdfComercialDesactualizado] = 0 OR [ReferenciaPdfComercial] IS NOT NULL");
         });
 
         builder.HasKey(p => p.Id);
@@ -122,6 +127,14 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
         // Esta propiedad se calcula a partir de la referencia del PDF.
         // No necesitamos una columna adicional en la base de datos.
         builder.Ignore(p => p.TienePdfComercial);
+
+        // S4-T15: indica si el PDF dejó de estar vigente por modificaciones guardadas.
+        // Los presupuestos que ya existían quedan en false.
+        builder.Property(p => p.PdfComercialDesactualizado)
+            .HasDefaultValue(false);
+
+        // La vigencia se calcula con TienePdfComercial y PdfComercialDesactualizado.
+        builder.Ignore(p => p.PdfComercialVigente);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de
         // proyecto que tenga presupuestos. (Clientes y usuarios de todas formas se inactivan.)

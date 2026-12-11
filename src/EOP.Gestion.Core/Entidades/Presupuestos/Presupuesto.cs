@@ -75,6 +75,18 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             get { return ReferenciaPdfComercial != null; }
         }
 
+        // S4-T15 (US-016, RF-44): queda en true cuando, después de cargar el PDF, se guardaron
+        // modificaciones técnicas o económicas. El PDF no se borra, pero deja de estar vigente
+        // hasta que se cargue uno nuevo. Confirmar de nuevo los datos no lo vuelve a poner en false.
+        public bool PdfComercialDesactualizado { get; private set; }
+
+        // Comprobación única de vigencia: la tienen que usar todos los flujos que dependan del PDF
+        // (por ejemplo, el envío a revisión interna, que no se implementa en esta tarea).
+        public bool PdfComercialVigente
+        {
+            get { return TienePdfComercial && !PdfComercialDesactualizado; }
+        }
+
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.
         // No toca el estado del presupuesto, porque confirmar no lo envía a revisión (RF-31).
         public void ConfirmarDatosEconomicos( decimal totalUYU,decimal totalUSD,decimal cotizacion,DateOnly fechaCotizacion,DateTime fechaConfirmacionUtc)
@@ -82,6 +94,19 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             if (cotizacion <= 0)
             {
                 throw new ArgumentOutOfRangeException( nameof(cotizacion), "La cotización confirmada tiene que ser mayor que cero.");
+            }
+
+            // S4-T15 (RF-44): si ya había valores confirmados y esta confirmación los cambia, el PDF
+            // se hizo con otros importes. Si los valores son los mismos, el PDF sigue como estaba.
+            bool cambiaronLosValoresConfirmados = TieneDatosConfirmados
+                && (TotalUYUConfirmado != totalUYU
+                    || TotalUSDConfirmado != totalUSD
+                    || CotizacionConfirmada != cotizacion
+                    || FechaCotizacionConfirmada != fechaCotizacion);
+
+            if (cambiaronLosValoresConfirmados)
+            {
+                MarcarPdfComercialDesactualizado();
             }
 
             TotalUYUConfirmado = totalUYU;
@@ -102,8 +127,20 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             }
         }
 
+        // S4-T15 (RF-44): se llama cuando se guardan modificaciones técnicas o económicas. Si todavía
+        // no hay PDF no hay nada que pueda quedar desactualizado. Si ya estaba desactualizado, sigue igual.
+        public void MarcarPdfComercialDesactualizado()
+        {
+            if (TienePdfComercial)
+            {
+                PdfComercialDesactualizado = true;
+            }
+        }
+
         // S4-T14: asociamos el PDF al presupuesto después
         // de que el archivo se haya guardado correctamente en Azure.
+        // S4-T15: si ya había un PDF, el nuevo lo sustituye (no se guarda historial) y, como el
+        // usuario cargó un documento actualizado, el PDF vuelve a estar vigente.
         public void AsociarPdfComercial(string referencia,string nombreArchivo)
         {
             if (string.IsNullOrWhiteSpace(referencia))
@@ -120,16 +157,9 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
                     nameof(nombreArchivo));
             }
 
-            // En esta tarea implementamos la primera asociación.
-            // La sustitución del documento corresponde a S4-T15.
-            if (TienePdfComercial)
-            {
-                throw new InvalidOperationException(
-                    "El presupuesto ya tiene un PDF comercial asociado.");
-            }
-
             ReferenciaPdfComercial = referencia;
             NombrePdfComercial = nombreArchivo;
+            PdfComercialDesactualizado = false;
         }
     }
 }

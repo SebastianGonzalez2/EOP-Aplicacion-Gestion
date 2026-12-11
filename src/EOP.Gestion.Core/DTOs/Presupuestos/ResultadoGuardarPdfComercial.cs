@@ -9,7 +9,6 @@ public enum EstadoGuardarPdfComercial
     AccesoNoPermitido,
     SinDatosConfirmados,
     ConfirmacionDesactualizada,
-    YaTienePdf,
     ArchivoInvalido,
     AlmacenamientoNoDisponible,
     AsociacionNoCompletada
