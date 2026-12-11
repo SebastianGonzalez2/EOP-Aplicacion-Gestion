@@ -82,6 +82,10 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // y que el Operador sea el responsable del presupuesto.
         ["POST ConceptosPresupuesto/ValidarPdf"] = "Administrador,Operador,Supervisor",
 
+        // S4-T16 (US-017, RF-73): los tres roles pueden enviar a revisión interna. El servidor
+        // además exige que el Operador sea el Responsable, el estado, los datos confirmados y el PDF vigente.
+        ["POST ConceptosPresupuesto/EnviarARevisionInterna"] = "Administrador,Operador,Supervisor",
+
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
         ["GET ConceptosPresupuesto/SeleccionarMaterial"] = "Administrador,Operador,Supervisor",
