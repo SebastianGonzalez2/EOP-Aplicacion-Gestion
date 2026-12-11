@@ -14,7 +14,7 @@ using EOP.Gestion.WebApp.ViewModels.Presupuestos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web;
-using EOP.Gestion.Infrastructure.Almacenamiento;
+
 
 
 namespace EOP.Gestion.WebApp.Controllers;
@@ -48,6 +48,7 @@ public class ConceptosPresupuestoController : Controller
     private readonly DescartarCambiosPresupuesto _descartarCambios;
     private readonly ConfirmarDatosPresupuesto _confirmarDatos;
     private readonly GenerarExcelPresupuesto _generarExcel;
+    private readonly GuardarPdfComercialPresupuesto _guardarPdfComercial;
     private readonly ILogger<ConceptosPresupuestoController> _logger;
 
     public ConceptosPresupuestoController(
@@ -71,6 +72,7 @@ public class ConceptosPresupuestoController : Controller
         CalcularTotalesPresupuesto calcularTotales,
         ConfirmarDatosPresupuesto confirmarDatos,
         GenerarExcelPresupuesto generarExcel,
+        GuardarPdfComercialPresupuesto guardarPdfComercial,
         ILogger<ConceptosPresupuestoController> logger)
     {
         _usuarios = usuarios;
@@ -93,6 +95,7 @@ public class ConceptosPresupuestoController : Controller
         _calcularTotales = calcularTotales;
         _confirmarDatos = confirmarDatos;
         _generarExcel = generarExcel;
+        _guardarPdfComercial = guardarPdfComercial;
         _logger = logger;
     }
 
@@ -266,81 +269,15 @@ public class ConceptosPresupuestoController : Controller
         }
     }
 
+
     // S3-T23 (US-013): sección Documentos del presupuesto, a la que se llega al confirmar.
     // Es solamente una consulta. La ven los mismos usuarios que pueden consultar el resumen.
+    // S4-T14: también muestra el nombre de la propuesta comercial asociada.
     [HttpGet]
     [Authorize(Roles = "Operador,Supervisor,Administrador")]
     public async Task<IActionResult> Documentos(
         int id,
         bool esperabaCambiosPendientes,
-        CancellationToken cancellationToken)
-    {
-        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
-        if (usuario == null || !usuario.Activo)
-        {
-            return Forbid();
-        }
-
-        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
-        if (presupuesto == null)
-        {
-            return NotFound();
-        }
-
-        if (!PermisosConceptosPresupuesto.PuedeConsultarResumen(presupuesto, usuario))
-        {
-            return Forbid();
-        }
-
-        // RNF-19: no se puede saltar la confirmación escribiendo la dirección a mano.
-        DatosConfirmadosViewModel? datosConfirmados = DatosConfirmadosViewModel.Crear(presupuesto);
-        if (datosConfirmados == null)
-        {
-            TempData["MensajeAdvertencia"] =
-                "Para pasar a Documentos primero tenés que confirmar los datos del presupuesto.";
-            return RedirectToAction(nameof(Resumen), new { id });
-        }
-
-        bool puedeEditar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
-        bool tieneCambiosPendientes = false;
-
-        if (puedeEditar)
-        {
-            string? mensajePerdidaOConflicto = await ObtenerAvisoDeCambiosPendientesAsync(
-                presupuesto.Id, usuario.Id, esperabaCambiosPendientes, cancellationToken);
-
-            if (mensajePerdidaOConflicto != null)
-            {
-                TempData["MensajeError"] = mensajePerdidaOConflicto;
-                return RedirectToAction(nameof(Documentos), new { id });
-            }
-
-            (_, BorradorPresupuestoDto? borradorPendiente) = await ObtenerFilasActualesAsync(
-                presupuesto.Id, usuario.Id, puedeEditar, cancellationToken);
-
-            tieneCambiosPendientes = borradorPendiente != null;
-        }
-
-        return View(new DocumentosPresupuestoViewModel
-        {
-            PresupuestoId = presupuesto.Id,
-            Informacion = await ObtenerInformacionGeneralAsync(presupuesto.Id, cancellationToken),
-            DatosConfirmados = datosConfirmados,
-            PuedeEditar = puedeEditar,
-            TieneCambiosPendientes = tieneCambiosPendientes
-        });
-    }
-
-
-
-    // S4-T13 (US-016, RF-44): recibimos la propuesta comercial
-    // y comprobamos los permisos y el formato del archivo.
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Authorize(Roles = "Operador,Supervisor,Administrador")]
-    public async Task<IActionResult> ValidarPdf(
-        int id,
-        IFormFile? archivoPdf,
         CancellationToken cancellationToken)
     {
         Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
@@ -358,65 +295,186 @@ public class ConceptosPresupuestoController : Controller
             return NotFound();
         }
 
-        // No alcanza con ocultar el formulario.
-        // También tenemos que comprobar los permisos en el servidor.
-        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        if (!PermisosConceptosPresupuesto.PuedeConsultarResumen(
+            presupuesto, usuario))
         {
             return Forbid();
         }
 
-        if (!presupuesto.TieneDatosConfirmados)
+        // RNF-19: no se puede saltar la confirmación escribiendo la dirección a mano.
+        DatosConfirmadosViewModel? datosConfirmados =
+            DatosConfirmadosViewModel.Crear(presupuesto);
+
+        if (datosConfirmados == null)
         {
             TempData["MensajeAdvertencia"] =
-                "Primero tenés que confirmar los datos del presupuesto.";
+                "Para pasar a Documentos primero tenés que confirmar los datos del presupuesto.";
 
             return RedirectToAction(nameof(Resumen), new { id });
         }
 
-        if (presupuesto.ConfirmacionDesactualizada)
+        bool puedeEditar =
+            PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
+
+        bool tieneCambiosPendientes = false;
+
+        if (puedeEditar)
         {
+            string? mensajePerdidaOConflicto =
+                await ObtenerAvisoDeCambiosPendientesAsync(
+                    presupuesto.Id,
+                    usuario.Id,
+                    esperabaCambiosPendientes,
+                    cancellationToken);
+
+            if (mensajePerdidaOConflicto != null)
+            {
+                TempData["MensajeError"] = mensajePerdidaOConflicto;
+
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            (_, BorradorPresupuestoDto? borradorPendiente) =
+                await ObtenerFilasActualesAsync(
+                    presupuesto.Id,
+                    usuario.Id,
+                    puedeEditar,
+                    cancellationToken);
+
+            tieneCambiosPendientes = borradorPendiente != null;
+        }
+
+        return View(new DocumentosPresupuestoViewModel
+        {
+            PresupuestoId = presupuesto.Id,
+            Informacion = await ObtenerInformacionGeneralAsync(
+                presupuesto.Id, cancellationToken),
+            DatosConfirmados = datosConfirmados,
+            PuedeEditar = puedeEditar,
+            TieneCambiosPendientes = tieneCambiosPendientes,
+
+            // Enviamos únicamente el nombre visible del PDF.
+            // La referencia privada permanece en el servidor.
+            NombrePdfComercial = presupuesto.NombrePdfComercial
+        });
+    }
+
+
+    // S4-T13 y S4-T14 (US-016, RF-44): recibimos la propuesta comercial,
+    // comprobamos los permisos y el formato del archivo, lo guardamos
+    // en el almacenamiento privado y lo asociamos al presupuesto.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> ValidarPdf(
+        int id,
+        IFormFile? archivoPdf,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            // Abrimos el contenido del archivo y lo cerramos
+            // automáticamente al finalizar la operación.
+            using Stream? contenido = archivoPdf?.OpenReadStream();
+
+            // No alcanza con ocultar el formulario.
+            // El caso de uso comprueba los permisos y las validaciones
+            // del archivo en el servidor antes de guardarlo.
+            ResultadoGuardarPdfComercial resultado =
+                await _guardarPdfComercial.EjecutarAsync(
+                    id,
+                    usuario,
+                    archivoPdf?.FileName,
+                    contenido,
+                    cancellationToken);
+
+            if (resultado.Estado ==
+                EstadoGuardarPdfComercial.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado ==
+                EstadoGuardarPdfComercial.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            if (resultado.Estado ==
+                EstadoGuardarPdfComercial.SinDatosConfirmados)
+            {
+                TempData["MensajeAdvertencia"] = resultado.MensajeError;
+
+                return RedirectToAction(nameof(Resumen), new { id });
+            }
+
+            // Solo mostramos un mensaje de éxito cuando el PDF
+            // quedó almacenado y asociado correctamente.
+            if (resultado.Estado == EstadoGuardarPdfComercial.Guardado)
+            {
+                TempData["MensajeExito"] =
+                    "La propuesta comercial se guardó correctamente.";
+
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            // Si el archivo se guardó pero no pudimos confirmar su asociación,
+            // registramos la referencia privada para su revisión técnica.
+            // No mostramos esta información al usuario.
+            if (resultado.Estado ==
+                EstadoGuardarPdfComercial.AsociacionNoCompletada)
+            {
+                LogLevel nivel = LogLevel.Warning;
+
+                if (resultado.TipoErrorAsociacion != null)
+                {
+                    nivel = LogLevel.Error;
+                }
+
+                _logger.Log(
+                    nivel,
+                    "No se pudo confirmar la asociación del PDF comercial del presupuesto {PresupuestoId}. Referencia: {Referencia}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    resultado.ReferenciaAsociacionNoConfirmada,
+                    resultado.TipoErrorAsociacion ?? "CondicionesModificadas",
+                    HttpContext.TraceIdentifier);
+
+                // Si la solicitud fue cancelada, respetamos la cancelación
+                // después de registrar la referencia para su revisión.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            TempData["MensajeError"] = resultado.MensajeError;
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: registramos solamente el tipo de error,
+            // sin exponer el contenido del archivo ni datos sensibles.
+            _logger.LogError(
+                "No se pudo guardar el PDF comercial del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
             TempData["MensajeError"] =
-                "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.";
+                "No se pudo guardar la propuesta comercial. Intentá nuevamente.";
 
             return RedirectToAction(nameof(Documentos), new { id });
         }
-
-        if (archivoPdf == null)
-        {
-            TempData["MensajeError"] = "Seleccioná un archivo PDF.";
-
-            return RedirectToAction(nameof(Documentos), new { id });
-        }
-
-        using Stream contenido = archivoPdf.OpenReadStream();
-
-        string? error = ValidadorPdfPresupuesto.ObtenerError(
-            archivoPdf.FileName, contenido);
-
-        if (error != null)
-        {
-            TempData["MensajeError"] = error;
-
-            return RedirectToAction(nameof(Documentos), new { id });
-        }
-
-        // Si pasó las validaciones básicas, comprobamos
-        // que el documento tenga una estructura PDF interpretable.
-        error = ValidadorEstructuraPdf.ObtenerError(contenido);
-
-        if (error != null)
-        {
-            TempData["MensajeError"] = error;
-
-            return RedirectToAction(nameof(Documentos), new { id });
-        }
-
-        // El almacenamiento privado se implementará en S4-T14.
-        // Por ahora comprobamos el archivo sin almacenarlo.
-        TempData["MensajeAdvertencia"] =
-            "El archivo superó las comprobaciones de formato PDF, pero todavía no fue almacenado.";
-
-        return RedirectToAction(nameof(Documentos), new { id });
     }
 
 

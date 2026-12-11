@@ -1,5 +1,4 @@
-﻿
-using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+﻿using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -37,6 +36,18 @@ public class RegistrarPresupuestoTests
             PresupuestoGuardado = presupuesto;
 
             return Task.CompletedTask;
+        }
+
+        // S4-T14: este repositorio falso solo prueba el alta
+        // de presupuestos, no el almacenamiento de documentos.
+        public Task<bool> AsociarPdfComercialSiPuedeEditarAsync(
+            Presupuesto presupuesto,
+            Usuario usuario,
+            string referencia,
+            string nombreArchivo,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
         }
     }
 

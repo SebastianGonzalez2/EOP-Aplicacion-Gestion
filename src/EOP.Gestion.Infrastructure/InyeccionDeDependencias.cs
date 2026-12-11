@@ -135,6 +135,9 @@ public static class InyeccionDeDependencias
             return new ServicioAlmacenamientoBlob(contenedor, logger);
         });
 
+        // S4-T14: validación de la estructura interna de los PDF comerciales.
+        services.AddScoped<IValidadorEstructuraPdf, ServicioValidacionEstructuraPdf>();
+
         AgregarServicioCotizaciones(services);
 
         return services;

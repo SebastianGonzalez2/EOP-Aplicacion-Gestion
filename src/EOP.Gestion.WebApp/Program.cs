@@ -19,7 +19,7 @@ using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
 
 using EOP.Gestion.Infrastructure.Consultas.Usuarios;
 using EOP.Gestion.WebApp.Servicios;
-
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -74,6 +74,17 @@ builder.Services.AddScoped<ConfirmarDatosPresupuesto>();
 
 // S4-T10 (US-014): generación del Excel del presupuesto, en memoria y solo con datos confirmados.
 builder.Services.AddScoped<GenerarExcelPresupuesto>();
+
+// S4-T14 (US-016): obtenemos el servicio de almacenamiento
+// solamente cuando necesitamos guardar un archivo.
+builder.Services.AddScoped<Func<IServicioAlmacenamiento>>(proveedor =>
+{
+    return () => proveedor.GetRequiredService<IServicioAlmacenamiento>();
+});
+
+// Caso de uso encargado de guardar el PDF comercial
+// en Azure Blob Storage y asociarlo al presupuesto.
+builder.Services.AddScoped<GuardarPdfComercialPresupuesto>();
 
 // S3-T15 (US-003, US-042): descarte voluntario y gestión de los cambios sin guardar al cerrar sesión.
 builder.Services.AddScoped<DescartarCambiosPresupuesto>();

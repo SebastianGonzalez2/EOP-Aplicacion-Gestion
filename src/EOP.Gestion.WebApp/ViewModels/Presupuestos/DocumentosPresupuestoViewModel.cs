@@ -38,7 +38,8 @@ public class DatosConfirmadosViewModel
 }
 
 // S3-T23: sección Documentos del presupuesto. Muestra los valores confirmados y permite generar la
-// planilla Excel (S4-T11, US-014). La propuesta en PDF llega en su propia tarea (US-016).
+// planilla Excel (S4-T11, US-014).
+// S4-T14 (US-016): también permite cargar y mostrar la propuesta comercial almacenada.
 public class DocumentosPresupuestoViewModel
 {
     public int PresupuestoId { get; init; }
@@ -52,6 +53,15 @@ public class DocumentosPresupuestoViewModel
     // Es true si el usuario tiene cambios sin guardar, que no forman parte de lo confirmado.
     public bool TieneCambiosPendientes { get; init; }
 
+    // S4-T14: mostramos el nombre comercial del PDF asociado,
+    // sin exponer la referencia privada de Azure Blob Storage.
+    public string? NombrePdfComercial { get; init; }
+
+    public bool TienePdfComercial
+    {
+        get { return !string.IsNullOrWhiteSpace(NombrePdfComercial); }
+    }
+
     // S4-T11: a esta pantalla solo se llega con datos confirmados, así que para ofrecer el Excel
     // falta mirar que la confirmación no haya quedado vieja. El servidor lo vuelve a comprobar.
     public bool PuedeGenerarExcel
@@ -61,12 +71,16 @@ public class DocumentosPresupuestoViewModel
 
     // S4-T13: solo ofrecemos la carga del PDF cuando el usuario
     // puede editar el presupuesto y la confirmación está actualizada.
-    // El Controller también comprueba estas condiciones.
+    // S4-T14: permitimos solamente la primera asociación del documento.
+    // La sustitución se implementará en S4-T15.
+    // El servidor también comprueba estas condiciones.
     public bool PuedeCargarPdf
     {
         get
         {
-            return PuedeEditar && !DatosConfirmados.Desactualizada;
+            return PuedeEditar
+                && !DatosConfirmados.Desactualizada
+                && !TienePdfComercial;
         }
     }
 }

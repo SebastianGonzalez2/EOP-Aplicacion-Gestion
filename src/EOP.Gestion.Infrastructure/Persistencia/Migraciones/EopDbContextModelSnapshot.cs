@@ -302,6 +302,10 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("NombrePdfComercial")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<string>("NombreProyecto")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -312,6 +316,10 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
 
                     b.Property<int>("PlazoVigenciaDias")
                         .HasColumnType("int");
+
+                    b.Property<string>("ReferenciaPdfComercial")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
 
                     b.Property<int>("ResponsableId")
                         .HasColumnType("int");
@@ -354,6 +362,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                             t.HasCheckConstraint("CK_Presupuestos_EstadoValido", "[Estado] IN (1, 2, 3, 4, 5, 6, 7, 8)");
 
                             t.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
+
+                            t.HasCheckConstraint("CK_Presupuestos_PdfComercialCompleto", "([ReferenciaPdfComercial] IS NULL AND [NombrePdfComercial] IS NULL) OR ([ReferenciaPdfComercial] IS NOT NULL AND [NombrePdfComercial] IS NOT NULL AND TRIM([ReferenciaPdfComercial]) <> '' AND TRIM([NombrePdfComercial]) <> '')");
 
                             t.HasCheckConstraint("CK_Presupuestos_PlazoVigenciaPositivo", "[PlazoVigenciaDias] > 0");
                         });

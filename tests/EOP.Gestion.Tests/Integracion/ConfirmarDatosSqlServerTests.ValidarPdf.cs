@@ -1,34 +1,68 @@
 ﻿using System.Net;
 using System.Text;
+using System.Text.Json;
+using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.DTOs.Almacenamiento;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
+using EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
+using EOP.Gestion.Infrastructure.Persistencia;
 using EOP.Gestion.Tests.Compartido;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EOP.Gestion.Tests.Integracion;
 
 public partial class ConfirmarDatosSqlServerTests
 {
+    private readonly AlmacenamientoPdfDePrueba _almacenamientoPdf = new();
+
+    // S4-T14: utilizamos SQL Server real de prueba,
+    // pero sustituimos Azure por un almacenamiento controlado.
+    private FabricaConEntraSimulado CrearFabricaPdf()
+    {
+        return new FabricaConEntraSimulado(
+            _cadenaConexion,
+            servicios =>
+            {
+                servicios.AddHttpClient<ClienteDatosUruguay>()
+                    .ConfigurePrimaryHttpMessageHandler(() => _datosUruguay);
+
+                servicios.RemoveAll<IServicioAlmacenamiento>();
+
+                servicios.AddSingleton<IServicioAlmacenamiento>(
+                    _almacenamientoPdf);
+            });
+    }
+
     [FactConSqlServer]
-    public async Task ValidarPdf_OperadorResponsable_PuedeValidar()
+    public async Task ValidarPdf_OperadorResponsable_GuardaYAsocia()
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var navegador = await IniciarSesionAsync(
             fabrica, RolUsuario.Operador, esResponsable: true);
 
         await ConfirmarDesdeElResumenAsync(navegador);
 
-        string antes = await FotoDelPresupuestoAsync();
+        Presupuesto antes = await LeerPresupuestoAsync(_presupuestoId);
+
+        string conceptosAntes = await FotoDeLosConceptosAsync();
+        string catalogoAntes = await FotoDelCatalogoAsync();
 
         string pagina = await LeerPaginaAsync(
             navegador, RutaDocumentos(_presupuestoId));
 
         Assert.Contains("id=\"formulario-pdf\"", pagina);
 
+        byte[] pdf = PdfDePrueba.Crear();
+
         using var respuesta = await EnviarPdfAsync(
-            navegador, "Propuesta.pdf", PdfDePrueba.Crear());
+            navegador, "Propuesta.pdf", pdf);
 
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
 
@@ -36,10 +70,41 @@ public partial class ConfirmarDatosSqlServerTests
             navegador, respuesta.Headers.Location!.ToString());
 
         Assert.Contains(
-            "El archivo superó las comprobaciones de formato PDF",
+            "La propuesta comercial se guardó correctamente.",
             pagina);
 
-        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+        Presupuesto guardado =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.True(guardado.TienePdfComercial);
+
+        Assert.Equal(
+            _almacenamientoPdf.Referencia,
+            guardado.ReferenciaPdfComercial);
+
+        Assert.Equal(
+            "Pres. 20261130 - Proyecto Confirmación.pdf",
+            guardado.NombrePdfComercial);
+
+        // Comprobamos que el almacenamiento recibió exactamente
+        // los mismos bytes que envió el usuario.
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Equal(pdf, _almacenamientoPdf.ContenidoGuardado);
+        Assert.Equal("application/pdf", _almacenamientoPdf.TipoContenido);
+        Assert.Equal("propuestas-comerciales", _almacenamientoPdf.Carpeta);
+
+        // El documento aparece en la pantalla, pero no su referencia privada.
+        Assert.Contains(guardado.NombrePdfComercial!, pagina);
+        Assert.DoesNotContain(_almacenamientoPdf.Referencia, pagina);
+        Assert.DoesNotContain("id=\"formulario-pdf\"", pagina);
+
+        // El almacenamiento no modifica los datos técnicos ni económicos.
+        Assert.Equal(
+            FotoSinPdfComercial(antes),
+            FotoSinPdfComercial(guardado));
+
+        Assert.Equal(conceptosAntes, await FotoDeLosConceptosAsync());
+        Assert.Equal(catalogoAntes, await FotoDelCatalogoAsync());
     }
 
     [FactConSqlServer]
@@ -47,7 +112,7 @@ public partial class ConfirmarDatosSqlServerTests
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var navegador = await IniciarSesionAsync(
             fabrica, RolUsuario.Supervisor);
@@ -68,6 +133,8 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Contains(
             "El archivo seleccionado no tiene un formato PDF válido.",
             pagina);
+
+        await ComprobarQueNoSeGuardoPdfAsync();
     }
 
     [FactConSqlServer]
@@ -75,7 +142,7 @@ public partial class ConfirmarDatosSqlServerTests
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var supervisor = await IniciarSesionAsync(
             fabrica, RolUsuario.Supervisor);
@@ -93,6 +160,8 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Contains(
             "/Cuenta/AccesoDenegado",
             respuesta.Headers.Location!.ToString());
+
+        await ComprobarQueNoSeGuardoPdfAsync();
     }
 
     [FactConSqlServer]
@@ -100,7 +169,7 @@ public partial class ConfirmarDatosSqlServerTests
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var navegador = await IniciarSesionAsync(
             fabrica, RolUsuario.Administrador);
@@ -122,12 +191,14 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Contains(
             "/Cuenta/AccesoDenegado",
             respuesta.Headers.Location!.ToString());
+
+        await ComprobarQueNoSeGuardoPdfAsync();
     }
 
     [FactConSqlServer]
     public async Task ValidarPdf_SinConfirmacion_NoPermiteValidar()
     {
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var navegador = await IniciarSesionAsync(
             fabrica, RolUsuario.Supervisor);
@@ -140,6 +211,8 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Equal(
             RutaResumen(_presupuestoId),
             respuesta.Headers.Location!.ToString());
+
+        await ComprobarQueNoSeGuardoPdfAsync();
     }
 
     [FactConSqlServer]
@@ -147,7 +220,7 @@ public partial class ConfirmarDatosSqlServerTests
     {
         PublicarCotizacion();
 
-        await using var fabrica = CrearFabrica();
+        await using var fabrica = CrearFabricaPdf();
 
         var navegador = await IniciarSesionAsync(
             fabrica, RolUsuario.Operador, esResponsable: true);
@@ -174,6 +247,239 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.Contains(
             "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.",
             pagina);
+
+        await ComprobarQueNoSeGuardoPdfAsync();
+    }
+
+    // S4-T14: si Azure no está disponible, no debemos
+    // guardar una referencia a un documento inexistente.
+    [FactConSqlServer]
+    public async Task ValidarPdf_AlmacenamientoNoDisponible_NoAsocia()
+    {
+        PublicarCotizacion();
+
+        _almacenamientoPdf.DebeFallar = true;
+
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarSesionAsync(
+            fabrica, RolUsuario.Supervisor);
+
+        await ConfirmarDesdeElResumenAsync(navegador);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        using var respuesta = await EnviarPdfAsync(
+            navegador, "Propuesta.pdf", PdfDePrueba.Crear());
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, respuesta.Headers.Location!.ToString());
+
+        Assert.Contains(
+            "No se pudo guardar el PDF.",
+            pagina);
+
+        Assert.Contains("id=\"formulario-pdf\"", pagina);
+
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Null(_almacenamientoPdf.ContenidoGuardado);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.Null(presupuesto.ReferenciaPdfComercial);
+        Assert.Null(presupuesto.NombrePdfComercial);
+
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    // S4-T15 se encargará de la sustitución.
+    // Por ahora no permitimos una segunda carga.
+    [FactConSqlServer]
+    public async Task ValidarPdf_YaExisteDocumento_NoLoSobrescribe()
+    {
+        PublicarCotizacion();
+
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarSesionAsync(
+            fabrica, RolUsuario.Administrador);
+
+        await ConfirmarDesdeElResumenAsync(navegador);
+
+        byte[] pdf = PdfDePrueba.Crear();
+
+        using var primeraRespuesta = await EnviarPdfAsync(
+            navegador, "PrimeraPropuesta.pdf", pdf);
+
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            primeraRespuesta.StatusCode);
+
+        Presupuesto primero =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.True(primero.TienePdfComercial);
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        // Aunque el formulario ya no aparezca,
+        // simulamos un segundo POST directo al servidor.
+        using var segundaRespuesta = await EnviarPdfAsync(
+            navegador, "SegundaPropuesta.pdf", PdfDePrueba.Crear());
+
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            segundaRespuesta.StatusCode);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, segundaRespuesta.Headers.Location!.ToString());
+
+        Assert.Contains(
+            "El presupuesto ya tiene una propuesta comercial asociada.",
+            pagina);
+
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.Equal(pdf, _almacenamientoPdf.ContenidoGuardado);
+
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    // Si Azure completa la subida pero SQL Server falla,
+    // el presupuesto no debe quedar asociado parcialmente.
+    [FactConSqlServer]
+    public async Task ValidarPdf_FallaSqlServer_NoAsocia()
+    {
+        PublicarCotizacion();
+
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarSesionAsync(
+            fabrica, RolUsuario.Supervisor);
+
+        await ConfirmarDesdeElResumenAsync(navegador);
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            await contexto.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Presupuestos ADD CONSTRAINT " +
+                "CK_Prueba_SinPdf CHECK (ReferenciaPdfComercial IS NULL)");
+        }
+
+        string antes = await FotoDelPresupuestoAsync();
+
+        using var respuesta = await EnviarPdfAsync(
+            navegador, "Propuesta.pdf", PdfDePrueba.Crear());
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, respuesta.Headers.Location!.ToString());
+
+        Assert.Contains(
+            "No se pudo guardar la propuesta comercial.",
+            pagina);
+
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+        Assert.NotNull(_almacenamientoPdf.ContenidoGuardado);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.Null(presupuesto.ReferenciaPdfComercial);
+        Assert.Null(presupuesto.NombrePdfComercial);
+
+        Assert.Equal(antes, await FotoDelPresupuestoAsync());
+    }
+
+    // Simulamos que el presupuesto cambia mientras
+    // el archivo está siendo guardado en Azure.
+    [FactConSqlServer]
+    public async Task ValidarPdf_CambiaConfirmacionDuranteSubida_NoAsocia()
+    {
+        PublicarCotizacion();
+
+        await using var fabrica = CrearFabricaPdf();
+
+        var navegador = await IniciarSesionAsync(
+            fabrica, RolUsuario.Supervisor);
+
+        await ConfirmarDesdeElResumenAsync(navegador);
+
+        _almacenamientoPdf.DespuesDeGuardar = async () =>
+        {
+            using EopDbContext contexto = CrearContexto();
+
+            Presupuesto presupuesto =
+                await contexto.Presupuestos.SingleAsync(
+                    p => p.Id == _presupuestoId);
+
+            presupuesto.MarcarConfirmacionDesactualizada();
+
+            await contexto.SaveChangesAsync();
+        };
+
+        using var respuesta = await EnviarPdfAsync(
+            navegador, "Propuesta.pdf", PdfDePrueba.Crear());
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+        string pagina = await LeerPaginaAsync(
+            navegador, respuesta.Headers.Location!.ToString());
+
+        Assert.Contains(
+            "No se pudo asociar el PDF porque cambiaron las condiciones",
+            pagina);
+
+        Presupuesto guardado =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.True(guardado.ConfirmacionDesactualizada);
+        Assert.Null(guardado.ReferenciaPdfComercial);
+        Assert.Null(guardado.NombrePdfComercial);
+
+        Assert.Equal(1, _almacenamientoPdf.CantidadIntentos);
+    }
+
+    // Comprobamos que una solicitud rechazada
+    // no haya llegado al servicio de almacenamiento.
+    private async Task ComprobarQueNoSeGuardoPdfAsync()
+    {
+        Assert.Equal(0, _almacenamientoPdf.CantidadIntentos);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync(_presupuestoId);
+
+        Assert.False(presupuesto.TienePdfComercial);
+        Assert.Null(presupuesto.ReferenciaPdfComercial);
+        Assert.Null(presupuesto.NombrePdfComercial);
+    }
+
+    // Comparamos los datos del presupuesto antes y después,
+    // excluyendo las propiedades del PDF que deben cambiar.
+    private static string FotoSinPdfComercial(Presupuesto presupuesto)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            presupuesto.Id,
+            presupuesto.Codigo,
+            presupuesto.NumeroCorrelativo,
+            presupuesto.NombreProyecto,
+            presupuesto.ClienteId,
+            presupuesto.TipoProyectoId,
+            presupuesto.PlazoVigenciaDias,
+            presupuesto.ResponsableId,
+            presupuesto.Estado,
+            presupuesto.FechaCreacion,
+            presupuesto.TotalUYUConfirmado,
+            presupuesto.TotalUSDConfirmado,
+            presupuesto.CotizacionConfirmada,
+            presupuesto.FechaCotizacionConfirmada,
+            presupuesto.FechaConfirmacion,
+            presupuesto.ConfirmacionDesactualizada
+        });
     }
 
     private async Task<HttpResponseMessage> EnviarPdfAsync(
@@ -181,7 +487,8 @@ public partial class ConfirmarDatosSqlServerTests
         string nombreArchivo,
         byte[] bytes)
     {
-        string token = await navegador.ObtenerTokenAntifalsificacionAsync();
+        string token =
+            await navegador.ObtenerTokenAntifalsificacionAsync();
 
         using var formulario = new MultipartFormDataContent();
 
@@ -204,5 +511,64 @@ public partial class ConfirmarDatosSqlServerTests
         solicitud.Content = formulario;
 
         return await navegador.EnviarAsync(solicitud);
+    }
+
+    // Este servicio simula Azure Blob Storage.
+    // Nos permite comprobar qué archivo se intentó guardar
+    // y simular errores sin depender de una conexión externa.
+    private sealed class AlmacenamientoPdfDePrueba
+        : IServicioAlmacenamiento
+    {
+        public string Referencia { get; } =
+            "propuestas-comerciales/0123456789abcdef0123456789abcdef.pdf";
+
+        public int CantidadIntentos { get; private set; }
+
+        public byte[]? ContenidoGuardado { get; private set; }
+
+        public string? TipoContenido { get; private set; }
+
+        public string? Carpeta { get; private set; }
+
+        public bool DebeFallar { get; set; }
+
+        public Func<Task>? DespuesDeGuardar { get; set; }
+
+        public async Task<string> GuardarAsync(
+            ArchivoParaGuardar archivo,
+            CancellationToken cancellationToken = default)
+        {
+            CantidadIntentos++;
+
+            if (DebeFallar)
+            {
+                throw new AlmacenamientoNoDisponibleException(
+                    "Error simulado de almacenamiento.",
+                    null);
+            }
+
+            using var memoria = new MemoryStream();
+
+            await archivo.Contenido.CopyToAsync(
+                memoria, cancellationToken);
+
+            ContenidoGuardado = memoria.ToArray();
+            TipoContenido = archivo.TipoContenido;
+            Carpeta = archivo.Carpeta;
+
+            if (DespuesDeGuardar != null)
+            {
+                await DespuesDeGuardar();
+            }
+
+            return Referencia;
+        }
+
+        public Task<ArchivoDescargado?> ObtenerAsync(
+            string referencia,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

@@ -309,5 +309,17 @@ public sealed class NavegacionPresupuestosTests : IDisposable
             contexto.Presupuestos.Add(presupuesto);
             await contexto.SaveChangesAsync(cancellationToken);
         }
+
+        // S4-T14: este repositorio se utiliza para las pruebas
+        // de navegación y alta, no para almacenar documentos.
+        public Task<bool> AsociarPdfComercialSiPuedeEditarAsync(
+            Presupuesto presupuesto,
+            Usuario usuario,
+            string referencia,
+            string nombreArchivo,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException();
+        }
     }
 }
