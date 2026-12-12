@@ -294,3 +294,78 @@ Los RNF no establecen dónde ni cómo se presentan estos avisos, y el cambio no 
 - [x] Implementar los toast y probarlos en escritorio y celular (RNF-014): `AvisosFlotantesNavegadorTests`, a 1366 y 375 px.
 - [ ] Revisar e integrar mediante Pull Request.
 - [ ] Incorporar la decisión y una captura al documentar el Sprint 4.
+
+## 7. Decisiones de la revisión del flujo comercial y documental — S4-T29
+
+**Fecha:** 12/12/2026.  
+**Tarea:** S4-T29 [ANA] — Revisar flujo comercial y documental ([Trello](https://trello.com/c/UmI6UPAA)). Revisión completa en [revision-flujo-comercial-documental.md](../../arquitectura/revision-flujo-comercial-documental.md).  
+**Tareas relacionadas:** S4-T15 (PR #158), S4-T17, S4-T18, S4-T19, S4-T22, S4-T24, S4-T33 y US-020 (Sprint 7).  
+**Clasificación:** una modificación de requerimientos existentes (7.2), una precisión de requerimientos existentes (7.4), una decisión de diseño (7.1) y una decisión de planificación (7.3). No se crean nuevos RF, RNF ni US.  
+**Estado:** decisiones acordadas por el integrante del equipo el 12/12/2026. Copias Markdown de RF-34, RF-35, RF-44, US-016, US-018 y US-019 actualizadas en la rama `docs/S4-T29-revision-flujo-comercial`; actualización del Word pendiente (instrucciones en [prompt-gpt-word-s4-t29.md](./prompt-gpt-word-s4-t29.md)). Implementación y pruebas pendientes de las tareas correspondientes.
+
+### 7.1. Fecha de carga del PDF comercial (decisión de diseño)
+
+RF-34 y US-018 exigen que la fecha del envío externo no sea anterior a la carga del PDF final vigente. El MER del anteproyecto incluye la fecha de carga del PDF en Presupuesto, pero lo implementado hasta S4-T15 solo guarda la referencia, el nombre y la marca de desactualizado.
+
+Se decide agregar la fecha de carga en S4-T15 (PR #158), antes de integrarla, para que todo PDF tenga su fecha desde el inicio y no haga falta una migración posterior con valores vacíos. Se guarda en UTC, se actualiza al sustituir el PDF y se compara en hora de Uruguay. No cambian el Word ni las copias Markdown: los requerimientos y el MER ya la contemplan.
+
+### 7.2. La Solicitud de modificación deja desactualizado el PDF (modificación de requerimientos)
+
+**Comportamiento previsto originalmente.** RF-44 y US-016 establecían que el PDF vigente queda desactualizado al guardar modificaciones técnicas o económicas, o al reconfirmar con valores económicos distintos. RF-32 pedía que un presupuesto en Solicitud de modificación del cliente dispusiera nuevamente de un PDF actualizado antes de volver a revisión interna, y RF-35 y US-019 pedían repetir el resumen, la confirmación, la carga del PDF, la revisión y el envío.
+
+**Motivo.** Si después de la solicitud no se guardaba ningún cambio en el sistema (por ejemplo, porque el cliente pidió cambios que solo afectan la redacción de la propuesta), el PDF rechazado por el cliente seguía vigente y podía volver a revisión sin cargar uno nuevo, en contra de RF-32 y RF-35.
+
+**Regla acordada.**
+
+- Al registrar la Solicitud de modificación del cliente, el PDF vigente, si existe, queda desactualizado: se conserva, pero hay que cargar uno actualizado antes de volver a Para revisión interna.
+- La confirmación económica se repite solo si se guardaron modificaciones económicas después de la última confirmación. Si no se guardaron, la confirmación existente sigue vigente y alcanza con cargar el PDF actualizado. El transcurso del tiempo no invalida los valores confirmados (RF-44).
+- No cambian los estados, los permisos, la sustitución del PDF ni las demás causas de desactualización.
+
+**Artefactos afectados.**
+
+| Artefacto | Cambio |
+|---|---|
+| RF-035 | El PDF vigente queda desactualizado al registrar la solicitud; la confirmación se repite solo si hubo modificaciones económicas. |
+| RF-044 | Nueva causa de desactualización: registrar una Solicitud de modificación del cliente. |
+| US-016 | Regla y dos escenarios nuevos; RF-35 en requisitos relacionados. |
+| US-019 | Reglas, escenario «modificación» y escenario «reenviar después de modificar» ajustados; un escenario nuevo; RF-44 en requisitos relacionados. |
+
+RF-032 y US-017 no cambian: la decisión hace cumplir lo que ya establecían. La implementación corresponde a S4-T22, reutilizando `Presupuesto.MarcarPdfComercialDesactualizado` de S4-T15.
+
+### 7.3. Vencimiento en el Sprint 4 (decisión de planificación)
+
+S4-T18 calcula la fecha de vencimiento al registrar el envío y S4-T24 controla los presupuestos vencidos, pero la reapertura y la comprobación al listar o consultar pertenecen a US-020 (Sprint 7).
+
+Se decide que S4-T24 compruebe el vencimiento al intentar registrar una respuesta del cliente: si la fecha actual es igual o posterior a la de vencimiento, marca el presupuesto como Vencido y no permite la respuesta (RF-35 y RF-36). Hasta el Sprint 7 un presupuesto vencido no puede reabrirse; la limitación se acepta de forma deliberada y temporal.
+
+No cambian los RF ni las US: RF-36 ya establece la comprobación al operar. Se registra para documentar el sprint y se agrega a la descripción de S4-T24 en Trello. La regla que decide si un presupuesto está vencido debe quedar como servicio de dominio reutilizable por US-020. S4-T18 debe resolver además el tope técnico del plazo de vigencia, pendiente desde S2-T30 (DT-11, aspectos sin definir, punto 2).
+
+### 7.4. Mensaje precargado de WhatsApp (precisión de requerimientos)
+
+RF-34 y US-018 mencionaban un «mensaje precargado» sin definir su texto. Se acuerda como texto predeterminado:
+
+> Hola, te enviamos la propuesta comercial del proyecto [Nombre del proyecto]. Quedamos a disposición.
+
+[Nombre del proyecto] se reemplaza por el nombre registrado en el presupuesto. El usuario puede modificar o borrar el mensaje en WhatsApp antes de enviarlo, por lo que no requiere validación de EOP. No incluye enlaces al PDF ni a otros documentos, que se conservan privados (RNF-5). Se precisan RF-034 y US-018. La implementación corresponde a S4-T17.
+
+### 7.5. Pruebas a verificar en las tareas correspondientes
+
+- Cargar y sustituir el PDF registra la fecha de la última carga (S4-T15).
+- Fecha de envío anterior a la carga del PDF vigente: se rechaza el registro (S4-T19).
+- Registrar Solicitud de modificación con PDF vigente: el PDF queda desactualizado y no se puede volver a revisión interna hasta cargar uno nuevo (S4-T22).
+- Solicitud de modificación sin modificaciones económicas: se carga el PDF actualizado sin reconfirmar y se puede volver a revisión interna (S4-T22 y S4-T16).
+- Solicitud de modificación con modificaciones económicas: se exige reconfirmar y cargar un PDF actualizado (S4-T22).
+- Responder un presupuesto Enviado cuya fecha de vencimiento es igual o anterior a hoy: se marca Vencido y se rechaza la respuesta (S4-T24).
+- Abrir WhatsApp: el mensaje contiene el nombre del proyecto y ningún enlace (S4-T17).
+
+### 7.6. Seguimiento
+
+- [x] Registrar el hallazgo, las decisiones y los artefactos afectados.
+- [x] Actualizar las copias Markdown de RF-034, RF-035, RF-044, US-016, US-018 y US-019 en la rama `docs/S4-T29-revision-flujo-comercial`.
+- [x] Preparar las instrucciones para actualizar el Word.
+- [ ] Actualizar el Word, contrastarlo con las copias Markdown y ajustar diferencias.
+- [ ] Revisar e integrar la PR documental conforme al proceso de gestión de cambios.
+- [ ] Agregar la fecha de carga del PDF en la rama de S4-T15 (PR #158) y llevarla a la rama de S4-T16 (PR #159).
+- [ ] Actualizar en Trello las descripciones de S4-T15, S4-T22 y S4-T24.
+- [ ] Implementar y probar las decisiones en sus tareas, sin adelantar funcionalidades.
+- [ ] Incorporar las decisiones y sus evidencias al documentar el Sprint 4.
