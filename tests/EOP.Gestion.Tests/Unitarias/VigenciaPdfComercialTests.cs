@@ -8,6 +8,8 @@ public class VigenciaPdfComercialTests
 {
     private static readonly DateTime Confirmacion = new(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc);
     private static readonly DateOnly Publicacion = new(2026, 11, 30);
+    private static readonly DateTime PrimeraCarga = new(2026, 12, 1, 15, 30, 0, DateTimeKind.Utc);
+    private static readonly DateTime SegundaCarga = new(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
 
     private static Presupuesto CrearConfirmado()
     {
@@ -19,7 +21,7 @@ public class VigenciaPdfComercialTests
     private static Presupuesto CrearConPdf()
     {
         Presupuesto presupuesto = CrearConfirmado();
-        presupuesto.AsociarPdfComercial("propuestas-comerciales/uno.pdf", "Pres. 20261130 - Proyecto.pdf");
+        presupuesto.AsociarPdfComercial("propuestas-comerciales/uno.pdf", "Pres. 20261130 - Proyecto.pdf", PrimeraCarga);
         return presupuesto;
     }
 
@@ -42,6 +44,15 @@ public class VigenciaPdfComercialTests
 
         Assert.True(presupuesto.PdfComercialVigente);
         Assert.False(presupuesto.PdfComercialDesactualizado);
+        Assert.Equal(PrimeraCarga, presupuesto.FechaCargaPdfComercial);
+    }
+
+    [Fact]
+    public void SinPdf_NoHayFechaDeCarga()
+    {
+        Presupuesto presupuesto = CrearConfirmado();
+
+        Assert.Null(presupuesto.FechaCargaPdfComercial);
     }
 
     [Fact]
@@ -63,10 +74,12 @@ public class VigenciaPdfComercialTests
         Presupuesto presupuesto = CrearConPdf();
         presupuesto.MarcarPdfComercialDesactualizado();
 
-        presupuesto.AsociarPdfComercial("propuestas-comerciales/dos.pdf", "Pres. 20261130 - Proyecto.pdf");
+        presupuesto.AsociarPdfComercial("propuestas-comerciales/dos.pdf", "Pres. 20261130 - Proyecto.pdf", SegundaCarga);
 
         Assert.Equal("propuestas-comerciales/dos.pdf", presupuesto.ReferenciaPdfComercial);
         Assert.True(presupuesto.PdfComercialVigente);
+        // La fecha de carga pasa a ser la del PDF nuevo (RF-34).
+        Assert.Equal(SegundaCarga, presupuesto.FechaCargaPdfComercial);
     }
 
     [Fact]

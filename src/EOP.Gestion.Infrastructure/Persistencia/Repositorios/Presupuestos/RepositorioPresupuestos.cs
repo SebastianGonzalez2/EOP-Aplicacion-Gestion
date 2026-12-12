@@ -47,6 +47,7 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             Usuario usuario,
             string referencia,
             string nombreArchivo,
+            DateTime fechaCargaUtc,
             CancellationToken cancellationToken = default)
         {
             await using var transaccion =
@@ -105,7 +106,7 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             // S4-T15: si ya había un PDF, este lo sustituye y vuelve a estar vigente.
             // Si el UPDATE falla, la transacción se deshace y queda el PDF anterior.
             presupuestoActual.AsociarPdfComercial(
-                referencia, nombreArchivo);
+                referencia, nombreArchivo, fechaCargaUtc);
 
             // Actualizamos únicamente las propiedades del PDF.
             // No queremos modificar los totales, la cotización
@@ -122,7 +123,10 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
                             presupuestoActual.NombrePdfComercial)
                         .SetProperty(
                             actual => actual.PdfComercialDesactualizado,
-                            presupuestoActual.PdfComercialDesactualizado),
+                            presupuestoActual.PdfComercialDesactualizado)
+                        .SetProperty(
+                            actual => actual.FechaCargaPdfComercial,
+                            presupuestoActual.FechaCargaPdfComercial),
                     cancellationToken);
 
             if (filasActualizadas != 1)

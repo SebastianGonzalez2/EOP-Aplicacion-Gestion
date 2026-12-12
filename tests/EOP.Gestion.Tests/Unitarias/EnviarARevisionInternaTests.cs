@@ -27,7 +27,7 @@ public class EnviarARevisionInternaTests
         };
 
         presupuesto.ConfirmarDatosEconomicos(6200m, 155m, 40m, Publicacion, Confirmacion);
-        presupuesto.AsociarPdfComercial("propuestas-comerciales/uno.pdf", "Pres. 20261201 - Proyecto.pdf");
+        presupuesto.AsociarPdfComercial("propuestas-comerciales/uno.pdf", "Pres. 20261201 - Proyecto.pdf", Confirmacion.AddMinutes(30));
 
         return presupuesto;
     }
@@ -149,7 +149,7 @@ public class EnviarARevisionInternaTests
         Presupuesto presupuesto = CrearListoParaRevision(EstadoPresupuesto.SolicitudDeModificacionDelCliente);
 
         presupuesto.MarcarPdfComercialDesactualizado();
-        presupuesto.AsociarPdfComercial("propuestas-comerciales/dos.pdf", "Pres. 20261201 - Proyecto.pdf");
+        presupuesto.AsociarPdfComercial("propuestas-comerciales/dos.pdf", "Pres. 20261201 - Proyecto.pdf", Confirmacion.AddHours(2));
 
         Assert.Null(ReglasRevisionInternaPresupuesto.ObtenerMotivoDeRechazo(presupuesto));
     }
@@ -320,7 +320,7 @@ public class EnviarARevisionInternaTests
             => throw new NotSupportedException();
 
         public Task<bool> AsociarPdfComercialSiPuedeEditarAsync(
-            Presupuesto presupuesto, Usuario usuario, string referencia, string nombreArchivo,
+            Presupuesto presupuesto, Usuario usuario, string referencia, string nombreArchivo, DateTime fechaCargaUtc,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
     }

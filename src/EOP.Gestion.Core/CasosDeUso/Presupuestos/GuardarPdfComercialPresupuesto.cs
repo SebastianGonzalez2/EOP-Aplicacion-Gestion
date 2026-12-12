@@ -24,16 +24,21 @@ public class GuardarPdfComercialPresupuesto
 
     private readonly Func<IServicioAlmacenamiento> _obtenerAlmacenamiento;
 
+    // Reloj del sistema (en las pruebas se reemplaza por uno fijo) para anotar la fecha de carga.
+    private readonly TimeProvider _reloj;
+
     public GuardarPdfComercialPresupuesto(
         IRepositorioPresupuestos repositorioPresupuestos,
         IRepositorioConceptosPresupuesto repositorioConceptos,
         IValidadorEstructuraPdf validadorEstructuraPdf,
-        Func<IServicioAlmacenamiento> obtenerAlmacenamiento)
+        Func<IServicioAlmacenamiento> obtenerAlmacenamiento,
+        TimeProvider reloj)
     {
         _repositorioPresupuestos = repositorioPresupuestos;
         _repositorioConceptos = repositorioConceptos;
         _validadorEstructuraPdf = validadorEstructuraPdf;
         _obtenerAlmacenamiento = obtenerAlmacenamiento;
+        _reloj = reloj;
     }
 
     public async Task<ResultadoGuardarPdfComercial> EjecutarAsync(
@@ -169,6 +174,9 @@ public class GuardarPdfComercialPresupuesto
         // al presupuesto (reemplazando la anterior, si había). Con el PDF nuevo
         // el documento vuelve a estar vigente. El repositorio vuelve a verificar
         // las condiciones para evitar problemas de concurrencia.
+        // La fecha de carga es la de este momento, cuando el archivo ya quedó guardado (RF-34).
+        DateTime fechaCargaUtc = _reloj.GetUtcNow().UtcDateTime;
+
         bool asociado;
 
         try
@@ -179,6 +187,7 @@ public class GuardarPdfComercialPresupuesto
                     usuario,
                     referencia,
                     nombreComercial,
+                    fechaCargaUtc,
                     cancellationToken);
         }
         catch (Exception excepcion)

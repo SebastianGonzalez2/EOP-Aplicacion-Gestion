@@ -62,8 +62,12 @@ public partial class ConfirmarDatosSqlServerTests
 
         byte[] pdf = PdfDePrueba.Crear();
 
+        DateTime antesDeCargar = DateTime.UtcNow;
+
         using var respuesta = await EnviarPdfAsync(
             navegador, "Propuesta.pdf", pdf);
+
+        DateTime despuesDeCargar = DateTime.UtcNow;
 
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
 
@@ -102,6 +106,10 @@ public partial class ConfirmarDatosSqlServerTests
         Assert.False(guardado.PdfComercialDesactualizado);
         Assert.True(guardado.PdfComercialVigente);
         Assert.Contains(">Vigente<", pagina);
+
+        // Decisión de S4-T29 (RF-34): queda anotada la fecha de carga, en UTC.
+        Assert.NotNull(guardado.FechaCargaPdfComercial);
+        Assert.InRange(guardado.FechaCargaPdfComercial.Value, antesDeCargar, despuesDeCargar);
         Assert.Contains("Sustituir PDF", pagina);
 
         // El almacenamiento no modifica los datos técnicos ni económicos.
@@ -353,8 +361,12 @@ public partial class ConfirmarDatosSqlServerTests
 
         byte[] pdfNuevo = PdfDePrueba.Crear();
 
+        DateTime antesDeSustituir = DateTime.UtcNow;
+
         string destino = await LeerDestinoDelEnvioAsync(
             navegador, "Segunda.pdf", pdfNuevo);
+
+        DateTime despuesDeSustituir = DateTime.UtcNow;
 
         string pagina = await LeerPaginaAsync(navegador, destino);
 
@@ -372,6 +384,10 @@ public partial class ConfirmarDatosSqlServerTests
             "Pres. 20261130 - Proyecto Confirmación.pdf",
             sustituido.NombrePdfComercial);
         Assert.True(sustituido.PdfComercialVigente);
+
+        // La fecha de carga pasa a ser la del PDF nuevo (RF-34).
+        Assert.NotNull(sustituido.FechaCargaPdfComercial);
+        Assert.InRange(sustituido.FechaCargaPdfComercial.Value, antesDeSustituir, despuesDeSustituir);
 
         Assert.Equal(
             FotoSinPdfComercial(primero),

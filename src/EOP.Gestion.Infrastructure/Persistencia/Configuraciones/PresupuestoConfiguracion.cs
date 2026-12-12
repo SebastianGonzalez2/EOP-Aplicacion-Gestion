@@ -57,6 +57,13 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
             tabla.HasCheckConstraint(
                 "CK_Presupuestos_PdfDesactualizadoConPdf",
                 "[PdfComercialDesactualizado] = 0 OR [ReferenciaPdfComercial] IS NOT NULL");
+
+            // S4-T15 (decisión de S4-T29, RF-34): todo PDF tiene su fecha de carga,
+            // y sin PDF no puede haber fecha.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_PdfComercialConFechaCarga",
+                "([ReferenciaPdfComercial] IS NULL AND [FechaCargaPdfComercial] IS NULL) OR " +
+                "([ReferenciaPdfComercial] IS NOT NULL AND [FechaCargaPdfComercial] IS NOT NULL)");
         });
 
         builder.HasKey(p => p.Id);
@@ -135,6 +142,10 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
 
         // La vigencia se calcula con TienePdfComercial y PdfComercialDesactualizado.
         builder.Ignore(p => p.PdfComercialVigente);
+
+        // S4-T15: fecha (UTC) de la última carga del PDF. Es NULL mientras no haya PDF.
+        builder.Property(p => p.FechaCargaPdfComercial)
+            .IsRequired(false);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de
         // proyecto que tenga presupuestos. (Clientes y usuarios de todas formas se inactivan.)

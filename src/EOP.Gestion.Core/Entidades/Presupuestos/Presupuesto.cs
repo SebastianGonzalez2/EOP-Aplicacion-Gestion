@@ -80,6 +80,11 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         // hasta que se cargue uno nuevo. Confirmar de nuevo los datos no lo vuelve a poner en false.
         public bool PdfComercialDesactualizado { get; private set; }
 
+        // S4-T15 (decisión de S4-T29, RF-34): fecha y hora en UTC de la última carga del PDF.
+        // Si se sustituye el PDF, pasa a ser la del nuevo. Sirve para que el envío al cliente
+        // (S4-T19) no tenga una fecha anterior a la carga del PDF vigente.
+        public DateTime? FechaCargaPdfComercial { get; private set; }
+
         // Comprobación única de vigencia: la tienen que usar todos los flujos que dependan del PDF
         // (por ejemplo, el envío a revisión interna, que no se implementa en esta tarea).
         public bool PdfComercialVigente
@@ -157,7 +162,8 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         // de que el archivo se haya guardado correctamente en Azure.
         // S4-T15: si ya había un PDF, el nuevo lo sustituye (no se guarda historial) y, como el
         // usuario cargó un documento actualizado, el PDF vuelve a estar vigente.
-        public void AsociarPdfComercial(string referencia,string nombreArchivo)
+        // También anotamos cuándo se cargó (la fecha la da el caso de uso, en UTC).
+        public void AsociarPdfComercial(string referencia,string nombreArchivo,DateTime fechaCargaUtc)
         {
             if (string.IsNullOrWhiteSpace(referencia))
             {
@@ -176,6 +182,7 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             ReferenciaPdfComercial = referencia;
             NombrePdfComercial = nombreArchivo;
             PdfComercialDesactualizado = false;
+            FechaCargaPdfComercial = fechaCargaUtc;
         }
     }
 }
