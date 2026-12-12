@@ -17,6 +17,7 @@ namespace EOP.Gestion.Core.Interfaces.Presupuestos
         // S4-T14: guarda la referencia y el nombre del PDF comercial.
         // Antes de guardar vuelve a comprobar los permisos y que
         // el presupuesto no haya cambiado mientras se subía el archivo.
-        Task<bool> AsociarPdfComercialSiPuedeEditarAsync(Presupuesto presupuesto,Usuario usuario,string referencia,string nombreArchivo,CancellationToken cancellationToken = default);
+        // S4-T15: también guarda la fecha de carga del PDF (en UTC).
+        Task<bool> AsociarPdfComercialSiPuedeEditarAsync(Presupuesto presupuesto,Usuario usuario,string referencia,string nombreArchivo,DateTime fechaCargaUtc,CancellationToken cancellationToken = default);
     }
 }

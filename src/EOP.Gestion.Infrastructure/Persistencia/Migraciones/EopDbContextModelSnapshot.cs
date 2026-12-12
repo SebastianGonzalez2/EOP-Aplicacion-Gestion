@@ -293,6 +293,9 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("FechaCargaPdfComercial")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("FechaConfirmacion")
                         .HasColumnType("datetime2");
 
@@ -369,6 +372,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                             t.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
 
                             t.HasCheckConstraint("CK_Presupuestos_PdfComercialCompleto", "([ReferenciaPdfComercial] IS NULL AND [NombrePdfComercial] IS NULL) OR ([ReferenciaPdfComercial] IS NOT NULL AND [NombrePdfComercial] IS NOT NULL AND TRIM([ReferenciaPdfComercial]) <> '' AND TRIM([NombrePdfComercial]) <> '')");
+
+                            t.HasCheckConstraint("CK_Presupuestos_PdfComercialConFechaCarga", "([ReferenciaPdfComercial] IS NULL AND [FechaCargaPdfComercial] IS NULL) OR ([ReferenciaPdfComercial] IS NOT NULL AND [FechaCargaPdfComercial] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Presupuestos_PdfDesactualizadoConPdf", "[PdfComercialDesactualizado] = 0 OR [ReferenciaPdfComercial] IS NOT NULL");
 
