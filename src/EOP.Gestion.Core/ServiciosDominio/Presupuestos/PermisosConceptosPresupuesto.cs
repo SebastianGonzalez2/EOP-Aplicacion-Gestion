@@ -60,4 +60,20 @@ public static class PermisosConceptosPresupuesto
         return usuario.Rol == RolUsuario.Supervisor
             || usuario.Rol == RolUsuario.Administrador;
     }
+
+    // S4-T17 (US-018, RF-33, RF-34, RF-73):
+    // Solo un Supervisor o Administrador activo puede acceder
+    // al registro del envío comercial al cliente.
+    // El estado del presupuesto y la vigencia del PDF
+    // se comprueban por separado.
+    public static bool PuedeRegistrarEnvio(Usuario usuario)
+    {
+        if (!usuario.Activo)
+        {
+            return false;
+        }
+
+        return usuario.Rol == RolUsuario.Supervisor
+            || usuario.Rol == RolUsuario.Administrador;
+    }
 }

@@ -93,6 +93,10 @@ builder.Services.AddScoped<Func<IServicioAlmacenamiento>>(proveedor =>
 // en Azure Blob Storage y asociarlo al presupuesto.
 builder.Services.AddScoped<GuardarPdfComercialPresupuesto>();
 
+// S4-T17 (US-018): consulta y descarga privada
+// del PDF comercial antes del envío al cliente.
+builder.Services.AddScoped<ConsultarPdfComercialPresupuesto>();
+
 // S4-T16 (US-017): envío del presupuesto a revisión interna.
 builder.Services.AddScoped<EnviarARevisionInternaPresupuesto>();
 

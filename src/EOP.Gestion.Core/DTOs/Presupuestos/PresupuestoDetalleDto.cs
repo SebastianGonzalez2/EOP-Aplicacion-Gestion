@@ -1,5 +1,4 @@
-﻿
-using EOP.Gestion.Core.Entidades.Presupuestos;
+﻿using EOP.Gestion.Core.Entidades.Presupuestos;
 
 namespace EOP.Gestion.Core.DTOs.Presupuestos
 {
@@ -14,6 +13,10 @@ namespace EOP.Gestion.Core.DTOs.Presupuestos
         public string NombreProyecto { get; set; } = string.Empty;
 
         public string NombreCliente { get; set; } = string.Empty;
+
+        // S4-T17: necesitamos el número registrado del cliente
+        // para poder abrir su conversación de WhatsApp.
+        public string NumeroWhatsApp { get; set; } = string.Empty;
 
         public string NombreTipoProyecto { get; set; } = string.Empty;
 

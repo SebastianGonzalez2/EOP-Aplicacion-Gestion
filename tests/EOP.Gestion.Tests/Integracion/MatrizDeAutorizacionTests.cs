@@ -86,6 +86,12 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // además exige que el Operador sea el Responsable, el estado, los datos confirmados y el PDF vigente.
         ["POST ConceptosPresupuesto/EnviarARevisionInterna"] = "Administrador,Operador,Supervisor",
 
+        // S4-T17 (US-018, RF-33, RF-34, RF-73):
+        // Solo Supervisor y Administrador pueden acceder al registro
+        // del envío comercial y consultar o descargar el PDF vigente.
+        ["GET ConceptosPresupuesto/RegistrarEnvio"] = AdministradorOSupervisor,
+        ["GET ConceptosPresupuesto/ConsultarPdfComercial"] = AdministradorOSupervisor,
+
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
         ["GET ConceptosPresupuesto/SeleccionarMaterial"] = "Administrador,Operador,Supervisor",
