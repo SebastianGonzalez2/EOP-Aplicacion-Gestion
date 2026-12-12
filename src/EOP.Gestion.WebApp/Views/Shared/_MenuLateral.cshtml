@@ -43,6 +43,15 @@
             controladorActual = "Presupuestos";
         }
 
+        // Lo mismo con el proyecto que nace de un presupuesto (US-027): lo atiende
+        // ProyectosController, pero el usuario está aprobando un presupuesto.
+        string? accionActual = ViewContext.RouteData.Values["action"] as string;
+
+        if (string.Equals(accionActual, "CrearDesdePresupuesto", StringComparison.OrdinalIgnoreCase))
+        {
+            controladorActual = "Presupuestos";
+        }
+
         if (string.Equals(controladorActual, controlador, StringComparison.OrdinalIgnoreCase))
         {
             return "page";

@@ -64,6 +64,9 @@ builder.Services.AddScoped<CrearProyecto>();
 // reutilizar la aprobación de presupuestos (S4-T26).
 builder.Services.AddScoped<PrepararProyectoNuevo>();
 
+// Prepara el proyecto que nace de un presupuesto aprobado, sin guardar nada (S4-T25).
+builder.Services.AddScoped<PrepararProyectoDerivado>();
+
 // Registramos el caso de uso que cambia el estado de un proyecto (S4-T09).
 builder.Services.AddScoped<CambiarEstadoProyecto>();
 

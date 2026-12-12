@@ -27,6 +27,8 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly CrearProyecto _crearProyecto;
         private readonly ConsultarProyectoDetalle _consultarProyectoDetalle;
         private readonly CambiarEstadoProyecto _cambiarEstadoProyecto;
+        private readonly PrepararProyectoDerivado _prepararProyectoDerivado;
+        private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -37,6 +39,8 @@ namespace EOP.Gestion.WebApp.Controllers
             CrearProyecto crearProyecto,
             ConsultarProyectoDetalle consultarProyectoDetalle,
             CambiarEstadoProyecto cambiarEstadoProyecto,
+            PrepararProyectoDerivado prepararProyectoDerivado,
+            ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -46,6 +50,8 @@ namespace EOP.Gestion.WebApp.Controllers
             _crearProyecto = crearProyecto;
             _consultarProyectoDetalle = consultarProyectoDetalle;
             _cambiarEstadoProyecto = cambiarEstadoProyecto;
+            _prepararProyectoDerivado = prepararProyectoDerivado;
+            _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
             _logger = logger;
         }
 
@@ -168,6 +174,113 @@ namespace EOP.Gestion.WebApp.Controllers
             // Redirigimos en lugar de devolver la vista: si el usuario recarga la ficha,
             // no se vuelve a enviar el formulario ni se crea otro proyecto.
             return RedirectToAction(nameof(Detalle), new { id = proyecto.Id });
+        }
+
+        // GET: /Proyectos/CrearDesdePresupuesto/5
+        // Formulario del proyecto que nace al aprobar el presupuesto 5 (US-027). Solo muestra datos:
+        // entrar o salir de acá no cambia nada en la base.
+        // RF-52 y RF-73: el Operador no puede completar esta creación.
+        [HttpGet]
+        [Authorize(Roles = "Supervisor,Administrador")]
+        public async Task<IActionResult> CrearDesdePresupuesto(int id)
+        {
+            ResultadoCreacionDerivada resultado = await _prepararProyectoDerivado.IniciarAsync(id, HttpContext.RequestAborted);
+
+            if (resultado.Situacion != SituacionCreacionDerivada.Disponible)
+            {
+                return ResponderCreacionNoDisponible(id, resultado.Situacion);
+            }
+
+            CrearProyectoDerivadoViewModel modelo = new CrearProyectoDerivadoViewModel();
+
+            await CargarDatosDerivados(modelo, id, HttpContext.RequestAborted);
+
+            return View(modelo);
+        }
+
+        // POST: /Proyectos/CrearDesdePresupuesto/5
+        // Por ahora solo valida. Crear el proyecto y aprobar el presupuesto tienen que pasar juntos,
+        // y eso lo agrega S4-T27: hasta entonces no se guarda ninguna de las dos cosas.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Supervisor,Administrador")]
+        public async Task<IActionResult> CrearDesdePresupuesto([FromRoute] int id, CrearProyectoDerivadoViewModel modelo)
+        {
+            // Primero vemos si todavía se puede: si no, no importa qué haya completado.
+            ResultadoCreacionDerivada resultado = await _prepararProyectoDerivado.IniciarAsync(id, HttpContext.RequestAborted);
+
+            if (resultado.Situacion == SituacionCreacionDerivada.Disponible && ModelState.IsValid)
+            {
+                // Del formulario solo salen el responsable y las fechas. El nombre, el cliente y
+                // el tipo los vuelve a leer el servidor del presupuesto.
+                resultado = await _prepararProyectoDerivado.EjecutarAsync(
+                    id,
+                    modelo.ResponsableId!.Value,
+                    modelo.FechaInicio!.Value,
+                    modelo.FechaEstimadaFinalizacion!.Value,
+                    HttpContext.RequestAborted);
+            }
+
+            if (resultado.Situacion != SituacionCreacionDerivada.Disponible)
+            {
+                return ResponderCreacionNoDisponible(id, resultado.Situacion);
+            }
+
+            foreach (ErrorProyectoDto error in resultado.Errores)
+            {
+                // El nombre, el cliente y el tipo no tienen un campo en esta pantalla, así que
+                // esos errores van arriba de todo para que no queden escondidos.
+                string campo = string.Empty;
+
+                if (error.Campo == nameof(Proyecto.ResponsableId)
+                    || error.Campo == nameof(Proyecto.FechaInicio)
+                    || error.Campo == nameof(Proyecto.FechaEstimadaFinalizacion))
+                {
+                    campo = error.Campo;
+                }
+
+                ModelState.AddModelError(campo, error.Mensaje);
+            }
+
+            await CargarDatosDerivados(modelo, id, HttpContext.RequestAborted);
+            modelo.DatosValidados = ModelState.IsValid;
+
+            return View(modelo);
+        }
+
+        // Un presupuesto que no existe es un 404. En los demás casos volvemos al presupuesto
+        // y explicamos por qué no se puede.
+        private IActionResult ResponderCreacionNoDisponible(int presupuestoId, SituacionCreacionDerivada situacion)
+        {
+            if (situacion == SituacionCreacionDerivada.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (situacion == SituacionCreacionDerivada.PresupuestoConProyecto)
+            {
+                TempData["MensajeAdvertencia"] = "Este presupuesto ya tiene un proyecto asociado, así que no se crea otro.";
+            }
+            else if (situacion == SituacionCreacionDerivada.ClienteInactivo)
+            {
+                TempData["MensajeError"] =
+                    "El cliente del presupuesto está inactivo. Hay que reactivarlo para crear el proyecto y registrar la aprobación.";
+            }
+            else
+            {
+                TempData["MensajeAdvertencia"] =
+                    "Solo se puede crear el proyecto de un presupuesto que está Enviado / pendiente de respuesta del cliente.";
+            }
+
+            return RedirectToAction("Index", "ConceptosPresupuesto", new { id = presupuestoId });
+        }
+
+        // Lo que se muestra en el formulario derivado: los datos del presupuesto y los responsables.
+        private async Task CargarDatosDerivados(
+            CrearProyectoDerivadoViewModel modelo, int presupuestoId, CancellationToken cancellationToken)
+        {
+            modelo.Presupuesto = await _consultarPresupuestoDetalle.EjecutarAsync(presupuestoId, cancellationToken);
+            modelo.Responsables = await ObtenerResponsablesActivos(cancellationToken);
         }
 
         // GET: /Proyectos/Detalle/5
@@ -399,16 +512,24 @@ namespace EOP.Gestion.WebApp.Controllers
                 modelo.TiposProyecto.Add(new SelectListItem(tipo.Nombre, tipo.Id.ToString()));
             }
 
-            // El Responsable puede tener cualquier rol, pero tiene que estar activo (RF-48).
+            modelo.Responsables = await ObtenerResponsablesActivos(cancellationToken);
+        }
+
+        // El Responsable puede tener cualquier rol, pero tiene que estar activo (RF-48 y RF-52).
+        private async Task<List<SelectListItem>> ObtenerResponsablesActivos(CancellationToken cancellationToken)
+        {
             var usuarios = await _consultarUsuarios.EjecutarAsync(cancellationToken);
+            List<SelectListItem> responsables = new List<SelectListItem>();
 
             foreach (var usuario in usuarios)
             {
                 if (usuario.Activo)
                 {
-                    modelo.Responsables.Add(new SelectListItem(usuario.NombreCompleto, usuario.Id.ToString()));
+                    responsables.Add(new SelectListItem(usuario.NombreCompleto, usuario.Id.ToString()));
                 }
             }
+
+            return responsables;
         }
     }
 }

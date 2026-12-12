@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Infrastructure.Persistencia;
@@ -220,7 +221,64 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha recién creada");
     }
 
+    // S4-T25 (US-027): el formulario que nace de un presupuesto valida en el servidor y no guarda nada.
+    [TheoryEnNavegador]
+    [InlineData(375, 812)]
+    [InlineData(1366, 900)]
+    public async Task CreacionDerivada_ValidaLosDatosSinCrearElProyectoNiAprobar(int ancho, int alto)
+    {
+        int responsableId = await CrearUsuarioAsync(RolUsuario.Operador, "Ana Responsable");
+        int presupuestoId = await GuardarPresupuestoPendienteAsync(new string('M', 200), responsableId);
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Supervisor, ancho, alto);
+
+        await pagina.GotoAsync($"/Proyectos/CrearDesdePresupuesto/{presupuestoId}");
+        await Expect(pagina.Locator(".datos-generales")).ToContainTextAsync(NombreCliente);
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada");
+
+        await pagina.SelectOptionAsync("#ResponsableId", responsableId.ToString());
+        await pagina.FillAsync("#FechaInicio", "2027-01-11");
+        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-10");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
+        await Expect(pagina.Locator("[data-valmsg-for='FechaEstimadaFinalizacion']"))
+            .ToContainTextAsync("no puede ser anterior a la fecha de inicio");
+
+        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-11");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
+        await Expect(pagina.Locator("form .mensaje-info")).ToContainTextAsync("todavía no se creó el proyecto");
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada-validada");
+
+        await ClicYEsperarPaginaAsync(pagina.GetByRole(AriaRole.Link, new() { Name = "Cancelar" }));
+        await Expect(pagina).ToHaveURLAsync(new Regex("/Presupuestos$"));
+        Assert.Empty(await LeerProyectosAsync());
+        using EopDbContext contexto = CrearContexto();
+        Presupuesto presupuesto = await contexto.Presupuestos.SingleAsync();
+        Assert.Equal(EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente, presupuesto.Estado);
+        Assert.Null(presupuesto.ProyectoId);
+    }
+
     // ---------- Ayudas ----------
+
+    private async Task<int> GuardarPresupuestoPendienteAsync(string nombre, int responsableId)
+    {
+        var presupuesto = new Presupuesto
+        {
+            Codigo = $"PRES-20261201-{nombre}-0001",
+            NumeroCorrelativo = 1,
+            NombreProyecto = nombre,
+            ClienteId = _clienteId,
+            TipoProyectoId = _tipoProyectoId,
+            ResponsableId = responsableId,
+            PlazoVigenciaDias = 30,
+            Estado = EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente,
+            FechaCreacion = new DateTime(2026, 12, 1, 15, 0, 0)
+        };
+
+        using EopDbContext contexto = CrearContexto();
+        contexto.Presupuestos.Add(presupuesto);
+        await contexto.SaveChangesAsync();
+
+        return presupuesto.Id;
+    }
 
     // Espera a que la página siguiente termine de cargar. El contenido aparece antes que los estilos
     // y los scripts, y actuar en ese intervalo hace que un clic se pierda o que una medida no sirva.
