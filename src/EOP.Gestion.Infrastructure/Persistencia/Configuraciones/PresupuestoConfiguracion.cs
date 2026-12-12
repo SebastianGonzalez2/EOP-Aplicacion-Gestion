@@ -1,5 +1,6 @@
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 using Microsoft.EntityFrameworkCore;
@@ -138,6 +139,14 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
         builder.HasOne<Usuario>()
             .WithMany()
             .HasForeignKey(p => p.ResponsableId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // US-027: la relación con el proyecto es opcional y uno a uno. Al ser uno a uno, EF Core
+        // crea un índice único sobre ProyectoId (dos presupuestos no pueden apuntar al mismo
+        // proyecto) y le agrega un filtro para que los que no tienen proyecto (NULL) no choquen.
+        builder.HasOne<Proyecto>()
+            .WithOne()
+            .HasForeignKey<Presupuesto>(p => p.ProyectoId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

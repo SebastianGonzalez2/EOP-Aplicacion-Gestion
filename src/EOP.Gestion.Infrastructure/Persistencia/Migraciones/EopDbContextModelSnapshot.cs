@@ -317,6 +317,9 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("PlazoVigenciaDias")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ProyectoId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ReferenciaPdfComercial")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -344,6 +347,10 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("NumeroCorrelativo")
                         .IsUnique();
+
+                    b.HasIndex("ProyectoId")
+                        .IsUnique()
+                        .HasFilter("[ProyectoId] IS NOT NULL");
 
                     b.HasIndex("ResponsableId");
 
@@ -756,6 +763,11 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", null)
+                        .WithOne()
+                        .HasForeignKey("EOP.Gestion.Core.Entidades.Presupuestos.Presupuesto", "ProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EOP.Gestion.Core.Entidades.Usuarios.Usuario", null)
                         .WithMany()
