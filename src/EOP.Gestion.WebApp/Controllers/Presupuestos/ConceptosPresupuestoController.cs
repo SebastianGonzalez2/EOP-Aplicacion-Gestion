@@ -279,9 +279,9 @@ public class ConceptosPresupuestoController : Controller
     [HttpGet]
     [Authorize(Roles = "Operador,Supervisor,Administrador")]
     public async Task<IActionResult> Documentos(
-        int id,
-        bool esperabaCambiosPendientes,
-        CancellationToken cancellationToken)
+    int id,
+    bool esperabaCambiosPendientes,
+    CancellationToken cancellationToken)
     {
         Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
 
@@ -351,7 +351,8 @@ public class ConceptosPresupuestoController : Controller
         // y se habilita solo si se cumplen las condiciones. El servidor vuelve a comprobar todo
         // al enviar, así que esto es solo para informar bien en pantalla.
         bool puedeEnviarARevision =
-            PermisosConceptosPresupuesto.PuedeEnviarARevisionInterna(presupuesto, usuario);
+            PermisosConceptosPresupuesto.PuedeEnviarARevisionInterna(
+                presupuesto, usuario);
 
         string? motivoRevisionNoDisponible = null;
 
@@ -361,16 +362,31 @@ public class ConceptosPresupuestoController : Controller
         if (motivoDeRechazo != null)
         {
             motivoRevisionNoDisponible =
-                EnviarARevisionInternaPresupuesto.ObtenerMensaje(motivoDeRechazo.Value);
+                EnviarARevisionInternaPresupuesto.ObtenerMensaje(
+                    motivoDeRechazo.Value);
         }
+
+        // S4-T17 (US-018): comprobamos si el usuario tiene permiso
+        // para acceder al registro del envío comercial.
+        bool puedeRegistrarEnvio =
+            PermisosConceptosPresupuesto.PuedeRegistrarEnvio(usuario);
+
+        // Comprobamos que el presupuesto esté en revisión interna
+        // y que tenga un PDF comercial vigente.
+        string? motivoEnvioNoDisponible =
+            ReglasEnvioPresupuesto.ObtenerMotivoDeRechazo(presupuesto);
 
         return View(new DocumentosPresupuestoViewModel
         {
+            PuedeRegistrarEnvio = puedeRegistrarEnvio,
+            MotivoEnvioNoDisponible = motivoEnvioNoDisponible,
             PuedeEnviarARevisionInterna = puedeEnviarARevision,
             MotivoRevisionInternaNoDisponible = motivoRevisionNoDisponible,
             PresupuestoId = presupuesto.Id,
+
             Informacion = await ObtenerInformacionGeneralAsync(
                 presupuesto.Id, cancellationToken),
+
             DatosConfirmados = datosConfirmados,
             PuedeEditar = puedeEditar,
             TieneCambiosPendientes = tieneCambiosPendientes,
@@ -381,6 +397,156 @@ public class ConceptosPresupuestoController : Controller
             PdfComercialDesactualizado = presupuesto.PdfComercialDesactualizado
         });
     }
+
+    // S4-T17 (US-018, RF-33 y RF-34):
+    // Permite acceder al registro del envío comercial.
+    // Esta acción solo consulta información, no modifica
+    // el estado del presupuesto ni registra el envío.
+    [HttpGet]
+    [Authorize(Roles = "Supervisor,Administrador")]
+    public async Task<IActionResult> RegistrarEnvio(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null)
+        {
+            return Forbid();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeRegistrarEnvio(usuario))
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(
+            id, cancellationToken);
+
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        // Comprobamos las condiciones en el servidor,
+        // incluso si el usuario escribe la dirección a mano.
+        string? motivoDeRechazo =
+            ReglasEnvioPresupuesto.ObtenerMotivoDeRechazo(presupuesto);
+
+        if (motivoDeRechazo != null)
+        {
+            TempData["MensajeAdvertencia"] = motivoDeRechazo;
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+
+        PresupuestoDetalleDto informacion =
+            await ObtenerInformacionGeneralAsync(
+                presupuesto.Id, cancellationToken);
+
+        // Generamos el enlace utilizando los datos guardados
+        // del cliente y el nombre del proyecto del presupuesto.
+        string? enlaceWhatsApp =
+            GeneradorEnlaceWhatsAppPresupuesto.Generar(
+                informacion.NumeroWhatsApp,
+                informacion.NombreProyecto);
+
+        return View(new RegistrarEnvioPresupuestoViewModel
+        {
+            PresupuestoId = presupuesto.Id,
+            Informacion = informacion,
+            NombrePdfComercial = presupuesto.NombrePdfComercial!,
+            EnlaceWhatsApp = enlaceWhatsApp
+        });
+    }
+
+    // S4-T17 (US-018, RF-34, RNF-5):
+    // Permite consultar o descargar el PDF comercial vigente
+    // sin exponer la referencia privada del almacenamiento.
+    [HttpGet]
+    [Authorize(Roles = "Supervisor,Administrador")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ConsultarPdfComercial(
+        int id,
+        bool descargar,
+        [FromServices] ConsultarPdfComercialPresupuesto consultarPdf,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            ResultadoConsultarPdfComercial resultado =
+                await consultarPdf.EjecutarAsync(
+                    id, usuario, cancellationToken);
+
+            if (resultado.Estado ==
+                EstadoConsultarPdfComercial.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            if (resultado.Estado ==
+                EstadoConsultarPdfComercial.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado ==
+                EstadoConsultarPdfComercial.ArchivoNoEncontrado)
+            {
+                return NotFound(resultado.MensajeError);
+            }
+
+            if (resultado.Estado !=
+                EstadoConsultarPdfComercial.Disponible)
+            {
+                return Conflict(resultado.MensajeError);
+            }
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+            // Si el usuario eligió descargar, devolvemos el PDF
+            // con el nombre comercial que tiene guardado.
+            if (descargar)
+            {
+                return File(
+                    resultado.Archivo!.Contenido,
+                    "application/pdf",
+                    resultado.NombreArchivo);
+            }
+
+            // Si solamente quiere consultarlo, dejamos que
+            // el navegador muestre el PDF.
+            return File(
+                resultado.Archivo!.Contenido,
+                "application/pdf");
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            _logger.LogError(
+                "No se pudo consultar el PDF comercial del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                "No se pudo recuperar la propuesta comercial. Intentá nuevamente.");
+        }
+    }
+
+
 
 
     // S4-T13, S4-T14 y S4-T15 (US-016, RF-44): recibimos la propuesta comercial,

@@ -1,0 +1,200 @@
+﻿@model EOP.Gestion.WebApp.ViewModels.Presupuestos.RegistrarEnvioPresupuestoViewModel
+
+@{
+    ViewData["Title"] = "Registro del envío";
+}
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Presupuestos"
+               asp-action="Index">
+                Presupuestos
+            </a>
+        </li>
+
+        <li class="breadcrumb-item">
+            <a asp-action="Documentos"
+               asp-route-id="@Model.PresupuestoId">
+                @Model.Informacion.Codigo
+            </a>
+        </li>
+
+        <li class="breadcrumb-item active" aria-current="page">
+            Registro del envío
+        </li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div class="encabezado-presupuesto">
+        <h1>Registro del envío comercial</h1>
+
+        <p class="d-flex flex-wrap align-items-center gap-2">
+            <span>@Model.Informacion.NombreProyecto</span>
+
+            <partial name="_EtiquetaEstadoPresupuesto"
+                     model="Model.Informacion.Estado" />
+        </p>
+    </div>
+</div>
+
+<partial name="_Mensajes" />
+
+<partial name="_InformacionGeneralPresupuesto"
+         model="Model.Informacion" />
+
+<div class="alert mensaje mensaje-info mb-4" role="status">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+
+    <div class="mensaje-cuerpo">
+        La propuesta comercial debe enviarse al cliente
+        fuera de la aplicación. Seleccionar un medio o abrir
+        WhatsApp no confirma el envío ni modifica el presupuesto.
+    </div>
+</div>
+
+@* S4-T17: permitimos consultar y descargar el PDF vigente.
+   El controlador comprueba los permisos y recupera el archivo
+   desde el almacenamiento privado de Azure. *@
+
+<section class="panel mb-4">
+    <div class="panel-encabezado">
+        <h2>Propuesta comercial</h2>
+    </div>
+
+    <div class="panel-cuerpo">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <i class="bi bi-file-earmark-pdf"
+               aria-hidden="true"></i>
+
+            <strong class="text-break">
+                @Model.NombrePdfComercial
+            </strong>
+
+            <span class="estado estado-exito">
+                Vigente
+            </span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a asp-action="ConsultarPdfComercial"
+               asp-route-id="@Model.PresupuestoId"
+               asp-route-descargar="false"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="btn btn-outline-secondary">
+
+                <i class="bi bi-eye me-1"
+                   aria-hidden="true"></i>
+
+                Consultar PDF
+            </a>
+
+            <a asp-action="ConsultarPdfComercial"
+               asp-route-id="@Model.PresupuestoId"
+               asp-route-descargar="true"
+               class="btn btn-outline-secondary">
+
+                <i class="bi bi-download me-1"
+                   aria-hidden="true"></i>
+
+                Descargar PDF
+            </a>
+        </div>
+    </div>
+</section>
+
+@* S4-T17: el usuario selecciona el medio por el cual
+   va a enviar la propuesta comercial.
+   Seleccionar un medio no registra todavía el envío. *@
+
+<section class="panel mb-4">
+    <div class="panel-encabezado">
+        <h2>Medio de envío</h2>
+    </div>
+
+    <div class="panel-cuerpo">
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="medioEnvio" class="form-label">
+                    Seleccioná el medio de envío
+                </label>
+
+                <select id="medioEnvio" class="form-select">
+                    <option value="">Seleccionar medio</option>
+
+                    <option value="CorreoElectronico">
+                        Correo electrónico
+                    </option>
+
+                    <option value="WhatsApp">
+                        WhatsApp
+                    </option>
+                </select>
+            </div>
+        </div>
+
+        <div id="opciones-correo" class="d-none mt-4">
+            <p class="text-body-secondary mb-0">
+                Enviá la propuesta comercial al cliente
+                utilizando tu correo electrónico.
+            </p>
+        </div>
+
+        <div id="opciones-whatsapp" class="d-none mt-4">
+            <p>
+                <strong>WhatsApp del cliente:</strong>
+                @Model.Informacion.NumeroWhatsApp
+            </p>
+
+            @if (Model.EnlaceWhatsApp != null)
+            {
+                <a href="@Model.EnlaceWhatsApp"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="btn btn-primary">
+
+                    <i class="bi bi-whatsapp me-1"
+                       aria-hidden="true"></i>
+
+                    Abrir WhatsApp
+                </a>
+
+                <p class="form-text mt-2">
+                    Se abrirá la conversación con un mensaje
+                    precargado. Adjuntá el PDF manualmente.
+                </p>
+            }
+            else
+            {
+                <div class="alert mensaje mensaje-advertencia"
+                     role="alert">
+
+                    <i class="bi bi-exclamation-triangle"
+                       aria-hidden="true"></i>
+
+                    <div class="mensaje-cuerpo">
+                        El cliente no tiene un número
+                        de WhatsApp válido.
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="panel-pie d-flex justify-content-end gap-2">
+        <a asp-action="Documentos"
+           asp-route-id="@Model.PresupuestoId"
+           class="btn btn-outline-secondary">
+
+            Cancelar
+        </a>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/registrar-envio.js"
+            asp-append-version="true"></script>
+}

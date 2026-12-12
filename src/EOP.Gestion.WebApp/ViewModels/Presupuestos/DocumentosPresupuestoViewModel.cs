@@ -80,6 +80,14 @@ public class DocumentosPresupuestoViewModel
     // Es null cuando se cumplen todas las condiciones para enviarlo. Si no, explica el motivo.
     public string? MotivoRevisionInternaNoDisponible { get; init; }
 
+    // S4-T17 (US-018): indica si el usuario tiene permiso
+    // para acceder al registro del envío comercial.
+    public bool PuedeRegistrarEnvio { get; init; }
+
+    // Si el presupuesto no cumple las condiciones para registrar
+    // el envío, mostramos el motivo correspondiente.
+    public string? MotivoEnvioNoDisponible { get; init; }
+
     // S4-T11: a esta pantalla solo se llega con datos confirmados, así que para ofrecer el Excel
     // falta mirar que la confirmación no haya quedado vieja. El servidor lo vuelve a comprobar.
     public bool PuedeGenerarExcel
