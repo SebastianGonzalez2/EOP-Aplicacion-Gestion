@@ -355,14 +355,16 @@ public class ConceptosPresupuestoController : Controller
 
             // Enviamos únicamente el nombre visible del PDF.
             // La referencia privada permanece en el servidor.
-            NombrePdfComercial = presupuesto.NombrePdfComercial
+            NombrePdfComercial = presupuesto.NombrePdfComercial,
+            PdfComercialDesactualizado = presupuesto.PdfComercialDesactualizado
         });
     }
 
 
-    // S4-T13 y S4-T14 (US-016, RF-44): recibimos la propuesta comercial,
+    // S4-T13, S4-T14 y S4-T15 (US-016, RF-44): recibimos la propuesta comercial,
     // comprobamos los permisos y el formato del archivo, lo guardamos
     // en el almacenamiento privado y lo asociamos al presupuesto.
+    // Si el presupuesto ya tenía un PDF, el nuevo lo sustituye.
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = "Operador,Supervisor,Administrador")]

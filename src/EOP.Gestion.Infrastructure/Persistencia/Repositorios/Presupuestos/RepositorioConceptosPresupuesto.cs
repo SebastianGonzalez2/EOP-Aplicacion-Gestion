@@ -224,6 +224,8 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
     // S3-T23: la única excepción a «nunca modificamos Presupuestos» son los datos de la
     // confirmación. Si el guardado cambia conceptos de un presupuesto ya confirmado, se marca la
     // confirmación como desactualizada. El estado, el código y los demás datos no se tocan.
+    // S4-T15: con los mismos cambios, si el presupuesto tiene PDF comercial, también se lo marca
+    // como desactualizado (no se borra ni se reemplaza).
     public Task<ResultadoPersistenciaBorrador> GuardarBorradorSiPuedeEditarAsync(
         BorradorPresupuestoDto borrador,
         Usuario usuario,
@@ -621,6 +623,15 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             else
             {
                 presupuesto.MarcarConfirmacionDesactualizada();
+            }
+
+            // S4-T15 (RF-44): guardar cambios reales en los conceptos deja desactualizado el PDF
+            // comercial desde ese momento, aunque todavía no se confirmen de nuevo los datos. Guardar
+            // sin cambios no llega hasta acá. Si lo que cambia al confirmar son los importes, de eso se
+            // encarga ConfirmarDatosEconomicos.
+            if (cambiaronLosConceptos)
+            {
+                presupuesto.MarcarPdfComercialDesactualizado();
             }
 
             await _contexto.SaveChangesAsync(cancellationToken);

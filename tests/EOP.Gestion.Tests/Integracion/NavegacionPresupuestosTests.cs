@@ -317,6 +317,7 @@ public sealed class NavegacionPresupuestosTests : IDisposable
             Usuario usuario,
             string referencia,
             string nombreArchivo,
+            DateTime fechaCargaUtc,
             CancellationToken cancellationToken = default)
         {
             throw new NotSupportedException();

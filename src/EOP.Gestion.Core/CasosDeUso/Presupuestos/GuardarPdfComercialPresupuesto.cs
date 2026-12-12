@@ -13,6 +13,7 @@ namespace EOP.Gestion.Core.CasosDeUso.Presupuestos;
 
 // S4-T14 (US-016, RF-44): guarda la propuesta comercial
 // en el almacenamiento privado y la asocia al presupuesto.
+// S4-T15: la misma operación sirve para sustituir el PDF anterior.
 public class GuardarPdfComercialPresupuesto
 {
     private readonly IRepositorioPresupuestos _repositorioPresupuestos;
@@ -23,16 +24,21 @@ public class GuardarPdfComercialPresupuesto
 
     private readonly Func<IServicioAlmacenamiento> _obtenerAlmacenamiento;
 
+    // Reloj del sistema (en las pruebas se reemplaza por uno fijo) para anotar la fecha de carga.
+    private readonly TimeProvider _reloj;
+
     public GuardarPdfComercialPresupuesto(
         IRepositorioPresupuestos repositorioPresupuestos,
         IRepositorioConceptosPresupuesto repositorioConceptos,
         IValidadorEstructuraPdf validadorEstructuraPdf,
-        Func<IServicioAlmacenamiento> obtenerAlmacenamiento)
+        Func<IServicioAlmacenamiento> obtenerAlmacenamiento,
+        TimeProvider reloj)
     {
         _repositorioPresupuestos = repositorioPresupuestos;
         _repositorioConceptos = repositorioConceptos;
         _validadorEstructuraPdf = validadorEstructuraPdf;
         _obtenerAlmacenamiento = obtenerAlmacenamiento;
+        _reloj = reloj;
     }
 
     public async Task<ResultadoGuardarPdfComercial> EjecutarAsync(
@@ -89,13 +95,8 @@ public class GuardarPdfComercialPresupuesto
                 "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.");
         }
 
-        // La sustitución del documento se implementará en S4-T15.
-        if (presupuesto.TienePdfComercial)
-        {
-            return new ResultadoGuardarPdfComercial(
-                EstadoGuardarPdfComercial.YaTienePdf,
-                "El presupuesto ya tiene una propuesta comercial asociada.");
-        }
+        // S4-T15: si el presupuesto ya tiene un PDF, este flujo lo sustituye. Las condiciones
+        // anteriores (permisos y confirmación actualizada) valen igual para cargar y para sustituir.
 
         // 4. Reutilizamos las validaciones implementadas en S4-T13.
         string? error = ValidadorPdfPresupuesto.ObtenerError(
@@ -153,7 +154,10 @@ public class GuardarPdfComercialPresupuesto
                 "El almacenamiento de archivos no está disponible.");
         }
 
-        // Guardamos primero el archivo en Azure.
+        // Guardamos primero el archivo en Azure. Cada guardado genera una referencia nueva, así que
+        // si algo falla de acá en adelante el PDF anterior sigue intacto y asociado al presupuesto.
+        // El archivo anterior de Azure no se borra (no hay historial de versiones, pero tampoco
+        // borrado físico de documentos).
         try
         {
             referencia = await almacenamiento.GuardarAsync(
@@ -167,8 +171,12 @@ public class GuardarPdfComercialPresupuesto
         }
 
         // 7. Una vez guardado el archivo, asociamos su referencia
-        // al presupuesto. El repositorio vuelve a verificar las
-        // condiciones para evitar problemas de concurrencia.
+        // al presupuesto (reemplazando la anterior, si había). Con el PDF nuevo
+        // el documento vuelve a estar vigente. El repositorio vuelve a verificar
+        // las condiciones para evitar problemas de concurrencia.
+        // La fecha de carga es la de este momento, cuando el archivo ya quedó guardado (RF-34).
+        DateTime fechaCargaUtc = _reloj.GetUtcNow().UtcDateTime;
+
         bool asociado;
 
         try
@@ -179,6 +187,7 @@ public class GuardarPdfComercialPresupuesto
                     usuario,
                     referencia,
                     nombreComercial,
+                    fechaCargaUtc,
                     cancellationToken);
         }
         catch (Exception excepcion)

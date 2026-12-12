@@ -40,6 +40,7 @@ public class DatosConfirmadosViewModel
 // S3-T23: sección Documentos del presupuesto. Muestra los valores confirmados y permite generar la
 // planilla Excel (S4-T11, US-014).
 // S4-T14 (US-016): también permite cargar y mostrar la propuesta comercial almacenada.
+// S4-T15: permite sustituirla y muestra si está vigente o desactualizada.
 public class DocumentosPresupuestoViewModel
 {
     public int PresupuestoId { get; init; }
@@ -62,6 +63,16 @@ public class DocumentosPresupuestoViewModel
         get { return !string.IsNullOrWhiteSpace(NombrePdfComercial); }
     }
 
+    // S4-T15 (RF-44): es true si, después de cargar el PDF, se guardaron modificaciones técnicas
+    // o económicas. El PDF se sigue mostrando, pero hay que cargar uno actualizado.
+    public bool PdfComercialDesactualizado { get; init; }
+
+    // Solo un PDF que existe y no quedó desactualizado está vigente.
+    public bool PdfComercialVigente
+    {
+        get { return TienePdfComercial && !PdfComercialDesactualizado; }
+    }
+
     // S4-T11: a esta pantalla solo se llega con datos confirmados, así que para ofrecer el Excel
     // falta mirar que la confirmación no haya quedado vieja. El servidor lo vuelve a comprobar.
     public bool PuedeGenerarExcel
@@ -71,16 +82,14 @@ public class DocumentosPresupuestoViewModel
 
     // S4-T13: solo ofrecemos la carga del PDF cuando el usuario
     // puede editar el presupuesto y la confirmación está actualizada.
-    // S4-T14: permitimos solamente la primera asociación del documento.
-    // La sustitución se implementará en S4-T15.
+    // S4-T15: la misma condición sirve para sustituir el PDF que ya existe.
     // El servidor también comprueba estas condiciones.
     public bool PuedeCargarPdf
     {
         get
         {
             return PuedeEditar
-                && !DatosConfirmados.Desactualizada
-                && !TienePdfComercial;
+                && !DatosConfirmados.Desactualizada;
         }
     }
 }

@@ -17,7 +17,8 @@
 @* S3-T23 (US-013, RF-31): sección Documentos del presupuesto, a la que se llega al confirmar los
    datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014).
    S4-T13 (US-016): incorpora el formulario y las validaciones de la propuesta comercial PDF.
-   S4-T14 (US-016): almacenamiento privado y asociación del PDF al presupuesto. *@
+   S4-T14 (US-016): almacenamiento privado y asociación del PDF al presupuesto.
+   S4-T15 (US-016): sustitución del PDF y control de su vigencia. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
@@ -118,23 +119,69 @@
                     El documento debe reflejar los valores confirmados del presupuesto.
                 </p>
 
+                @* S4-T15 (RF-44): el PDF almacenado se muestra siempre, con su vigencia. Un PDF
+                   desactualizado no se borra: se conserva hasta que se cargue uno actualizado. *@
+
                 @if (Model.TienePdfComercial)
                 {
-                    <div class="alert mensaje mensaje-info mb-0" role="status">
+                    string claseMensajePdf = "mensaje-info";
+                    string claseEtiquetaPdf = "estado-exito";
+                    string textoEtiquetaPdf = "Vigente";
+
+                    if (Model.PdfComercialDesactualizado)
+                    {
+                        claseMensajePdf = "mensaje-advertencia";
+                        claseEtiquetaPdf = "estado-atencion";
+                        textoEtiquetaPdf = "Desactualizado";
+                    }
+
+                    <div class="alert mensaje @claseMensajePdf mb-3" role="status">
                         <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
 
                         <div class="mensaje-cuerpo">
-                            <strong>Propuesta comercial almacenada</strong>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <strong>Propuesta comercial almacenada</strong>
+                                <span class="estado @claseEtiquetaPdf" id="vigencia-pdf-comercial">@textoEtiquetaPdf</span>
+                            </div>
 
                             <p class="mb-0 mt-1 text-break"
                                id="nombre-pdf-comercial">
                                 @Model.NombrePdfComercial
                             </p>
+
+                            @if (Model.PdfComercialDesactualizado)
+                            {
+                                <p class="mb-0 mt-2" id="aviso-pdf-desactualizado">
+                                    Se guardaron modificaciones del presupuesto después de cargar este PDF.
+                                    @if (Model.PuedeCargarPdf)
+                                    {
+                                        <text>Cargá un PDF actualizado que refleje los valores confirmados.</text>
+                                    }
+                                    else if (Model.PuedeEditar)
+                                    {
+                                        <text>Primero confirmá nuevamente los datos económicos y después cargá un PDF actualizado.</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Un usuario autorizado tiene que cargar un PDF actualizado.</text>
+                                    }
+                                </p>
+                            }
                         </div>
                     </div>
                 }
-                else if (Model.PuedeCargarPdf)
+
+                @if (Model.PuedeCargarPdf)
                 {
+                    string etiquetaArchivoPdf = "Archivo PDF";
+                    string textoBotonPdf = "Cargar PDF";
+
+                    if (Model.TienePdfComercial)
+                    {
+                        etiquetaArchivoPdf = "Nuevo archivo PDF";
+                        textoBotonPdf = "Sustituir PDF";
+                    }
+
                     <form asp-action="ValidarPdf"
                           asp-route-id="@Model.PresupuestoId"
                           method="post"
@@ -144,7 +191,7 @@
                         <div class="row g-3 align-items-end">
                             <div class="col-md-8">
                                 <label for="archivoPdf" class="form-label">
-                                    Archivo PDF
+                                    @etiquetaArchivoPdf
                                     <span class="obligatorio" aria-hidden="true">*</span>
                                 </label>
 
@@ -158,6 +205,10 @@
 
                                 <div class="form-text" id="ayuda-archivo-pdf">
                                     Solo se admiten archivos en formato PDF.
+                                    @if (Model.TienePdfComercial)
+                                    {
+                                        <text>El archivo nuevo reemplaza al anterior; no se conserva un historial de versiones.</text>
+                                    }
                                 </div>
                             </div>
 
@@ -166,7 +217,7 @@
                                         class="btn btn-primary w-100"
                                         id="boton-validar-pdf">
                                     <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>
-                                    Cargar PDF
+                                    @textoBotonPdf
                                 </button>
                             </div>
                         </div>
@@ -178,19 +229,25 @@
                         <i class="bi bi-info-circle" aria-hidden="true"></i>
 
                         <div class="mensaje-cuerpo">
-                            No podés cargar una propuesta comercial
+                            No podés cargar ni sustituir la propuesta comercial
                             con los permisos o el estado actual del presupuesto.
                         </div>
                     </div>
                 }
                 else
                 {
+                    string textoConfirmarDeNuevo = "Confirmá nuevamente los datos del presupuesto antes de cargar el PDF.";
+
+                    if (Model.TienePdfComercial)
+                    {
+                        textoConfirmarDeNuevo = "Confirmá nuevamente los datos del presupuesto antes de sustituir el PDF.";
+                    }
+
                     <div class="alert mensaje mensaje-advertencia mb-0" role="alert">
                         <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
 
                         <div class="mensaje-cuerpo">
-                            Confirmá nuevamente los datos del presupuesto
-                            antes de cargar el PDF.
+                            @textoConfirmarDeNuevo
                         </div>
                     </div>
                 }
