@@ -49,6 +49,7 @@ public class ConceptosPresupuestoController : Controller
     private readonly ConfirmarDatosPresupuesto _confirmarDatos;
     private readonly GenerarExcelPresupuesto _generarExcel;
     private readonly GuardarPdfComercialPresupuesto _guardarPdfComercial;
+    private readonly EnviarARevisionInternaPresupuesto _enviarARevisionInterna;
     private readonly ILogger<ConceptosPresupuestoController> _logger;
 
     public ConceptosPresupuestoController(
@@ -73,6 +74,7 @@ public class ConceptosPresupuestoController : Controller
         ConfirmarDatosPresupuesto confirmarDatos,
         GenerarExcelPresupuesto generarExcel,
         GuardarPdfComercialPresupuesto guardarPdfComercial,
+        EnviarARevisionInternaPresupuesto enviarARevisionInterna,
         ILogger<ConceptosPresupuestoController> logger)
     {
         _usuarios = usuarios;
@@ -96,6 +98,7 @@ public class ConceptosPresupuestoController : Controller
         _confirmarDatos = confirmarDatos;
         _generarExcel = generarExcel;
         _guardarPdfComercial = guardarPdfComercial;
+        _enviarARevisionInterna = enviarARevisionInterna;
         _logger = logger;
     }
 
@@ -344,8 +347,27 @@ public class ConceptosPresupuestoController : Controller
             tieneCambiosPendientes = borradorPendiente != null;
         }
 
+        // S4-T16 (US-017): el botón «Enviar a revisión interna» se muestra a quien tiene permiso
+        // y se habilita solo si se cumplen las condiciones. El servidor vuelve a comprobar todo
+        // al enviar, así que esto es solo para informar bien en pantalla.
+        bool puedeEnviarARevision =
+            PermisosConceptosPresupuesto.PuedeEnviarARevisionInterna(presupuesto, usuario);
+
+        string? motivoRevisionNoDisponible = null;
+
+        EstadoEnviarARevisionInterna? motivoDeRechazo =
+            ReglasRevisionInternaPresupuesto.ObtenerMotivoDeRechazo(presupuesto);
+
+        if (motivoDeRechazo != null)
+        {
+            motivoRevisionNoDisponible =
+                EnviarARevisionInternaPresupuesto.ObtenerMensaje(motivoDeRechazo.Value);
+        }
+
         return View(new DocumentosPresupuestoViewModel
         {
+            PuedeEnviarARevisionInterna = puedeEnviarARevision,
+            MotivoRevisionInternaNoDisponible = motivoRevisionNoDisponible,
             PresupuestoId = presupuesto.Id,
             Informacion = await ObtenerInformacionGeneralAsync(
                 presupuesto.Id, cancellationToken),
@@ -481,6 +503,88 @@ public class ConceptosPresupuestoController : Controller
 
 
 
+
+    // S4-T16 (US-017, RF-32): «Enviar a revisión interna» desde Documentos. Solo cambia el estado a
+    // Para revisión interna: no confirma la revisión ni envía nada al cliente (eso es US-018).
+    //
+    // No alcanza con ocultar el botón: el caso de uso comprueba en el servidor el rol, la
+    // responsabilidad, el estado, los datos confirmados y el PDF vigente (RNF-4, RNF-10).
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> EnviarARevisionInterna(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            ResultadoEnviarARevisionInterna resultado =
+                await _enviarARevisionInterna.EjecutarAsync(id, usuario, cancellationToken);
+
+            if (resultado.Estado == EstadoEnviarARevisionInterna.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado == EstadoEnviarARevisionInterna.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            if (resultado.Estado == EstadoEnviarARevisionInterna.Enviado)
+            {
+                TempData["MensajeExito"] =
+                    "El presupuesto pasó a revisión interna. Todavía no se envió nada al cliente.";
+
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            if (resultado.Estado == EstadoEnviarARevisionInterna.SinDatosConfirmados)
+            {
+                TempData["MensajeAdvertencia"] = resultado.MensajeError;
+
+                return RedirectToAction(nameof(Resumen), new { id });
+            }
+
+            if (resultado.Estado == EstadoEnviarARevisionInterna.ConfirmacionDesactualizada)
+            {
+                TempData["MensajeAdvertencia"] = resultado.MensajeError;
+
+                return RedirectToAction(nameof(Resumen), new { id });
+            }
+
+            // Estado no permitido, PDF ausente o desactualizado, o el presupuesto cambió mientras tanto.
+            TempData["MensajeError"] = resultado.MensajeError;
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: registramos solo el tipo de error. La transacción se deshizo entera,
+            // así que el presupuesto conserva el estado que tenía.
+            _logger.LogError(
+                "No se pudo enviar a revisión interna el presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            TempData["MensajeError"] =
+                "No se pudo enviar el presupuesto a revisión interna por un error inesperado. El estado no cambió; intentá nuevamente.";
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
+    }
 
     // S4-T11 (US-014, RF-38): «Generar Excel» desde Documentos. Es un GET porque solo consulta: no
     // cambia el presupuesto. El archivo se arma en memoria, se manda y no queda guardado en ningún lado.

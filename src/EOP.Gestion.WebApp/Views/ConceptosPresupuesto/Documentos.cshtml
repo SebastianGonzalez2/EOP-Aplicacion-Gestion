@@ -1,4 +1,6 @@
 @using EOP.Gestion.Core.CasosDeUso.Presupuestos
+@using EOP.Gestion.Core.Entidades.Presupuestos
+@using EOP.Gestion.Core.ServiciosDominio.Presupuestos
 @model EOP.Gestion.WebApp.ViewModels.Presupuestos.DocumentosPresupuestoViewModel
 
 @{
@@ -260,6 +262,71 @@
         </div>
     </section>
 
+    @* S4-T16 (US-017, RF-32): envío a revisión interna. Solo cambia el estado; no se envía nada al
+       cliente. El botón se habilita únicamente con datos confirmados al día y PDF vigente, y el
+       servidor vuelve a comprobarlo todo al enviar. *@
+
+    @if (informacion.Estado == EstadoPresupuesto.ParaRevisionInterna)
+    {
+        <section class="panel mb-4" aria-labelledby="titulo-revision-interna">
+            <div class="panel-encabezado">
+                <h2 id="titulo-revision-interna">Revisión interna</h2>
+            </div>
+
+            <div class="panel-cuerpo">
+                <div class="alert mensaje mensaje-info mb-0" role="status" id="estado-revision-interna">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+
+                    <div class="mensaje-cuerpo">
+                        El presupuesto está en revisión interna. Todavía no se envió nada al cliente.
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+    else if (Model.PuedeEnviarARevisionInterna
+        && ReglasRevisionInternaPresupuesto.EstadoPermiteEnviarARevisionInterna(informacion.Estado))
+    {
+        bool revisionInternaDisponible = Model.MotivoRevisionInternaNoDisponible == null;
+
+        <section class="panel mb-4" aria-labelledby="titulo-revision-interna">
+            <div class="panel-encabezado">
+                <h2 id="titulo-revision-interna">Revisión interna</h2>
+            </div>
+
+            <div class="panel-cuerpo">
+                <form asp-action="EnviarARevisionInterna"
+                      asp-route-id="@Model.PresupuestoId"
+                      method="post"
+                      id="formulario-revision-interna">
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <p class="small text-body-secondary mb-0">
+                            Antes de enviarlo al cliente, el presupuesto tiene que ser validado internamente.
+                            Esta acción no envía nada al cliente.
+                        </p>
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                id="boton-enviar-revision-interna"
+                                disabled="@(!revisionInternaDisponible)"
+                                aria-describedby="motivo-revision-interna-no-disponible">
+                            <i class="bi bi-send-check me-1" aria-hidden="true"></i>
+                            Enviar a revisión interna
+                        </button>
+                    </div>
+                </form>
+
+                @if (!revisionInternaDisponible)
+                {
+                    <p class="small mt-3 mb-0" id="motivo-revision-interna-no-disponible">
+                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>@Model.MotivoRevisionInternaNoDisponible
+                    </p>
+                }
+            </div>
+        </section>
+    }
+
     @* RF-31: mientras el presupuesto sea editable se puede volver, cambiar datos y confirmar de nuevo. *@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -291,4 +358,5 @@
 @section Scripts {
     <script src="~/js/descargar-excel.js" asp-append-version="true"></script>
     <script src="~/js/validar-pdf.js" asp-append-version="true"></script>
+    <script src="~/js/enviar-revision-interna.js" asp-append-version="true"></script>
 }

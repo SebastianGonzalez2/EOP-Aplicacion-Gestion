@@ -73,6 +73,13 @@ public class DocumentosPresupuestoViewModel
         get { return TienePdfComercial && !PdfComercialDesactualizado; }
     }
 
+    // S4-T16 (US-017, RF-73): es true si el usuario tiene permiso para enviar este presupuesto a
+    // revisión interna (Operador Responsable, Supervisor o Administrador). El estado se mira aparte.
+    public bool PuedeEnviarARevisionInterna { get; init; }
+
+    // Es null cuando se cumplen todas las condiciones para enviarlo. Si no, explica el motivo.
+    public string? MotivoRevisionInternaNoDisponible { get; init; }
+
     // S4-T11: a esta pantalla solo se llega con datos confirmados, así que para ofrecer el Excel
     // falta mirar que la confirmación no haya quedado vieja. El servidor lo vuelve a comprobar.
     public bool PuedeGenerarExcel

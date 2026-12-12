@@ -1,4 +1,5 @@
 using System.Data;
+using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
@@ -136,6 +137,83 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             await transaccion.CommitAsync(cancellationToken);
 
             return true;
+        }
+
+        // S4-T16 (US-017, RF-32): pasa el presupuesto a Para revisión interna.
+        //
+        // Se hace dentro de una transacción con la fila bloqueada, como al asociar el PDF, porque
+        // entre la consulta del caso de uso y este guardado otra persona pudo reemplazar el PDF,
+        // guardar cambios, cambiar el estado o modificar los permisos del usuario. Acá se decide
+        // con lo que hay realmente en la base, y si algo ya no se cumple no se guarda nada.
+        public async Task<EstadoEnviarARevisionInterna> EnviarARevisionInternaSiCumpleAsync(
+            int presupuestoId,
+            Usuario usuario,
+            CancellationToken cancellationToken = default)
+        {
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.RepeatableRead,
+                    cancellationToken);
+
+            Presupuesto? presupuestoActual = await _context.Presupuestos
+                .FromSqlInterpolated(
+                    $"SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = {presupuestoId}")
+                .AsNoTracking()
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (presupuestoActual == null)
+            {
+                return EstadoEnviarARevisionInterna.PresupuestoNoEncontrado;
+            }
+
+            // Volvemos a leer al usuario: su rol o su estado pueden haber cambiado
+            // desde que se abrió la solicitud (RNF-4).
+            Usuario? usuarioActual = await _context.Usuarios
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    actual => actual.Id == usuario.Id,
+                    cancellationToken);
+
+            if (usuarioActual == null
+                || usuarioActual.EntraObjectId != usuario.EntraObjectId
+                || !PermisosConceptosPresupuesto.PuedeEnviarARevisionInterna(
+                    presupuestoActual, usuarioActual))
+            {
+                return EstadoEnviarARevisionInterna.AccesoNoPermitido;
+            }
+
+            EstadoEnviarARevisionInterna? motivoDeRechazo =
+                ReglasRevisionInternaPresupuesto.ObtenerMotivoDeRechazo(presupuestoActual);
+
+            if (motivoDeRechazo != null)
+            {
+                return motivoDeRechazo.Value;
+            }
+
+            EstadoPresupuesto estadoAnterior = presupuestoActual.Estado;
+
+            presupuestoActual.PasarARevisionInterna();
+
+            // Actualizamos solo el estado. Además de la clave pedimos que el estado siga siendo el
+            // que leímos, por si algo lo cambió por otro camino. No tocamos totales, cotización
+            // ni el PDF: enviar a revisión no modifica el contenido del presupuesto.
+            int filasActualizadas = await _context.Presupuestos
+                .Where(actual => actual.Id == presupuestoId
+                    && actual.Estado == estadoAnterior)
+                .ExecuteUpdateAsync(
+                    cambios => cambios.SetProperty(
+                        actual => actual.Estado,
+                        presupuestoActual.Estado),
+                    cancellationToken);
+
+            if (filasActualizadas != 1)
+            {
+                return EstadoEnviarARevisionInterna.NoCompletado;
+            }
+
+            await transaccion.CommitAsync(cancellationToken);
+
+            return EstadoEnviarARevisionInterna.Enviado;
         }
 
         private static bool ConservaLosDatosDelPresupuesto(

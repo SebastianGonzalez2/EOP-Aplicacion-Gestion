@@ -1,3 +1,4 @@
+using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 
@@ -19,5 +20,11 @@ namespace EOP.Gestion.Core.Interfaces.Presupuestos
         // el presupuesto no haya cambiado mientras se subía el archivo.
         // S4-T15: también guarda la fecha de carga del PDF (en UTC).
         Task<bool> AsociarPdfComercialSiPuedeEditarAsync(Presupuesto presupuesto,Usuario usuario,string referencia,string nombreArchivo,DateTime fechaCargaUtc,CancellationToken cancellationToken = default);
+
+        // S4-T16 (US-017): pasa el presupuesto a «Para revisión interna».
+        // Bloquea la fila y vuelve a comprobar permisos, estado, datos confirmados y vigencia del PDF
+        // con lo que hay realmente en la base, porque pudieron cambiar desde la consulta del caso de uso.
+        // Devuelve Enviado si cambió el estado; si no, el motivo del rechazo y no se guarda nada.
+        Task<EstadoEnviarARevisionInterna> EnviarARevisionInternaSiCumpleAsync(int presupuestoId,Usuario usuario,CancellationToken cancellationToken = default);
     }
 }

@@ -90,6 +90,9 @@ builder.Services.AddScoped<Func<IServicioAlmacenamiento>>(proveedor =>
 // en Azure Blob Storage y asociarlo al presupuesto.
 builder.Services.AddScoped<GuardarPdfComercialPresupuesto>();
 
+// S4-T16 (US-017): envío del presupuesto a revisión interna.
+builder.Services.AddScoped<EnviarARevisionInternaPresupuesto>();
+
 // S3-T15 (US-003, US-042): descarte voluntario y gestión de los cambios sin guardar al cerrar sesión.
 builder.Services.AddScoped<DescartarCambiosPresupuesto>();
 builder.Services.AddScoped<ConsultarCambiosPendientesDelUsuario>();
