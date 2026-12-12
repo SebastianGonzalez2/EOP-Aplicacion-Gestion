@@ -1,0 +1,127 @@
+@model EOP.Gestion.WebApp.ViewModels.Proyectos.CrearProyectoDerivadoViewModel
+
+@{
+    ViewData["Title"] = "Crear proyecto desde un presupuesto";
+
+    // El Controller siempre lo carga antes de mostrar esta pantalla.
+    var presupuesto = Model.Presupuesto!;
+}
+
+@* Formulario de creación derivada (US-027), con la estructura de la sección 14 de
+   docs/diseno-visual/diseno-visual.md. Los datos del presupuesto se muestran como texto y no
+   como campos: no se pueden cambiar y el formulario no los envía. *@
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Presupuestos" asp-action="Index">Presupuestos</a></li>
+        <li class="breadcrumb-item text-break">
+            <a asp-controller="ConceptosPresupuesto" asp-action="Index" asp-route-id="@presupuesto.Id">@presupuesto.NombreProyecto</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Crear proyecto</li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div>
+        <h1>Crear proyecto</h1>
+        <p class="text-break">Proyecto del presupuesto @presupuesto.Codigo</p>
+    </div>
+</div>
+
+<partial name="_Mensajes" />
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <form asp-controller="Proyectos" asp-action="CrearDesdePresupuesto" asp-route-id="@presupuesto.Id"
+              method="post" class="panel" id="formulario-crear-proyecto">
+
+            @if (Model.DatosValidados)
+            {
+                <div class="seccion-form">
+                    <div class="alert mensaje mensaje-info mb-0" role="status">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <div class="mensaje-cuerpo">
+                            Los datos son válidos, pero todavía no se creó el proyecto ni se aprobó el presupuesto:
+                            la confirmación de las dos cosas juntas aún no está disponible.
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="seccion-form">
+                <h2>Datos del presupuesto</h2>
+                <p class="descripcion">Se toman del presupuesto, así que no hace falta volver a ingresarlos.</p>
+
+                <dl class="datos-generales datos-compactos gap-3 mb-0">
+                    <div class="dato px-0">
+                        <dt>Nombre del proyecto</dt>
+                        <dd>@presupuesto.NombreProyecto</dd>
+                    </div>
+                    <div class="dato px-0">
+                        <dt>Cliente</dt>
+                        <dd>@presupuesto.NombreCliente</dd>
+                    </div>
+                    <div class="dato px-0">
+                        <dt>Tipo de proyecto</dt>
+                        <dd>@presupuesto.NombreTipoProyecto</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="seccion-form">
+                <h2>Responsable y fechas</h2>
+                <p class="descripcion">Quién va a estar a cargo y cuándo se prevé hacer el trabajo.</p>
+
+                <div asp-validation-summary="ModelOnly" class="resumen-errores" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="ResponsableId" class="form-label">Responsable<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <select asp-for="ResponsableId" asp-items="Model.Responsables" class="form-select" required aria-required="true">
+                            <option value="">Seleccioná un responsable</option>
+                        </select>
+                        <span asp-validation-for="ResponsableId" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaInicio" class="form-label">Fecha de inicio<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <input asp-for="FechaInicio" type="date" class="form-control" required aria-required="true" />
+                        <span asp-validation-for="FechaInicio" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaEstimadaFinalizacion" class="form-label">Fecha estimada de finalización<span class="obligatorio" aria-hidden="true">*</span></label>
+                        <input asp-for="FechaEstimadaFinalizacion" type="date" class="form-control" required aria-required="true" />
+                        <span asp-validation-for="FechaEstimadaFinalizacion" class="error-campo"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-pie d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-outline-secondary" asp-controller="Presupuestos" asp-action="Index">Cancelar</a>
+                    <button type="submit" class="btn btn-primary" data-boton-crear data-texto-procesando="Validando…">Validar datos</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <aside class="col-xl-4">
+        <div class="panel panel-cuerpo">
+            <h2 class="h6 fw-bold">Antes de continuar</h2>
+            <ul class="small text-body-secondary ps-3 mb-0 d-grid gap-2">
+                <li>Solo podés seleccionar responsables activos.</li>
+                <li>El proyecto va a comenzar en estado Pendiente de inicio.</li>
+                <li>El código interno lo genera el sistema.</li>
+                <li>La fecha estimada de finalización no puede ser anterior a la de inicio.</li>
+                <li>Si cancelás, el presupuesto queda como está y no se crea ningún proyecto.</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/crear-proyecto.js" asp-append-version="true"></script>
+}

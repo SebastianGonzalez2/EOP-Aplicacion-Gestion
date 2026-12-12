@@ -114,6 +114,9 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // US-026 y RF-73: solamente Supervisor y Administrador crean proyectos manualmente.
         ["GET Proyectos/Crear"] = AdministradorOSupervisor,
         ["POST Proyectos/Crear"] = AdministradorOSupervisor,
+        // US-027 y RF-73: la creación a partir de un presupuesto es de Supervisor y Administrador.
+        ["GET Proyectos/CrearDesdePresupuesto"] = AdministradorOSupervisor,
+        ["POST Proyectos/CrearDesdePresupuesto"] = AdministradorOSupervisor,
         // RF-49: buscar y recargar los clientes del mismo formulario.
         ["GET Proyectos/BuscarClientes"] = AdministradorOSupervisor,
         ["POST Proyectos/ActualizarClientes"] = AdministradorOSupervisor,

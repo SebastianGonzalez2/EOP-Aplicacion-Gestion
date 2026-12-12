@@ -527,4 +527,75 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         Assert.Contains("FK_Proyectos_", excepcion.GetBaseException().Message);
         Assert.Equal(0, await ContarAsync());
     }
+
+    // S4-T25 (US-027): preparar el proyecto de un presupuesto no guarda ni gasta un correlativo.
+    [FactConSqlServer]
+    public async Task PrepararElProyectoDeUnPresupuesto_NoGuardaNadaNiConsumeElCorrelativo()
+    {
+        int presupuestoId = await CrearPresupuestoPendienteAsync();
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            var preparacion = new PrepararProyectoDerivado(
+                new RepositorioConceptosPresupuesto(contexto),
+                new ConsultaReferenciasPresupuesto(contexto),
+                CrearPreparacion(contexto));
+
+            ResultadoCreacionDerivada resultado = await preparacion.EjecutarAsync(
+                presupuestoId, _responsableId, new DateOnly(2026, 12, 14), new DateOnly(2027, 2, 12));
+
+            Assert.Equal(SituacionCreacionDerivada.Disponible, resultado.Situacion);
+            Assert.Empty(resultado.Errores);
+            Proyecto proyecto = resultado.Proyecto!;
+            Assert.Equal(
+                ("Obra del presupuesto", _clienteId, _tipoProyectoId, EstadoProyecto.PendienteDeInicio, 0, ""),
+                (proyecto.Nombre, proyecto.ClienteId, proyecto.TipoProyectoId, proyecto.Estado, proyecto.Id, proyecto.Codigo));
+            Assert.Equal(_responsableId, Assert.Single(proyecto.Participantes).UsuarioId);
+            Assert.False(contexto.ChangeTracker.HasChanges());
+        }
+
+        Assert.Equal(0, await ContarAsync());
+        Assert.Equal(1, (await AgregarConContextoNuevoAsync(CrearProyecto())).NumeroCorrelativo);
+    }
+
+    [FactConSqlServer]
+    public async Task DosPresupuestosNoPuedenCompartirProyecto()
+    {
+        int primero = await CrearPresupuestoPendienteAsync();
+        int segundo = await CrearPresupuestoPendienteAsync();
+        Proyecto proyecto = await AgregarConContextoNuevoAsync(CrearProyecto());
+        await AsignarProyectoAsync(primero, proyecto.Id);
+
+        DbUpdateException excepcion =
+            await Assert.ThrowsAsync<DbUpdateException>(() => AsignarProyectoAsync(segundo, proyecto.Id));
+
+        Assert.Contains("IX_Presupuestos_ProyectoId", excepcion.GetBaseException().Message);
+    }
+
+    private async Task<int> CrearPresupuestoPendienteAsync()
+    {
+        var presupuesto = new Presupuesto
+        {
+            NombreProyecto = "Obra del presupuesto",
+            ClienteId = _clienteId,
+            TipoProyectoId = _tipoProyectoId,
+            ResponsableId = _responsableId,
+            PlazoVigenciaDias = 30,
+            Estado = EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente,
+            FechaCreacion = new DateTime(2026, 12, 1, 12, 0, 0)
+        };
+
+        using EopDbContext contexto = CrearContexto();
+        await new RepositorioPresupuestos(contexto).AgregarConCodigoAsignadoAsync(presupuesto);
+
+        return presupuesto.Id;
+    }
+
+    private async Task AsignarProyectoAsync(int presupuestoId, int proyectoId)
+    {
+        using EopDbContext contexto = CrearContexto();
+        Presupuesto presupuesto = await contexto.Presupuestos.SingleAsync(p => p.Id == presupuestoId);
+        contexto.Entry(presupuesto).Property(p => p.ProyectoId).CurrentValue = proyectoId;
+        await contexto.SaveChangesAsync();
+    }
 }

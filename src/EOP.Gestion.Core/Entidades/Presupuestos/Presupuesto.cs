@@ -30,6 +30,11 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         // El usuario que creó el presupuesto. Se asigna solo, nadie lo elige (RF-01).
         public int ResponsableId { get; set; }
 
+        // El proyecto al que pertenece, o null si todavía no tiene ninguno. Un presupuesto tiene
+        // como máximo un proyecto y un proyecto como máximo un presupuesto. Todavía no lo asigna
+        // nadie: eso llega junto con la aprobación (S4-T27).
+        public int? ProyectoId { get; private set; }
+
         // Todo presupuesto recién creado está en Borrador (RF-02).
         public EstadoPresupuesto Estado { get; set; } = EstadoPresupuesto.Borrador;
 
