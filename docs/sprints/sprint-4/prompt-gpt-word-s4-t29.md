@@ -119,3 +119,47 @@ por:
 > Cuando un usuario autorizado intenta reenviarlo al Cliente
 > Entonces deberá cargar un PDF final actualizado y superar una nueva revisión antes de registrar un nuevo envío
 > Y no se le exigirá confirmar nuevamente los datos económicos.
+
+---
+
+## Segunda pasada — puntos que no se aplicaron
+
+Resultado de la primera pasada (12/12/2026): se aplicaron 13 de los 16 puntos. Quedaron pendientes 3.a, 4.a y 4.c, porque el Word tiene otra redacción que las copias de GitHub (las reglas de RF-44 y US-016 están numeradas y redactadas distinto; ya era así antes de S4-T29 y es aceptado, porque el criterio es la equivalencia funcional, ver [contraste-anteproyecto-rf-us.md](./contraste-anteproyecto-rf-us.md)). Además, en el escenario «modificación» de US-019 quedó un punto de más.
+
+Uso: igual que antes, con **Control de cambios** activado. Copiá desde «Actuá como…» hasta el final.
+
+---
+
+Actuá como editor técnico del anteproyecto «Sistema de Gestión EOP». En la pasada anterior quedaron pendientes tres cambios porque el texto de referencia no coincidía. Ahora las referencias son el texto que figura en el documento. Hacé **solo** estas modificaciones y aplicá las mismas reglas obligatorias de la pasada anterior (no modificar ningún otro texto, no reformular, respetar el estilo, filas nuevas con el formato de dos columnas, no improvisar si una referencia no coincide y listar al final cada cambio).
+
+### Cambio A — RF-44 (Cargar propuesta comercial final en formato PDF), Reglas de negocio
+
+Inmediatamente después de la regla 11, que empieza «Una nueva confirmación que modifique los valores económicos confirmados exigirá revisar la vigencia del PDF», y antes de la regla que empieza «El PDF desactualizado deberá conservarse», agregá esta regla nueva en la misma lista numerada (las reglas siguientes se renumeran solas):
+
+> El PDF final vigente también deberá considerarse desactualizado cuando se registre una Solicitud de modificación del cliente conforme a RF-35, aunque no se guarden modificaciones en los datos del presupuesto, porque corresponde a la propuesta sobre la que el cliente solicitó cambios. Si no se guardaron modificaciones económicas después de la última confirmación, no será necesario confirmar nuevamente los datos económicos para cargar el PDF actualizado.
+
+### Cambio B — US-016 (Tabla 27, Cargar propuesta comercial final en PDF), Reglas de negocio
+
+En la regla 1, al final, después de la oración «Los cambios temporales no guardados, su descarte y los guardados sin modificaciones no alterarán por sí solos la vigencia del PDF.», agregá en la misma regla:
+
+> También quedará desactualizado al registrarse una Solicitud de modificación del cliente (RF-35), aunque no se guarden modificaciones; si no se guardaron modificaciones económicas después de la última confirmación, bastará con cargar un PDF actualizado, sin confirmar nuevamente los datos económicos.
+
+### Cambio C — US-016 (Tabla 27), Criterios de aceptación
+
+Inmediatamente después del escenario «cargar un PDF actualizado» (el último antes de «Prioridad»), agregá estas dos filas:
+
+> **Escenario: solicitud de modificación del cliente**
+> Dado un Presupuesto Enviado / pendiente de respuesta del cliente con PDF final vigente
+> Cuando se registra una Solicitud de modificación del cliente
+> Entonces el PDF se conserva y queda marcado como desactualizado
+> Y no se permite volver a Para revisión interna hasta cargar uno actualizado.
+
+> **Escenario: PDF actualizado sin modificaciones económicas**
+> Dado un Presupuesto en Solicitud de modificación del cliente con PDF desactualizado
+> Y sin modificaciones económicas guardadas después de la última confirmación
+> Cuando el usuario carga un PDF actualizado conforme a RF-44
+> Entonces el nuevo PDF queda vigente sin exigir una nueva confirmación de los datos económicos.
+
+### Cambio D — US-019 (Tabla 30), escenario «modificación»
+
+En la línea «Y deberá volver a quedar habilitado para edición.», quitá el punto final, porque ahora le sigue la línea «Y el PDF final vigente, si existe, quedará desactualizado conforme a RF-44.». No cambies nada más del escenario.

@@ -509,7 +509,7 @@ Tabla 26. Historia de usuario US-015 — Generar propuesta comercial editable me
 
 ## US-016 — Cargar propuesta comercial final en PDF
 
-> **Modificación acordada el 12/12/2026 (S4-T29).** El registro de una Solicitud de modificación del cliente deja desactualizado el PDF vigente; si no se guardaron modificaciones económicas, se carga el PDF actualizado sin confirmar nuevamente. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
+> **Modificación acordada el 12/12/2026 (S4-T29).** El registro de una Solicitud de modificación del cliente deja desactualizado el PDF vigente; si no se guardaron modificaciones económicas, se carga el PDF actualizado sin confirmar nuevamente. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 296).**
 
 Figura 21. Mockup US-016 — Cargar propuesta comercial final en PDF
 
@@ -566,7 +566,7 @@ Tabla 28. Historia de usuario US-017 — Enviar presupuesto a revisión interna
 
 ## US-018 — Confirmar revisión y registrar el envío externo al cliente
 
-> **Precisión acordada el 12/12/2026 (S4-T29).** Se definió el texto predeterminado del mensaje precargado de WhatsApp. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.4. Pendiente de actualizar en el Word del anteproyecto.
+> **Precisión acordada el 12/12/2026 (S4-T29).** Se definió el texto predeterminado del mensaje precargado de WhatsApp. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.4. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 302).**
 
 Figura 23. Mockup US-018 — Confirmar revisión y enviar al cliente
 
@@ -599,7 +599,7 @@ Tabla 29. Historia de usuario US-018 — Confirmar revisión y registrar el env�
 
 ## US-019 — Registrar la respuesta del cliente
 
-> **Modificación acordada el 12/12/2026 (S4-T29).** Registrar la Solicitud de modificación del cliente deja desactualizado el PDF final vigente, y la confirmación económica se repite solo si se guardaron modificaciones económicas. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
+> **Modificación acordada el 12/12/2026 (S4-T29).** Registrar la Solicitud de modificación del cliente deja desactualizado el PDF final vigente, y la confirmación económica se repite solo si se guardaron modificaciones económicas. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 305).**
 
 Figura 24. Mockup US-019 — Registrar la respuesta del cliente
 

@@ -301,7 +301,7 @@ Los RNF no establecen dónde ni cómo se presentan estos avisos, y el cambio no 
 **Tarea:** S4-T29 [ANA] — Revisar flujo comercial y documental ([Trello](https://trello.com/c/UmI6UPAA)). Revisión completa en [revision-flujo-comercial-documental.md](../../arquitectura/revision-flujo-comercial-documental.md).  
 **Tareas relacionadas:** S4-T15 (PR #158), S4-T17, S4-T18, S4-T19, S4-T22, S4-T24, S4-T33 y US-020 (Sprint 7).  
 **Clasificación:** una modificación de requerimientos existentes (7.2), una precisión de requerimientos existentes (7.4), una decisión de diseño (7.1) y una decisión de planificación (7.3). No se crean nuevos RF, RNF ni US.  
-**Estado:** decisiones acordadas por el integrante del equipo el 12/12/2026. Copias Markdown de RF-34, RF-35, RF-44, US-016, US-018 y US-019 actualizadas en la rama `docs/S4-T29-revision-flujo-comercial`; actualización del Word pendiente (instrucciones en [prompt-gpt-word-s4-t29.md](./prompt-gpt-word-s4-t29.md)). Implementación y pruebas pendientes de las tareas correspondientes.
+**Estado:** decisiones acordadas por el integrante del equipo el 12/12/2026. Copias Markdown de RF-34, RF-35, RF-44, US-016, US-018 y US-019 actualizadas en la rama `docs/S4-T29-revision-flujo-comercial`; Word actualizado y contrastado el 12/12/2026 en dos pasadas (instrucciones en [prompt-gpt-word-s4-t29.md](./prompt-gpt-word-s4-t29.md)). Implementación y pruebas pendientes de las tareas correspondientes.
 
 ### 7.1. Fecha de carga del PDF comercial (decisión de diseño)
 
@@ -363,9 +363,9 @@ RF-34 y US-018 mencionaban un «mensaje precargado» sin definir su texto. Se ac
 - [x] Registrar el hallazgo, las decisiones y los artefactos afectados.
 - [x] Actualizar las copias Markdown de RF-034, RF-035, RF-044, US-016, US-018 y US-019 en la rama `docs/S4-T29-revision-flujo-comercial`.
 - [x] Preparar las instrucciones para actualizar el Word.
-- [ ] Actualizar el Word, contrastarlo con las copias Markdown y ajustar diferencias.
-- [ ] Revisar e integrar la PR documental conforme al proceso de gestión de cambios.
-- [ ] Agregar la fecha de carga del PDF en la rama de S4-T15 (PR #158) y llevarla a la rama de S4-T16 (PR #159).
-- [ ] Actualizar en Trello las descripciones de S4-T15, S4-T22 y S4-T24.
+- [x] Actualizar el Word, contrastarlo con las copias Markdown y ajustar diferencias (12/12/2026). Primera pasada: 13 de 16 cambios; segunda pasada: 3.a (RF-44), 4.a y 4.c (US-016) y un punto de más en US-019. Contenido equivalente al de GitHub (PDF del 12/12/2026: RF-34 p. 151, RF-35 p. 152, RF-44 p. 162, US-016 p. 296, US-018 p. 302, US-019 p. 305). Revisiones aceptadas e índice actualizado en el Word.
+- [x] Revisar e integrar la PR documental conforme al proceso de gestión de cambios (PR #161, integrada el 12/12/2026; el registro del Word va en una PR complementaria).
+- [x] Agregar la fecha de carga del PDF en la rama de S4-T15 (PR #158, commit 4a83581) y llevarla a la rama de S4-T16 (PR #159, commit 854cb9e).
+- [x] Actualizar en Trello las descripciones de S4-T15, S4-T22 y S4-T24 (12/12/2026).
 - [ ] Implementar y probar las decisiones en sus tareas, sin adelantar funcionalidades.
 - [ ] Incorporar las decisiones y sus evidencias al documentar el Sprint 4.
