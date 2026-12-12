@@ -1267,7 +1267,7 @@ Prioridad: Alta.
 
 ## RF-034 — Registrar envío externo de la propuesta comercial
 
-> **Precisión acordada el 12/12/2026 (S4-T29).** Se definió el texto predeterminado del mensaje precargado de WhatsApp. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.4. Pendiente de actualizar en el Word del anteproyecto.
+> **Precisión acordada el 12/12/2026 (S4-T29).** Se definió el texto predeterminado del mensaje precargado de WhatsApp. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.4. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 151).**
 
 
 **Descripción**
@@ -1317,7 +1317,7 @@ Prioridad: Alta.
 
 ## RF-035 — Registrar respuesta del cliente al presupuesto
 
-> **Modificación acordada el 12/12/2026 (S4-T29).** Registrar la Solicitud de modificación del cliente deja desactualizado el PDF final vigente, y la confirmación económica se repite solo si se guardaron modificaciones económicas. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
+> **Modificación acordada el 12/12/2026 (S4-T29).** Registrar la Solicitud de modificación del cliente deja desactualizado el PDF final vigente, y la confirmación económica se repite solo si se guardaron modificaciones económicas. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 152).**
 
 
 **Descripción**
@@ -1676,7 +1676,7 @@ Prioridad: No aplica en la primera versión (fuera de alcance; prioridad origina
 
 ## RF-044 — Cargar propuesta comercial final en formato PDF
 
-> **Modificación acordada el 12/12/2026 (S4-T29).** Se agregó como causa de desactualización del PDF el registro de una Solicitud de modificación del cliente. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
+> **Modificación acordada el 12/12/2026 (S4-T29).** Se agregó como causa de desactualización del PDF el registro de una Solicitud de modificación del cliente. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. **Incorporada al anteproyecto (PDF del 12/12/2026, p. 162).**
 
 
 **Descripción**
