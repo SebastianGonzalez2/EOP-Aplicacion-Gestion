@@ -1267,6 +1267,8 @@ Prioridad: Alta.
 
 ## RF-034 — Registrar envío externo de la propuesta comercial
 
+> **Precisión acordada el 12/12/2026 (S4-T29).** Se definió el texto predeterminado del mensaje precargado de WhatsApp. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.4. Pendiente de actualizar en el Word del anteproyecto.
+
 
 **Descripción**
 
@@ -1286,6 +1288,8 @@ El envío real de la propuesta se realizará mediante herramientas externas a la
 Los únicos medios de envío que podrán registrarse serán Correo electrónico y WhatsApp.
 
 El sistema deberá permitir descargar el PDF vigente para facilitar su envío externo. Cuando el usuario elija WhatsApp, deberá ofrecer la acción Abrir WhatsApp, que abre mediante Click to Chat la conversación con el número de WhatsApp registrado del Cliente y un mensaje precargado, sin adjuntar ni enviar documentos automáticamente.
+
+El mensaje precargado será «Hola, te enviamos la propuesta comercial del proyecto [Nombre del proyecto]. Quedamos a disposición.», reemplazando [Nombre del proyecto] por el nombre del proyecto registrado en el presupuesto. El usuario podrá modificarlo o borrarlo en WhatsApp antes de enviarlo. El mensaje no incluirá enlaces al PDF ni a otros documentos, que se conservan almacenados de forma privada.
 
 La selección de un medio o la apertura de WhatsApp no deberán interpretarse como evidencia de envío realizado.
 
@@ -1312,6 +1316,8 @@ Necesidad asociada: N-01.
 Prioridad: Alta.
 
 ## RF-035 — Registrar respuesta del cliente al presupuesto
+
+> **Modificación acordada el 12/12/2026 (S4-T29).** Registrar la Solicitud de modificación del cliente deja desactualizado el PDF final vigente, y la confirmación económica se repite solo si se guardaron modificaciones económicas. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
 
 
 **Descripción**
@@ -1354,9 +1360,9 @@ Al seleccionar Aprobar y confirmar la acción, si el presupuesto no se encuentra
 
 Al seleccionar Rechazar, se solicitará confirmación y se exigirá seleccionar un Motivo de rechazo del catálogo cerrado mediante desplegable. Sin Motivo no se permitirá confirmar; al confirmar, el Presupuesto pasará a Rechazado, quedará almacenado el Motivo junto al Presupuesto y no se generará un Proyecto. Si se cancela, no cambiará el Estado ni se registrarán rechazo o Motivo. El Motivo confirmado quedará disponible para consulta posterior y estadísticas; para Aprobar y Solicitud de modificación no será obligatorio, ni se atribuirá por vencimiento o cancelación.
 
-Al seleccionar Solicitud de modificación, el presupuesto deberá pasar al estado correspondiente y volver a quedar habilitado para edición.
+Al seleccionar Solicitud de modificación, el presupuesto deberá pasar al estado correspondiente y volver a quedar habilitado para edición. Al registrarse la Solicitud de modificación, la propuesta comercial final PDF vigente, si existe, quedará desactualizada conforme a RF-44: se conservará, pero deberá cargarse un PDF actualizado antes de regresar a Para revisión interna.
 
-Una nueva versión modificada deberá repetir el resumen y la confirmación de los datos económicos, la carga de un PDF final actualizado, la revisión interna y el registro del envío.
+Una nueva versión modificada deberá repetir la carga de un PDF final actualizado, la revisión interna y el registro del envío. El resumen y la confirmación de los datos económicos deberán repetirse cuando se hayan guardado modificaciones económicas después de la última confirmación; si no se guardaron, se mantendrá vigente la confirmación existente.
 
 Antes de ejecutar las acciones Aprobar, Rechazar o Solicitud de modificación, el sistema deberá solicitar al usuario la confirmación de la acción seleccionada. Para Rechazar, el catálogo definitivo y cerrado confirmado por EOP comprende exactamente: Precio elevado; Falta de presupuesto o recursos del cliente; Proyecto postergado / no es prioridad actualmente; Selección de otro proveedor o competidor; La propuesta no se ajusta a la necesidad del cliente; Falta de aprobación interna del cliente; El cliente ya cuenta con otra solución o proveedor; Otro. El Motivo seleccionado es obligatorio para confirmar el rechazo; sin Motivo no se cambiará el Estado ni se registrará un rechazo parcial. Otro es categoría válida sin texto libre adicional obligatorio.
 
@@ -1374,7 +1380,7 @@ Una vez completada correctamente la reapertura y restablecido el estado Enviado 
 
 Proceso de negocio al que responde: Seguimiento de presupuestos enviados.
 
-Dependencias: RF-34; RF-02.
+Dependencias: RF-34; RF-02; RF-44.
 
 Necesidad asociada: N-01.
 
@@ -1670,6 +1676,8 @@ Prioridad: No aplica en la primera versión (fuera de alcance; prioridad origina
 
 ## RF-044 — Cargar propuesta comercial final en formato PDF
 
+> **Modificación acordada el 12/12/2026 (S4-T29).** Se agregó como causa de desactualización del PDF el registro de una Solicitud de modificación del cliente. Ver [consideraciones-documentacion.md](../sprints/sprint-4/consideraciones-documentacion.md), sección 7.2. Pendiente de actualizar en el Word del anteproyecto.
+
 
 **Descripción**
 
@@ -1702,6 +1710,8 @@ No podrá enviarse el presupuesto a revisión interna mientras no exista una pro
 
 Si luego de cargar el PDF final se guardan modificaciones en los datos técnicos o económicos del presupuesto, el documento final deberá considerarse desactualizado desde el guardado, aun si los nuevos datos económicos todavía no fueron confirmados. Los cambios meramente temporales, su descarte y un guardado sin modificaciones no alterarán por sí solos la vigencia del PDF. Una nueva confirmación que modifique los valores económicos confirmados también exigirá revisar la vigencia conforme a esta regla; el mero transcurso del tiempo o una nueva publicación de la cotización no modificarán por sí solos los valores confirmados ni invalidarán el PDF.
 
+El PDF final vigente también deberá considerarse desactualizado cuando se registre una Solicitud de modificación del cliente conforme a RF-35, aunque no se guarden modificaciones en los datos del presupuesto, porque corresponde a la propuesta sobre la que el cliente solicitó cambios. Si no se guardaron modificaciones económicas después de la última confirmación, no será necesario confirmar nuevamente los datos económicos para cargar el PDF actualizado.
+
 El PDF desactualizado no se eliminará por ese motivo, pero no podrá utilizarse para continuar hacia la revisión interna. Una nueva confirmación no restablecerá por sí sola su vigencia: deberá cargarse un PDF actualizado que refleje los datos del presupuesto y los valores económicos confirmados. Se mantendrán las reglas de sustitución del archivo y registro del envío.
 
 La propuesta comercial final vigente deberá denominarse Pres. AAAAMMDD - Nombre del Proyecto.pdf, utilizando la fecha de creación y el nombre del proyecto registrados en el presupuesto.
@@ -1710,7 +1720,7 @@ Cuando se cargue un nuevo PDF final para el mismo presupuesto, conservará esta 
 
 Proceso de negocio al que responde: Gestión documental de la propuesta comercial.
 
-Dependencias: RF-29; RF-31; gestión documental del Presupuesto.
+Dependencias: RF-29; RF-31; RF-35; gestión documental del Presupuesto.
 
 Necesidad asociada: N-01.
 
