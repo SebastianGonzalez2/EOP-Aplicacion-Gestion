@@ -82,19 +82,35 @@ public class ConfiguracionPresupuestosTests
         Assert.Equal(
             [
                 "CK_Presupuestos_CodigoNoVacio",
+
                 // S3-T23: la confirmación económica se guarda completa y con una cotización positiva.
                 "CK_Presupuestos_ConfirmacionCompleta",
                 "CK_Presupuestos_CorrelativoDeCuatroCifras",
                 "CK_Presupuestos_CotizacionConfirmadaPositiva",
+
+                // S4-T18: el registro del envío debe estar completo.
+                "CK_Presupuestos_EnvioCompleto",
+
                 "CK_Presupuestos_EstadoValido",
+
+                // S4-T18: solo se permiten los medios de envío definidos.
+                "CK_Presupuestos_MedioEnvioValido",
+
                 "CK_Presupuestos_NombreProyectoNoVacio",
+
                 // S4-T14: la referencia y el nombre del PDF deben guardarse juntos.
                 "CK_Presupuestos_PdfComercialCompleto",
+
                 // S4-T15 (decisión de S4-T29): todo PDF tiene su fecha de carga.
                 "CK_Presupuestos_PdfComercialConFechaCarga",
+
                 // S4-T15: solo puede estar desactualizado un PDF que existe.
                 "CK_Presupuestos_PdfDesactualizadoConPdf",
-                "CK_Presupuestos_PlazoVigenciaPositivo"
+
+                "CK_Presupuestos_PlazoVigenciaPositivo",
+
+                // S4-T18: el vencimiento debe ser posterior a la fecha del envío.
+                "CK_Presupuestos_VencimientoPosteriorAlEnvio"
             ],
             restricciones);
     }

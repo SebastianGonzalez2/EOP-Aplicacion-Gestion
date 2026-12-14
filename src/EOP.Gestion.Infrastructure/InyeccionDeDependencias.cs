@@ -91,6 +91,10 @@ public static class InyeccionDeDependencias
         // Registramos el repositorio de presupuestos, que guarda el presupuesto
         // y le asigna su código interno.
         services.AddScoped<IRepositorioPresupuestos, RepositorioPresupuestos>();
+        
+        // S4-T18: repositorio para registrar el envío comercial.
+        services.AddScoped<IRepositorioEnvioPresupuesto, RepositorioPresupuestos>();
+
         services.AddScoped<IRepositorioConceptosPresupuesto, RepositorioConceptosPresupuesto>();
 
         // Registramos el repositorio de proyectos, que guarda el proyecto

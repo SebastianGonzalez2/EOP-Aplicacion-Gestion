@@ -37,11 +37,19 @@
         || clienteSeleccionado.HasValue
         || fechaSeleccionada.HasValue
         || responsableSeleccionado.HasValue;
+
+    // S4-T18 (US-018, RF-33 y RF-73):
+    // Solo Supervisor y Administrador pueden acceder
+    // al registro del envío comercial.
+    bool puedeRegistrarEnvio =
+        User.IsInRole("Supervisor")
+        || User.IsInRole("Administrador");
 }
 
 @* Listado y filtros de presupuestos (US-001).
    Mostramos los datos principales de cada presupuesto.
-   El acceso al detalle se implementará en S2-T28. *@
+   El acceso al detalle se implementará en S2-T28.
+   S4-T18: incorporamos el acceso al registro del envío comercial. *@
 
 <div class="encabezado">
     <div>
@@ -61,6 +69,7 @@
 
 @* Formulario GET: los filtros se envían en la URL.
    Buscar no crea ni modifica ningún presupuesto. *@
+
 <form asp-controller="Presupuestos"
       asp-action="Index"
       method="get"
@@ -73,6 +82,7 @@
         <div class="row g-3 align-items-end">
 
             @* Filtro por código del presupuesto. *@
+
             <div class="col-12 col-xl-4">
                 <label class="form-label" for="f-codigo">
                     Código
@@ -93,6 +103,7 @@
             </div>
 
             @* Filtro por estado del presupuesto. *@
+
             <div class="col-6 col-md-4 col-xl-2">
                 <label class="form-label" for="f-estado">
                     Estado
@@ -149,6 +160,7 @@
             @* Filtro por cliente.
                También incluimos clientes inactivos porque
                pueden tener presupuestos históricos. *@
+
             <div class="col-6 col-md-4 col-xl-3">
                 <label class="form-label" for="f-cliente">
                     Cliente
@@ -171,6 +183,7 @@
             </div>
 
             @* Filtro por fecha de creación. *@
+
             <div class="col-6 col-md-4 col-xl-3">
                 <label class="form-label" for="f-fecha">
                     Fecha de creación
@@ -190,6 +203,7 @@
             @* Filtro por responsable.
                Incluimos usuarios inactivos para que también
                puedan consultarse sus presupuestos anteriores. *@
+
             <div class="col-12 col-md-6 col-xl-4">
                 <label class="form-label" for="f-responsable">
                     Responsable
@@ -222,6 +236,7 @@
     </div>
 
     <div class="panel-pie d-flex flex-wrap gap-2 justify-content-between align-items-center">
+
         <span class="text-body-secondary small">
             Los filtros se pueden combinar para precisar los resultados.
         </span>
@@ -229,6 +244,7 @@
         <a asp-controller="Presupuestos"
            asp-action="Index"
            class="btn btn-link btn-sm text-decoration-none p-0">
+
             <i class="bi bi-x-circle me-1" aria-hidden="true"></i>
             Limpiar filtros
         </a>
@@ -241,7 +257,9 @@
     {
         @* Distinguimos entre un listado vacío y una búsqueda
            que no encontró presupuestos con los filtros aplicados. *@
+
         <div class="sin-resultados" role="status">
+
             <i class="bi bi-inbox" aria-hidden="true"></i>
 
             <h2>No se encontraron presupuestos.</h2>
@@ -254,12 +272,15 @@
             {
                 <p>Todavía no hay presupuestos registrados.</p>
             }
+
         </div>
     }
     else
     {
         <div class="table-responsive">
+
             <table class="table table-hover tabla">
+
                 <thead>
                     <tr>
                         <th scope="col">Código</th>
@@ -273,6 +294,7 @@
                 </thead>
 
                 <tbody>
+
                     @foreach (var presupuesto in Model)
                     {
                         // Convertimos el estado a su nombre visible.
@@ -329,6 +351,7 @@
                         }
 
                         <tr>
+
                             <td class="col-texto">
                                 @presupuesto.Codigo
                             </td>
@@ -337,7 +360,9 @@
                                 @presupuesto.NombreProyecto
                             </td>
 
-                            <td>@presupuesto.NombreCliente</td>
+                            <td>
+                                @presupuesto.NombreCliente
+                            </td>
 
                             <td>
                                 @ZonaHorariaUruguay.ConvertirUtcALocal(presupuesto.FechaCreacion).ToString("dd/MM/yyyy")
@@ -349,33 +374,72 @@
                                 </span>
                             </td>
 
-                            
-                            <td>@presupuesto.NombreResponsable</td>
+                            <td>
+                                @presupuesto.NombreResponsable
+                            </td>
 
                             @* Permite abrir el detalle del presupuesto seleccionado.
-                            Enviamos su ID para que el Controller pueda buscarlo.
-                            UI-presupuestos: el enlace lleva directo a la pantalla del presupuesto
-                            (información general + conceptos), sin el paso intermedio de detalle. *@
-                            <td>
-                                <a asp-controller="ConceptosPresupuesto"
-                                   asp-action="Index"
-                                   asp-route-id="@presupuesto.Id"
-                                   class="btn btn-outline-secondary btn-sm px-2"
-                                   aria-label="Abrir el presupuesto @presupuesto.Codigo"
-                                   title="Abrir el presupuesto @presupuesto.Codigo">
+                               Enviamos su ID para que el Controller pueda buscarlo.
+                               UI-presupuestos: el enlace lleva directo a la pantalla del presupuesto
+                               (información general + conceptos), sin el paso intermedio de detalle. *@
 
-                                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                                </a>
+                            <td>
+
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+
+                                    <a asp-controller="ConceptosPresupuesto"
+                                       asp-action="Index"
+                                       asp-route-id="@presupuesto.Id"
+                                       class="btn btn-outline-secondary btn-sm px-2"
+                                       aria-label="Abrir el presupuesto @presupuesto.Codigo"
+                                       title="Abrir el presupuesto @presupuesto.Codigo">
+
+                                        <i class="bi bi-chevron-right"
+                                           aria-hidden="true"></i>
+
+                                    </a>
+
+                                    @* S4-T18 (US-018, RF-33 y RF-34):
+                                       Permite acceder al registro del envío desde el listado.
+                                       Solo aparece para Supervisor y Administrador
+                                       cuando el presupuesto está en revisión interna.
+
+                                       El servidor comprueba nuevamente los permisos,
+                                       el estado y la vigencia del PDF.
+                                       Abrir el registro no modifica el presupuesto. *@
+
+                                    @if (puedeRegistrarEnvio
+                                        && presupuesto.Estado == EstadoPresupuesto.ParaRevisionInterna)
+                                    {
+                                        <a asp-controller="ConceptosPresupuesto"
+                                           asp-action="RegistrarEnvio"
+                                           asp-route-id="@presupuesto.Id"
+                                           class="btn btn-outline-primary btn-sm"
+                                           title="Confirmar presupuesto">
+
+                                            <i class="bi bi-check-circle me-1"
+                                               aria-hidden="true"></i>
+
+                                            Confirmar presupuesto
+
+                                        </a>
+                                    }
+
+                                </div>
+
                             </td>
 
                         </tr>
                     }
+
                 </tbody>
             </table>
         </div>
 
         <div class="panel-pie">
+
             <span class="text-body-secondary small">
+
                 @if (Model.Count == 1)
                 {
                     @:Se muestra 1 presupuesto.
@@ -384,7 +448,9 @@
                 {
                     @:Se muestran @Model.Count presupuestos.
                 }
+
             </span>
+
         </div>
     }
 </section>

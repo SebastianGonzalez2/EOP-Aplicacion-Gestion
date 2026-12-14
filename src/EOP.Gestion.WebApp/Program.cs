@@ -100,6 +100,9 @@ builder.Services.AddScoped<ConsultarPdfComercialPresupuesto>();
 // S4-T16 (US-017): envío del presupuesto a revisión interna.
 builder.Services.AddScoped<EnviarARevisionInternaPresupuesto>();
 
+// S4-T18: registro del envío externo de la propuesta comercial.
+builder.Services.AddScoped<RegistrarEnvioPresupuesto>();
+
 // S3-T15 (US-003, US-042): descarte voluntario y gestión de los cambios sin guardar al cerrar sesión.
 builder.Services.AddScoped<DescartarCambiosPresupuesto>();
 builder.Services.AddScoped<ConsultarCambiosPendientesDelUsuario>();

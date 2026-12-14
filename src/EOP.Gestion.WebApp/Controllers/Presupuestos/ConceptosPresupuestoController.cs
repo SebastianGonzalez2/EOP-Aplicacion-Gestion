@@ -14,7 +14,7 @@ using EOP.Gestion.WebApp.ViewModels.Presupuestos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Identity.Web;
-
+using EOP.Gestion.Core.Comun;
 
 
 namespace EOP.Gestion.WebApp.Controllers;
@@ -402,10 +402,33 @@ public class ConceptosPresupuestoController : Controller
     // Permite acceder al registro del envío comercial.
     // Esta acción solo consulta información, no modifica
     // el estado del presupuesto ni registra el envío.
+    // S4-T18: propone la fecha actual de Uruguay.
     [HttpGet]
     [Authorize(Roles = "Supervisor,Administrador")]
     public async Task<IActionResult> RegistrarEnvio(
         int id,
+        [FromServices] TimeProvider reloj,
+        CancellationToken cancellationToken)
+    {
+        DateOnly fechaActual = DateOnly.FromDateTime(
+            ZonaHorariaUruguay.ConvertirUtcALocal(
+                reloj.GetUtcNow().UtcDateTime));
+
+        return await PrepararRegistroEnvioAsync(
+            id,
+            null,
+            fechaActual,
+            fechaActual,
+            cancellationToken);
+    }
+
+    // S4-T18: preparamos la pantalla tanto al ingresar
+    // por primera vez como cuando el registro se rechaza.
+    private async Task<IActionResult> PrepararRegistroEnvioAsync(
+        int id,
+        MedioEnvioPresupuesto? medioEnvio,
+        DateOnly? fechaEnvio,
+        DateOnly fechaActual,
         CancellationToken cancellationToken)
     {
         Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
@@ -451,13 +474,132 @@ public class ConceptosPresupuestoController : Controller
                 informacion.NumeroWhatsApp,
                 informacion.NombreProyecto);
 
-        return View(new RegistrarEnvioPresupuestoViewModel
+        // El usuario debe volver a confirmar expresamente
+        // el envío después de corregir los datos.
+        ModelState.Remove(
+            nameof(RegistrarEnvioPresupuestoViewModel.EnvioConfirmado));
+
+        return View(nameof(RegistrarEnvio),
+            new RegistrarEnvioPresupuestoViewModel
+            {
+                PresupuestoId = presupuesto.Id,
+                Informacion = informacion,
+                NombrePdfComercial = presupuesto.NombrePdfComercial!,
+                EnlaceWhatsApp = enlaceWhatsApp,
+                FechaActual = fechaActual,
+                FechaEnvio = fechaEnvio,
+                MedioEnvio = medioEnvio,
+                EnvioConfirmado = false
+            });
+    }
+
+    // S4-T18 (US-018, RF-33, RF-34 y RF-36):
+    // Registra el envío externo y confirma la revisión interna.
+    // Solo se ejecuta cuando el usuario confirma el formulario.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Supervisor,Administrador")]
+    public async Task<IActionResult> ConfirmarEnvio(
+        int id,
+        MedioEnvioPresupuesto? medioEnvio,
+        DateOnly? fechaEnvio,
+        bool envioConfirmado,
+        [FromServices] RegistrarEnvioPresupuesto registrarEnvio,
+        [FromServices] TimeProvider reloj,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null
+            || !PermisosConceptosPresupuesto.PuedeRegistrarEnvio(usuario))
         {
-            PresupuestoId = presupuesto.Id,
-            Informacion = informacion,
-            NombrePdfComercial = presupuesto.NombrePdfComercial!,
-            EnlaceWhatsApp = enlaceWhatsApp
-        });
+            return Forbid();
+        }
+
+        // Obtenemos la fecha actual en Uruguay,
+        // independientemente de la zona horaria del servidor.
+        DateOnly fechaActual = DateOnly.FromDateTime(
+            ZonaHorariaUruguay.ConvertirUtcALocal(
+                reloj.GetUtcNow().UtcDateTime));
+
+        // Si los datos recibidos no tienen un formato válido,
+        // no intentamos registrar el envío.
+        if (!ModelState.IsValid)
+        {
+            TempData["MensajeError"] =
+                "Revisá los datos ingresados para registrar el envío.";
+
+            return await PrepararRegistroEnvioAsync(
+                id,
+                medioEnvio,
+                fechaEnvio,
+                fechaActual,
+                cancellationToken);
+        }
+
+        try
+        {
+            ResultadoRegistroEnvioPresupuesto resultado =
+                await registrarEnvio.EjecutarAsync(
+                    id,
+                    usuario,
+                    medioEnvio,
+                    fechaEnvio,
+                    envioConfirmado,
+                    cancellationToken);
+
+            if (resultado.Estado ==
+                EstadoRegistroEnvioPresupuesto.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado ==
+                EstadoRegistroEnvioPresupuesto.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            if (resultado.Estado ==
+                EstadoRegistroEnvioPresupuesto.Registrado)
+            {
+                TempData["MensajeExito"] =
+                    "La revisión interna quedó confirmada y el envío comercial se registró correctamente.";
+
+                return RedirectToAction(nameof(Documentos), new { id });
+            }
+
+            TempData["MensajeError"] = resultado.MensajeError;
+
+            // Conservamos el medio y la fecha ingresados
+            // para que el usuario pueda corregirlos.
+            return await PrepararRegistroEnvioAsync(
+                id,
+                medioEnvio,
+                fechaEnvio,
+                fechaActual,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: registramos únicamente información técnica,
+            // sin exponer datos sensibles ni detalles internos.
+            _logger.LogError(
+                "No se pudo registrar el envío del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            TempData["MensajeError"] =
+                "No se pudo confirmar el resultado del registro. Volvé a consultar el presupuesto.";
+
+            return RedirectToAction(nameof(Documentos), new { id });
+        }
     }
 
     // S4-T17 (US-018, RF-34, RNF-5):
