@@ -3,7 +3,7 @@
 **Proyecto:** EOP — Sistema de Gestión  
 **Sprint:** 4  
 **Fecha de revisión:** 14/12/2026  
-**Referencia:** rama `test/S4-T32-excel-pdf`, creada desde `main` en el commit [c194745](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/c194745).
+**Referencia:** [PR #165](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/165), rama `test/S4-T32-excel-pdf`, creada desde `main` en el commit [c194745](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/c194745).
 
 ## 1. Objetivo y alcance
 
@@ -73,7 +73,7 @@ Compilación de la solución en Release sin errores. Ejecución local con SQL Se
 
 Las dos omisiones corresponden a las pruebas contra la API real de datosUruguay, que requieren habilitarse expresamente.
 
-El resultado de la integración continua figura en los checks del PR; antes de integrar, el del último commit debe estar aprobado.
+El resultado de la integración continua figura en los [checks del PR #165](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/165/checks); antes de integrar, el del último commit debe estar aprobado.
 
 ## 8. Conclusión
 
