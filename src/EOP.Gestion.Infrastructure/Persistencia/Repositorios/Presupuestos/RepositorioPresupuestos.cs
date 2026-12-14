@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
 {
-    public class RepositorioPresupuestos : IRepositorioPresupuestos
+    public class RepositorioPresupuestos : IRepositorioPresupuestos, IRepositorioEnvioPresupuesto
     {
         private readonly EopDbContext _context;
 
@@ -216,6 +216,126 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             return EstadoEnviarARevisionInterna.Enviado;
         }
 
+        // S4-T18 (US-018, RF-33, RF-34 y RF-36):
+        // Registra el envío y confirma la revisión interna
+        // dentro de una única transacción.
+        public async Task<ResultadoRegistroEnvioPresupuesto> RegistrarEnvioAsync(
+            int presupuestoId,
+            Usuario usuario,
+            MedioEnvioPresupuesto medioEnvio,
+            DateOnly fechaEnvio,
+            DateOnly fechaActual,
+            CancellationToken cancellationToken = default)
+        {
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.RepeatableRead,
+                    cancellationToken);
+
+            // Bloqueamos la fila del presupuesto para evitar
+            // modificaciones simultáneas durante el registro.
+            Presupuesto? presupuestoActual = await _context.Presupuestos
+                .FromSqlInterpolated(
+                    $"SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = {presupuestoId}")
+                .AsNoTracking()
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (presupuestoActual == null)
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.PresupuestoNoEncontrado,
+                    "El presupuesto no existe.");
+            }
+
+            // Volvemos a consultar al usuario porque su rol
+            // o estado pudieron cambiar desde que abrió la pantalla.
+            Usuario? usuarioActual = await _context.Usuarios
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    actual => actual.Id == usuario.Id,
+                    cancellationToken);
+
+            if (usuarioActual == null
+                || usuarioActual.EntraObjectId != usuario.EntraObjectId
+                || !PermisosConceptosPresupuesto.PuedeRegistrarEnvio(
+                    usuarioActual))
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.AccesoNoPermitido,
+                    "No tenés permiso para registrar el envío.");
+            }
+
+            // Comprobamos nuevamente el estado del presupuesto
+            // y la vigencia del PDF con los datos de la base.
+            string? motivoDeRechazo =
+                ReglasEnvioPresupuesto.ObtenerMotivoDeRechazo(
+                    presupuestoActual);
+
+            if (motivoDeRechazo != null)
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.CondicionesNoCumplidas,
+                    motivoDeRechazo);
+            }
+
+            // La entidad valida el medio, las fechas y el vencimiento
+            // antes de modificar sus propiedades.
+            try
+            {
+                presupuestoActual.RegistrarEnvio(
+                    medioEnvio,
+                    fechaEnvio,
+                    fechaActual);
+            }
+            catch (ArgumentException excepcion)
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.CondicionesNoCumplidas,
+                    excepcion.Message);
+            }
+            catch (InvalidOperationException excepcion)
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.CondicionesNoCumplidas,
+                    excepcion.Message);
+            }
+
+            // Actualizamos únicamente los datos relacionados con el envío.
+            // No modificamos los importes, la cotización ni el PDF.
+            int filasActualizadas = await _context.Presupuestos
+                .Where(actual =>
+                    actual.Id == presupuestoId
+                    && actual.Estado == EstadoPresupuesto.ParaRevisionInterna)
+                .ExecuteUpdateAsync(
+                    cambios => cambios
+                        .SetProperty(
+                            actual => actual.MedioEnvio,
+                            presupuestoActual.MedioEnvio)
+                        .SetProperty(
+                            actual => actual.FechaEnvio,
+                            presupuestoActual.FechaEnvio)
+                        .SetProperty(
+                            actual => actual.FechaVencimiento,
+                            presupuestoActual.FechaVencimiento)
+                        .SetProperty(
+                            actual => actual.Estado,
+                            presupuestoActual.Estado),
+                    cancellationToken);
+
+            if (filasActualizadas != 1)
+            {
+                return new ResultadoRegistroEnvioPresupuesto(
+                    EstadoRegistroEnvioPresupuesto.NoCompletado,
+                    "El presupuesto cambió mientras se registraba el envío.");
+            }
+
+            // Confirmamos la transacción únicamente cuando
+            // todos los datos se guardaron correctamente.
+            await transaccion.CommitAsync(cancellationToken);
+
+            return new ResultadoRegistroEnvioPresupuesto(
+                EstadoRegistroEnvioPresupuesto.Registrado);
+        }
         private static bool ConservaLosDatosDelPresupuesto(
             Presupuesto presupuesto,
             Presupuesto presupuestoActual)

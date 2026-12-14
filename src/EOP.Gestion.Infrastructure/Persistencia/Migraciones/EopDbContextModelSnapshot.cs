@@ -305,6 +305,15 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateOnly?>("FechaEnvio")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("MedioEnvio")
+                        .HasColumnType("int");
+
                     b.Property<string>("NombrePdfComercial")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -374,7 +383,11 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
 
                             t.HasCheckConstraint("CK_Presupuestos_CotizacionConfirmadaPositiva", "[CotizacionConfirmada] IS NULL OR [CotizacionConfirmada] > 0");
 
+                            t.HasCheckConstraint("CK_Presupuestos_EnvioCompleto", "([MedioEnvio] IS NULL AND [FechaEnvio] IS NULL AND [FechaVencimiento] IS NULL) OR ([MedioEnvio] IS NOT NULL AND [FechaEnvio] IS NOT NULL AND [FechaVencimiento] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Presupuestos_EstadoValido", "[Estado] IN (1, 2, 3, 4, 5, 6, 7, 8)");
+
+                            t.HasCheckConstraint("CK_Presupuestos_MedioEnvioValido", "[MedioEnvio] IS NULL OR [MedioEnvio] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
 
@@ -385,6 +398,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                             t.HasCheckConstraint("CK_Presupuestos_PdfDesactualizadoConPdf", "[PdfComercialDesactualizado] = 0 OR [ReferenciaPdfComercial] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Presupuestos_PlazoVigenciaPositivo", "[PlazoVigenciaDias] > 0");
+
+                            t.HasCheckConstraint("CK_Presupuestos_VencimientoPosteriorAlEnvio", "[FechaVencimiento] IS NULL OR [FechaVencimiento] > [FechaEnvio]");
                         });
                 });
 

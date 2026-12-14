@@ -60,20 +60,24 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // comprueban además el estado del presupuesto y la responsabilidad si se trata de un Operador.
         ["GET ConceptosPresupuesto/Index"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/Agregar"] = "Administrador,Operador,Supervisor",
+
         // S3-T37: editar y eliminar una fila, con las mismas restricciones que el alta.
         ["POST ConceptosPresupuesto/EditarConcepto"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/EliminarConcepto"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/GuardarBorrador"] = "Administrador,Operador,Supervisor",
+
         // S3-T15: el descarte voluntario solo borra el borrador temporal del propio usuario.
         ["POST ConceptosPresupuesto/DescartarCambios"] = "Administrador,Operador,Supervisor",
 
         // S3-T21 (US-013): los tres roles pueden entrar al resumen; el servidor además exige que
         // el Operador sea el responsable del presupuesto.
         ["GET ConceptosPresupuesto/Resumen"] = "Administrador,Operador,Supervisor",
+
         // S3-T23 (US-013): confirmar exige además estado editable y, para el Operador, ser el
         // responsable. Documentos lo consultan los mismos usuarios que ven el resumen.
         ["POST ConceptosPresupuesto/ConfirmarDatos"] = "Administrador,Operador,Supervisor",
         ["GET ConceptosPresupuesto/Documentos"] = "Administrador,Operador,Supervisor",
+
         // S4-T11 (US-014): descargar el Excel es una consulta, con los mismos permisos que Documentos.
         ["GET ConceptosPresupuesto/DescargarExcel"] = "Administrador,Operador,Supervisor",
 
@@ -92,12 +96,18 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["GET ConceptosPresupuesto/RegistrarEnvio"] = AdministradorOSupervisor,
         ["GET ConceptosPresupuesto/ConsultarPdfComercial"] = AdministradorOSupervisor,
 
+        // S4-T18 (US-018, RF-33, RF-34 y RF-73):
+        // Solo Supervisor y Administrador pueden confirmar
+        // el registro del envío comercial al cliente.
+        ["POST ConceptosPresupuesto/ConfirmarEnvio"] = AdministradorOSupervisor,
+
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
         ["GET ConceptosPresupuesto/SeleccionarMaterial"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/AsignarMaterial"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/CambiarProveedor"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/ActualizarReferencia"] = "Administrador,Operador,Supervisor",
+
         // UI-presupuestos: el selector de materiales (listado del catálogo y referencias de un
         // material). Solo leen el catálogo; el servidor además exige poder editar el presupuesto.
         ["GET ConceptosPresupuesto/CatalogoMateriales"] = "Administrador,Operador,Supervisor",
@@ -117,17 +127,22 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
 
         // US-025 y RF-73: los tres roles consultan el listado de proyectos.
         ["GET Proyectos/Index"] = "Administrador,Operador,Supervisor",
+
         // US-026 y RF-73: solamente Supervisor y Administrador crean proyectos manualmente.
         ["GET Proyectos/Crear"] = AdministradorOSupervisor,
         ["POST Proyectos/Crear"] = AdministradorOSupervisor,
+
         // US-027 y RF-73: la creación a partir de un presupuesto es de Supervisor y Administrador.
         ["GET Proyectos/CrearDesdePresupuesto"] = AdministradorOSupervisor,
         ["POST Proyectos/CrearDesdePresupuesto"] = AdministradorOSupervisor,
+
         // RF-49: buscar y recargar los clientes del mismo formulario.
         ["GET Proyectos/BuscarClientes"] = AdministradorOSupervisor,
         ["POST Proyectos/ActualizarClientes"] = AdministradorOSupervisor,
+
         // RF-54 y RF-73: los tres roles consultan la ficha de un proyecto.
         ["GET Proyectos/Detalle"] = "Administrador,Operador,Supervisor",
+
         // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",

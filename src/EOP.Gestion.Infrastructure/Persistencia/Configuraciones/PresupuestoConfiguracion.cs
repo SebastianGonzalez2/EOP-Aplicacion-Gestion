@@ -65,7 +65,31 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
                 "CK_Presupuestos_PdfComercialConFechaCarga",
                 "([ReferenciaPdfComercial] IS NULL AND [FechaCargaPdfComercial] IS NULL) OR " +
                 "([ReferenciaPdfComercial] IS NOT NULL AND [FechaCargaPdfComercial] IS NOT NULL)");
+
+            // S4-T18 (RF-34 y RF-36):
+            // El registro del envío debe estar completo.
+            // Los tres campos deben ser NULL o estar informados.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_EnvioCompleto",
+                "([MedioEnvio] IS NULL AND [FechaEnvio] IS NULL " +
+                "AND [FechaVencimiento] IS NULL) OR " +
+                "([MedioEnvio] IS NOT NULL AND [FechaEnvio] IS NOT NULL " +
+                "AND [FechaVencimiento] IS NOT NULL)");
+
+            // Los únicos medios permitidos son
+            // Correo electrónico (1) y WhatsApp (2).
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_MedioEnvioValido",
+                "[MedioEnvio] IS NULL OR [MedioEnvio] IN (1, 2)");
+
+            // El vencimiento debe ser posterior a la fecha del envío.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_VencimientoPosteriorAlEnvio",
+                "[FechaVencimiento] IS NULL OR [FechaVencimiento] > [FechaEnvio]");
         });
+
+
+
 
         builder.HasKey(p => p.Id);
 
@@ -146,6 +170,20 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
 
         // S4-T15: fecha (UTC) de la última carga del PDF. Es NULL mientras no haya PDF.
         builder.Property(p => p.FechaCargaPdfComercial)
+            .IsRequired(false);
+
+        // S4-T18: el medio de envío se guarda como entero.
+        // Es opcional mientras no se haya registrado el envío.
+        builder.Property(p => p.MedioEnvio)
+            .HasConversion<int>()
+            .IsRequired(false);
+
+        // Fecha calendario del envío externo.
+        builder.Property(p => p.FechaEnvio)
+            .IsRequired(false);
+
+        // Fecha calculada según el plazo de vigencia.
+        builder.Property(p => p.FechaVencimiento)
             .IsRequired(false);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de

@@ -1,3 +1,5 @@
+using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 namespace EOP.Gestion.Core.Entidades.Presupuestos
 {
     // Un presupuesto de EOP (RF-01 y RF-02). Esta clase solo representa los datos básicos del alta;
@@ -90,6 +92,20 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         // (S4-T19) no tenga una fecha anterior a la carga del PDF vigente.
         public DateTime? FechaCargaPdfComercial { get; private set; }
 
+        // S4-T18 (US-018, RF-34):
+        // Medio por el cual se envió efectivamente
+        // la propuesta comercial al cliente.
+        public MedioEnvioPresupuesto? MedioEnvio { get; private set; }
+
+        // Fecha del envío externo informado por el usuario.
+        // Se guarda el día calendario correspondiente a Uruguay.
+        public DateOnly? FechaEnvio { get; private set; }
+
+        // S4-T18 (RF-36):
+        // Se calcula sumando el plazo de vigencia
+        // a la fecha del envío registrado.
+        public DateOnly? FechaVencimiento { get; private set; }
+
         // Comprobación única de vigencia: la tienen que usar todos los flujos que dependan del PDF
         // (por ejemplo, el envío a revisión interna, que no se implementa en esta tarea).
         public bool PdfComercialVigente
@@ -111,6 +127,92 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             }
 
             Estado = EstadoPresupuesto.ParaRevisionInterna;
+        }
+
+        // S4-T18 (US-018, RF-33, RF-34 y RF-36):
+        // Registra el envío externo de la propuesta comercial.
+        // La revisión interna queda confirmada en el mismo acto
+        // en que se registra el envío.
+        public void RegistrarEnvio(
+            MedioEnvioPresupuesto medioEnvio,
+            DateOnly fechaEnvio,
+            DateOnly fechaActual)
+        {
+            // Solo se puede registrar el envío cuando
+            // el presupuesto está en revisión interna.
+            if (Estado != EstadoPresupuesto.ParaRevisionInterna)
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto debe estar en revisión interna.");
+            }
+
+            // La propuesta comercial tiene que existir
+            // y encontrarse vigente.
+            if (!PdfComercialVigente)
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto debe tener un PDF comercial vigente.");
+            }
+
+            // Solamente se permiten los medios definidos en RF-34.
+            if (medioEnvio != MedioEnvioPresupuesto.CorreoElectronico
+                && medioEnvio != MedioEnvioPresupuesto.WhatsApp)
+            {
+                throw new ArgumentException(
+                    "El medio de envío no es válido.",
+                    nameof(medioEnvio));
+            }
+
+            // La fecha informada no puede ser futura.
+            if (fechaEnvio > fechaActual)
+            {
+                throw new ArgumentException(
+                    "La fecha de envío no puede ser posterior a la fecha actual.",
+                    nameof(fechaEnvio));
+            }
+
+            if (!FechaCargaPdfComercial.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "No se encontró la fecha de carga del PDF comercial.");
+            }
+
+            // La fecha de carga está guardada en UTC.
+            // La convertimos al día calendario de Uruguay
+            // para compararla con la fecha de envío.
+            DateOnly fechaCargaPdf = DateOnly.FromDateTime(
+                ZonaHorariaUruguay.ConvertirUtcALocal(
+                    FechaCargaPdfComercial.Value));
+
+            if (fechaEnvio < fechaCargaPdf)
+            {
+                throw new ArgumentException(
+                    "La fecha de envío no puede ser anterior a la carga del PDF comercial.",
+                    nameof(fechaEnvio));
+            }
+
+            // Calculamos el vencimiento antes de modificar
+            // cualquier propiedad del presupuesto.
+            if (!CalculadorVencimientoPresupuesto.IntentarCalcular(
+                fechaEnvio,
+                PlazoVigenciaDias,
+                out DateOnly fechaVencimiento))
+            {
+                throw new InvalidOperationException(
+                    "El plazo de vigencia no permite calcular una fecha de vencimiento válida.");
+            }
+
+            // Recién cuando todas las condiciones se cumplen
+            // registramos los datos y cambiamos el estado.
+            MedioEnvio = medioEnvio;
+            FechaEnvio = fechaEnvio;
+            FechaVencimiento = fechaVencimiento;
+
+            Estado =
+                EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente;
+
+            // No modificamos los importes confirmados,
+            // la cotización ni el PDF comercial vigente.
         }
 
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.

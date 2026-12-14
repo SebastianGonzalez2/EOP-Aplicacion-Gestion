@@ -20,7 +20,8 @@
    datos. Muestra lo confirmado y permite generar el Excel (S4-T11, US-014).
    S4-T13 (US-016): incorpora el formulario y las validaciones de la propuesta comercial PDF.
    S4-T14 (US-016): almacenamiento privado y asociación del PDF al presupuesto.
-   S4-T15 (US-016): sustitución del PDF y control de su vigencia. *@
+   S4-T15 (US-016): sustitución del PDF y control de su vigencia.
+   S4-T17 y S4-T18 (US-018): acceso al registro del envío comercial. *@
 
 <div data-borrador-presupuesto data-presupuesto-id="@Model.PresupuestoId" data-cambios-pendientes="@indicadorPendientes">
     <nav aria-label="Ruta de navegación">
@@ -281,6 +282,44 @@
                         El presupuesto está en revisión interna. Todavía no se envió nada al cliente.
                     </div>
                 </div>
+
+                @* S4-T17 y S4-T18 (US-018, RF-33 y RF-34):
+                   Confirmar presupuesto abre el registro del envío.
+                   Todavía no modifica el estado del presupuesto.
+                   Solo Supervisor y Administrador pueden acceder. *@
+
+                @if (Model.PuedeRegistrarEnvio)
+                {
+                    <div class="d-flex justify-content-end mt-3">
+
+                        @if (Model.MotivoEnvioNoDisponible == null)
+                        {
+                            <a asp-action="RegistrarEnvio"
+                               asp-route-id="@Model.PresupuestoId"
+                               class="btn btn-primary">
+
+                                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                                Confirmar presupuesto
+                            </a>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="btn btn-primary"
+                                    disabled>
+                                Confirmar presupuesto
+                            </button>
+                        }
+
+                    </div>
+
+                    @if (Model.MotivoEnvioNoDisponible != null)
+                    {
+                        <p class="small mt-3 mb-0">
+                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>@Model.MotivoEnvioNoDisponible
+                        </p>
+                    }
+                }
             </div>
         </section>
     }
