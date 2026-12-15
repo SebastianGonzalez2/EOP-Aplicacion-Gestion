@@ -176,7 +176,7 @@ dotnet user-secrets set "AlmacenamientoBlob:TenantId" "<tenant-institucional>" -
 
 1. Probar el rechazo con una identidad sin el rol correspondiente (esperado: falla controlada sin datos sensibles en el registro).
 2. Probar desde una IP no autorizada (esperado: acceso denegado y falla controlada).
-3. En App Service: configurar la identidad administrada, el rol sobre el contenedor y una vía de red permitida (ver sección 3), y repetir la prueba de integración. **Sin esto, producción no podrá acceder al almacenamiento.**
+3. En App Service: configurar la identidad administrada, el rol sobre el contenedor y una vía de red permitida (ver sección 3), y repetir la prueba de integración. **Sin esto, producción no podrá acceder al almacenamiento.** *Resuelto para el entorno de pruebas en S4-T02 (14/12/2026), con un contenedor propio `documentos-eop-pruebas`: ver [s4-t02-entorno-pruebas-azure.md](../sprints/sprint-4/s4-t02-entorno-pruebas-azure.md).*
 4. Si el App Service queda en un tenant distinto del de la cuenta de almacenamiento, definir y verificar la autenticación entre tenants.
 
 ## 9. Trazabilidad

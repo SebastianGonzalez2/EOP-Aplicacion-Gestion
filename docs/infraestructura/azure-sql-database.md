@@ -269,7 +269,7 @@ Fuentes de Microsoft: [preguntas frecuentes de Azure SQL gratuito](https://learn
 - **Confirmado:** oferta gratuita Serverless y base pausada al consultar Información general; Microsoft documenta pausa por inactividad a los 15 minutos. **Falta comprobar la causa concreta** de los errores intermitentes mediante registros y una prueba de conexión.
 - Registrar el resultado de una **prueba nueva de conexión y consulta**, sin incluir datos sensibles.
 - **Revisado el formulario de restauración** el 16/11/2026: PITR disponible, punto más antiguo visible y redundancia local seleccionada; no se creó ninguna base. **Confirmado:** la política PITR de `eop-db-dev` es de **7 días**. **Pendiente:** antes de producción, autorizar y realizar una prueba real de recuperación considerando los costos; comprobar también la política del futuro entorno productivo.
-- Cuando se despliegue Azure App Service, comprobar su acceso real a la base. El acceso desde nuestra computadora no alcanza para darlo por validado.
+- Cuando se despliegue Azure App Service, comprobar su acceso real a la base. El acceso desde nuestra computadora no alcanza para darlo por validado. *Comprobado en S4-T02 (14/12/2026) para el entorno de pruebas, que usa la base gratuita separada `eop-db-pruebas` con identidad administrada: ver [s4-t02-entorno-pruebas-azure.md](../sprints/sprint-4/s4-t02-entorno-pruebas-azure.md).*
 
 **Documentos relacionados:** [reglas técnicas del proyecto](../../AGENTS.md), [requerimientos no funcionales](../requerimientos/requerimientos-no-funcionales.md), [revisión de integraciones S2-T31](revision-integracion-tecnica.md), [Azure Blob Storage](azure-blob-storage.md) e [integración continua](integracion-continua.md).
 
