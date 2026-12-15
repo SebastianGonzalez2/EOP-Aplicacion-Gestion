@@ -369,3 +369,23 @@ RF-34 y US-018 mencionaban un «mensaje precargado» sin definir su texto. Se ac
 - [x] Actualizar en Trello las descripciones de S4-T15, S4-T22 y S4-T24 (12/12/2026).
 - [ ] Implementar y probar las decisiones en sus tareas, sin adelantar funcionalidades.
 - [ ] Incorporar las decisiones y sus evidencias al documentar el Sprint 4.
+
+## 8. Observación de planificación — S4-T22 resuelta dentro de S4-T20
+
+**Fecha:** 15/12/2026.  
+**Tareas relacionadas:** S4-T20 (PR #168), S4-T22 (PR #170).  
+**Clasificación:** observación sobre la planificación y las horas reales; no cambia requerimientos, historias de usuario ni código.
+
+### 8.1. Qué ocurrió
+
+S4-T20 implementó las tres respuestas del cliente (Aprobar, Rechazar y Solicitud de modificación) en una única operación. Con eso, el trabajo de S4-T22 quedó hecho prácticamente en su totalidad dentro de S4-T20: el cambio de estado a Solicitud de modificación del cliente, la habilitación de la edición, la confirmación previa, los permisos verificados en el servidor y el PDF comercial vigente marcado como desactualizado con `Presupuesto.MarcarPdfComercialDesactualizado`, en la misma transacción que el cambio de estado (sección 7.2).
+
+### 8.2. Horas reales
+
+Por ese motivo, las horas reales de S4-T22 se registran en **0 horas** en Trello. En S4-T22 solo se agregaron las pruebas del recorrido posterior a la solicitud que la sección 7.5 le asignaba (PR #170): PDF nuevo obligatorio antes de volver a revisión interna, reconfirmación económica solo cuando se guardaron modificaciones económicas y permisos por rol. No se modificó código de producción.
+
+### 8.3. Seguimiento
+
+- [x] Registrar las horas reales de S4-T22 en Trello (0 horas).
+- [x] Registrar el motivo en este documento.
+- [ ] Incorporar la observación al documentar el Sprint 4.
