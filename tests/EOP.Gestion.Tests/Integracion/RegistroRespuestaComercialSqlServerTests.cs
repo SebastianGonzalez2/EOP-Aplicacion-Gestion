@@ -333,8 +333,8 @@ public class RegistroRespuestaComercialSqlServerTests : IAsyncLifetime
             EstadoRegistroRespuestaPresupuesto.RequiereCrearProyecto,
             resultado.Estado);
 
-        // Hasta completar S4-T27, no se crea
-        // el proyecto ni se registra la aprobación.
+        // El proyecto y la aprobación se registran juntos
+        // recién al completar el formulario (S4-T27).
         await ComprobarQueSiguePendienteAsync();
     }
 
@@ -592,8 +592,8 @@ public class RegistroRespuestaComercialSqlServerTests : IAsyncLifetime
         await contexto.SaveChangesAsync();
 
         // Preparamos un presupuesto que ya tiene proyecto.
-        // Esto es únicamente para la prueba y no implementa
-        // la creación transaccional pendiente de S4-T27.
+        // Esto es únicamente para la prueba: no usamos
+        // la creación transaccional de S4-T27.
         contexto.Entry(presupuesto)
             .Property(p => p.ProyectoId)
             .CurrentValue = proyecto.Id;

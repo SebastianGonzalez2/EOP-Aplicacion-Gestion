@@ -524,7 +524,7 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         }
     }
 
-    private sealed class RepositorioQueFalla : IRepositorioProyectos
+    internal sealed class RepositorioQueFalla : IRepositorioProyectos
     {
         public Task AgregarConCodigoAsignadoAsync(Proyecto proyecto, CancellationToken cancellationToken = default) =>
             throw new DbUpdateException("detalle interno de la base");

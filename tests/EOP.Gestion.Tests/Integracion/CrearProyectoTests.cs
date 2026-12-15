@@ -96,7 +96,7 @@ public sealed class CrearProyectoTests : IDisposable
         Assert.Equal(_responsable.Id, Assert.Single(guardado.Participantes).UsuarioId);
     }
 
-    // S4-T26: la preparación es lo que va a reutilizar la aprobación de presupuestos (US-027),
+    // S4-T26: la preparación es lo que reutiliza la aprobación de presupuestos (US-027),
     // que necesita decidir ella cuándo guardar.
     [Fact]
     public async Task Preparar_DatosValidos_DejaElProyectoListoSinGuardarloNiAsignarleCodigo()
