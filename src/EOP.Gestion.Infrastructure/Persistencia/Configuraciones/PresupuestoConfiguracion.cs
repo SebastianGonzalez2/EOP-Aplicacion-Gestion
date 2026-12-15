@@ -86,6 +86,15 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
             tabla.HasCheckConstraint(
                 "CK_Presupuestos_VencimientoPosteriorAlEnvio",
                 "[FechaVencimiento] IS NULL OR [FechaVencimiento] > [FechaEnvio]");
+
+            // S4-T20 (RF-35): solamente se permiten los ocho
+            // motivos de rechazo del catálogo aprobado.
+            // El motivo corresponde exclusivamente a un
+            // presupuesto en estado Rechazado.
+            tabla.HasCheckConstraint(
+                "CK_Presupuestos_MotivoRechazoValido",
+                "[MotivoRechazo] IS NULL OR " +
+                "([Estado] = 5 AND [MotivoRechazo] IN (1, 2, 3, 4, 5, 6, 7, 8))");
         });
 
 
@@ -184,6 +193,12 @@ public class PresupuestoConfiguracion : IEntityTypeConfiguration<Presupuesto>
 
         // Fecha calculada según el plazo de vigencia.
         builder.Property(p => p.FechaVencimiento)
+            .IsRequired(false);
+
+        // S4-T20 (RF-35): el motivo de rechazo se almacena
+        // como un entero correspondiente al catálogo aprobado.
+        builder.Property(p => p.MotivoRechazo)
+            .HasConversion<int>()
             .IsRequired(false);
 
         // Las relaciones son Restrict: no se puede borrar un cliente, un usuario ni un tipo de

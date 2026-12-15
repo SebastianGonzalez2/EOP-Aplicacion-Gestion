@@ -602,6 +602,208 @@ public class ConceptosPresupuestoController : Controller
         }
     }
 
+    // S4-T20 (US-019, RF-35 y RF-73):
+    // Abre la confirmación de la respuesta comercial
+    // seleccionada por el usuario.
+    // Esta acción solo consulta información.
+    // No modifica el estado del presupuesto.
+    [HttpGet]
+    [Authorize(Roles = "Supervisor,Administrador")]
+    public async Task<IActionResult> RegistrarRespuesta(
+        int id,
+        RespuestaClientePresupuesto? respuesta,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario =
+            await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null)
+        {
+            return Forbid();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeRegistrarRespuesta(usuario))
+        {
+            return Forbid();
+        }
+
+        if (!ModelState.IsValid
+            || !respuesta.HasValue
+            || !ReglasRespuestaPresupuesto.RespuestaEsValida(respuesta.Value))
+        {
+            return BadRequest("La respuesta seleccionada no es válida.");
+        }
+
+        Presupuesto? presupuesto =
+            await _repositorio.ObtenerPresupuestoAsync(
+                id,
+                cancellationToken);
+
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        if (!ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(
+            presupuesto.Estado))
+        {
+            TempData["MensajeAdvertencia"] =
+                "Solo se puede registrar una respuesta de un presupuesto enviado y pendiente de respuesta del cliente.";
+
+            return RedirectToAction(
+                "Index",
+                "Presupuestos");
+        }
+
+        PresupuestoDetalleDto informacion =
+            await ObtenerInformacionGeneralAsync(
+                presupuesto.Id,
+                cancellationToken);
+
+        return View(new RegistrarRespuestaPresupuestoViewModel
+        {
+            PresupuestoId = presupuesto.Id,
+            Informacion = informacion,
+            Respuesta = respuesta.Value
+        });
+    }
+
+    // S4-T20 (US-019, RF-35 y RF-73):
+    // Registra la respuesta comercial después
+    // de la confirmación explícita del usuario.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Supervisor,Administrador")]
+    public async Task<IActionResult> ConfirmarRespuesta(
+        int id,
+        RespuestaClientePresupuesto? respuesta,
+        MotivoRechazoPresupuesto? motivoRechazo,
+        bool respuestaConfirmada,
+        [FromServices] RegistrarRespuestaPresupuesto registrarRespuesta,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario =
+            await ObtenerUsuarioAsync(cancellationToken);
+
+        if (usuario == null
+            || !PermisosConceptosPresupuesto.PuedeRegistrarRespuesta(usuario))
+        {
+            return Forbid();
+        }
+
+        // Si los parámetros recibidos son inválidos,
+        // no intentamos modificar el presupuesto.
+        if (!ModelState.IsValid)
+        {
+            TempData["MensajeError"] =
+                "Revisá los datos ingresados para registrar la respuesta.";
+
+            return RedirectToAction("Index", "Presupuestos");
+        }
+
+        try
+        {
+            ResultadoRegistroRespuestaPresupuesto resultado =
+                await registrarRespuesta.EjecutarAsync(
+                    id,
+                    usuario,
+                    respuesta,
+                    motivoRechazo,
+                    respuestaConfirmada,
+                    cancellationToken);
+
+            if (resultado.Estado ==
+                EstadoRegistroRespuestaPresupuesto.PresupuestoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (resultado.Estado ==
+                EstadoRegistroRespuestaPresupuesto.AccesoNoPermitido)
+            {
+                return Forbid();
+            }
+
+            // Si la aprobación requiere crear un proyecto,
+            // abrimos el formulario correspondiente.
+            // Todavía no se modifica el presupuesto.
+            if (resultado.Estado ==
+                EstadoRegistroRespuestaPresupuesto.RequiereCrearProyecto)
+            {
+                return RedirectToAction(
+                    "CrearDesdePresupuesto",
+                    "Proyectos",
+                    new { id });
+            }
+
+            if (resultado.Estado ==
+                EstadoRegistroRespuestaPresupuesto.Registrada)
+            {
+                switch (respuesta)
+                {
+                    case RespuestaClientePresupuesto.Aprobar:
+
+                        TempData["MensajeExito"] =
+                            "El presupuesto fue aprobado correctamente.";
+
+                        break;
+
+                    case RespuestaClientePresupuesto.Rechazar:
+
+                        TempData["MensajeExito"] =
+                            "El rechazo del presupuesto se registró correctamente.";
+
+                        break;
+
+                    case RespuestaClientePresupuesto.SolicitudDeModificacion:
+
+                        TempData["MensajeExito"] =
+                            "La solicitud de modificación se registró correctamente.";
+
+                        break;
+                }
+
+                return RedirectToAction("Index", "Presupuestos");
+            }
+
+            TempData["MensajeError"] =
+                resultado.MensajeError
+                ?? "No se pudo registrar la respuesta del cliente.";
+
+            if (resultado.Estado ==
+                    EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas
+                && respuesta.HasValue
+                && ReglasRespuestaPresupuesto.RespuestaEsValida(respuesta.Value))
+            {
+                return RedirectToAction(
+                    nameof(RegistrarRespuesta),
+                    new { id, respuesta = respuesta.Value });
+            }
+
+            return RedirectToAction("Index", "Presupuestos");
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception excepcion)
+        {
+            // RNF-12: registramos información técnica
+            // sin exponer datos sensibles al usuario.
+            _logger.LogError(
+                "No se pudo registrar la respuesta del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                id,
+                excepcion.GetType().Name,
+                HttpContext.TraceIdentifier);
+
+            TempData["MensajeError"] =
+                "No se pudo confirmar el resultado del registro. Volvé a consultar el presupuesto.";
+
+            return RedirectToAction("Index", "Presupuestos");
+        }
+    }
+
     // S4-T17 (US-018, RF-34, RNF-5):
     // Permite consultar o descargar el PDF comercial vigente
     // sin exponer la referencia privada del almacenamiento.

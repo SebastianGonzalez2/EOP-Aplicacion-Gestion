@@ -1,0 +1,285 @@
+﻿@using EOP.Gestion.Core.Entidades.Presupuestos
+@model EOP.Gestion.WebApp.ViewModels.Presupuestos.RegistrarRespuestaPresupuestoViewModel
+
+@{
+    ViewData["Title"] = "Registrar respuesta del cliente";
+
+    string nombreAccion = string.Empty;
+    string descripcionAccion = string.Empty;
+
+    string claseBoton = "btn btn-primary";
+    string claseBotonConfirmacion = "btn btn-primary";
+
+    switch (Model.Respuesta)
+    {
+        case RespuestaClientePresupuesto.Aprobar:
+
+            nombreAccion = "Aprobar presupuesto";
+
+            descripcionAccion =
+                "Se registrará la aprobación del cliente. Si el presupuesto no tiene un proyecto asociado, primero deberá completarse la creación del proyecto.";
+
+            break;
+
+        case RespuestaClientePresupuesto.Rechazar:
+
+            nombreAccion = "Rechazar presupuesto";
+
+            descripcionAccion =
+                "El presupuesto pasará a estado Rechazado y se conservará el motivo seleccionado.";
+
+            claseBoton = "btn btn-outline-danger";
+            claseBotonConfirmacion = "btn btn-danger";
+
+            break;
+
+        case RespuestaClientePresupuesto.SolicitudDeModificacion:
+
+            nombreAccion = "Registrar solicitud de modificación";
+
+            descripcionAccion =
+                "El presupuesto volverá a quedar habilitado para edición y deberá cargarse una propuesta comercial PDF actualizada.";
+
+            break;
+    }
+}
+
+@* S4-T20 (US-019 y RF-35):
+   Mostramos la respuesta seleccionada y solicitamos
+   confirmación antes de modificar el presupuesto.
+   Cancelar no modifica ningún dato. *@
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+
+        <li class="breadcrumb-item">
+            <a asp-controller="Presupuestos"
+               asp-action="Index">
+                Presupuestos
+            </a>
+        </li>
+
+        <li class="breadcrumb-item">
+            <a asp-action="Index"
+               asp-route-id="@Model.PresupuestoId">
+                @Model.Informacion.Codigo
+            </a>
+        </li>
+
+        <li class="breadcrumb-item active"
+            aria-current="page">
+            Registrar respuesta
+        </li>
+
+    </ol>
+</nav>
+
+<div class="encabezado">
+
+    <div class="encabezado-presupuesto">
+
+        <h1>Registrar respuesta del cliente</h1>
+
+        <p class="d-flex flex-wrap align-items-center gap-2">
+
+            <span>@Model.Informacion.NombreProyecto</span>
+
+            <partial name="_EtiquetaEstadoPresupuesto"
+                     model="Model.Informacion.Estado" />
+
+        </p>
+
+    </div>
+
+</div>
+
+<partial name="_Mensajes" />
+
+<partial name="_InformacionGeneralPresupuesto"
+         model="Model.Informacion" />
+
+<section class="panel mb-4">
+
+    <div class="panel-encabezado">
+        <h2>Respuesta comercial</h2>
+    </div>
+
+    <div class="panel-cuerpo">
+
+        <p>
+            <strong>Acción seleccionada:</strong>
+            @nombreAccion
+        </p>
+
+        <p class="text-body-secondary mb-0">
+            @descripcionAccion
+        </p>
+
+    </div>
+
+    <div class="panel-pie d-flex justify-content-end gap-2">
+
+        <a asp-controller="Presupuestos"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Cancelar
+        </a>
+
+        <button type="button"
+                class="@claseBoton"
+                data-bs-toggle="modal"
+                data-bs-target="#confirmarRespuesta">
+
+            @nombreAccion
+
+        </button>
+
+    </div>
+
+</section>
+
+@* RNF-1 y RF-35:
+   Utilizamos un modal de Bootstrap para solicitar
+   la confirmación explícita de la respuesta. *@
+
+<div class="modal fade"
+     id="confirmarRespuesta"
+     tabindex="-1"
+     aria-labelledby="confirmarRespuestaTitulo"
+     aria-hidden="true">
+
+    <div class="modal-dialog">
+
+        <form asp-action="ConfirmarRespuesta"
+              asp-route-id="@Model.PresupuestoId"
+              method="post"
+              asp-antiforgery="true"
+              class="modal-content">
+
+            <input asp-for="Respuesta" type="hidden" />
+
+            <div class="modal-header">
+
+                <h2 class="modal-title"
+                    id="confirmarRespuestaTitulo">
+
+                    ¿Confirmar la respuesta del cliente?
+
+                </h2>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cancelar">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <p>
+                    Presupuesto:
+                    <strong>@Model.Informacion.Codigo</strong>
+                </p>
+
+                <p>@descripcionAccion</p>
+
+                @* El motivo de rechazo es obligatorio
+                   únicamente para la acción Rechazar. *@
+
+                @if (Model.Respuesta == RespuestaClientePresupuesto.Rechazar)
+                {
+                    <div class="mt-3">
+
+                        <label asp-for="MotivoRechazo"
+                               class="form-label">
+
+                            Motivo de rechazo
+
+                            <span class="obligatorio"
+                                  aria-hidden="true">*</span>
+
+                        </label>
+
+                        <select asp-for="MotivoRechazo"
+                                class="form-select"
+                                required>
+
+                            <option value="">
+                                Seleccioná un motivo
+                            </option>
+
+                            <option value="PrecioElevado">
+                                Precio elevado
+                            </option>
+
+                            <option value="FaltaDePresupuestoORecursos">
+                                Falta de presupuesto o recursos del cliente
+                            </option>
+
+                            <option value="ProyectoPostergadoONoPrioritario">
+                                Proyecto postergado / no es prioridad actualmente
+                            </option>
+
+                            <option value="SeleccionDeOtroProveedor">
+                                Selección de otro proveedor o competidor
+                            </option>
+
+                            <option value="PropuestaNoSeAjustaALaNecesidad">
+                                La propuesta no se ajusta a la necesidad del cliente
+                            </option>
+
+                            <option value="FaltaDeAprobacionInterna">
+                                Falta de aprobación interna del cliente
+                            </option>
+
+                            <option value="ClienteCuentaConOtraSolucion">
+                                El cliente ya cuenta con otra solución o proveedor
+                            </option>
+
+                            <option value="Otro">
+                                Otro
+                            </option>
+
+                        </select>
+
+                        <span asp-validation-for="MotivoRechazo"
+                              class="error-campo">
+                        </span>
+
+                    </div>
+                }
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">
+
+                    Cancelar
+
+                </button>
+
+                @* S4-T20: al presionar este botón se envía
+                   la confirmación explícita al controlador.
+                   Abrir o cancelar el modal no modifica
+                   ningún dato del presupuesto. *@
+
+                <button type="submit"
+                        name="respuestaConfirmada"
+                        value="true"
+                        class="@claseBotonConfirmacion">
+
+                    @nombreAccion
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>

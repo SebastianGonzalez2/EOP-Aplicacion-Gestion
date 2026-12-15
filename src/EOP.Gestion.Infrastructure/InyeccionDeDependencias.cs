@@ -95,6 +95,10 @@ public static class InyeccionDeDependencias
         // S4-T18: repositorio para registrar el envío comercial.
         services.AddScoped<IRepositorioEnvioPresupuesto, RepositorioPresupuestos>();
 
+        // S4-T20: repositorio para registrar
+        // las respuestas comerciales del cliente.
+        services.AddScoped<IRepositorioRespuestaPresupuesto, RepositorioPresupuestos>();
+
         services.AddScoped<IRepositorioConceptosPresupuesto, RepositorioConceptosPresupuesto>();
 
         // Registramos el repositorio de proyectos, que guarda el proyecto

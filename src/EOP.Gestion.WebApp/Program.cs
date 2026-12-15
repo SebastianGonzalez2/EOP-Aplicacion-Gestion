@@ -103,6 +103,9 @@ builder.Services.AddScoped<EnviarARevisionInternaPresupuesto>();
 // S4-T18: registro del envío externo de la propuesta comercial.
 builder.Services.AddScoped<RegistrarEnvioPresupuesto>();
 
+// S4-T20: registro de la respuesta comercial del cliente.
+builder.Services.AddScoped<RegistrarRespuestaPresupuesto>();
+
 // S3-T15 (US-003, US-042): descarte voluntario y gestión de los cambios sin guardar al cerrar sesión.
 builder.Services.AddScoped<DescartarCambiosPresupuesto>();
 builder.Services.AddScoped<ConsultarCambiosPendientesDelUsuario>();

@@ -1,4 +1,5 @@
 ﻿@using EOP.Gestion.Core.Entidades.Presupuestos
+@using EOP.Gestion.Core.ServiciosDominio.Presupuestos
 @using Microsoft.AspNetCore.Mvc.Rendering
 @model List<EOP.Gestion.Core.DTOs.Presupuestos.PresupuestoListadoDto>
 
@@ -44,12 +45,22 @@
     bool puedeRegistrarEnvio =
         User.IsInRole("Supervisor")
         || User.IsInRole("Administrador");
+
+    // S4-T20 (US-019, RF-35 y RF-73):
+    // Solo Supervisor y Administrador pueden acceder
+    // a las acciones de respuesta comercial.
+    // El servidor vuelve a comprobar el usuario activo,
+    // sus permisos y el estado del presupuesto.
+    bool puedeRegistrarRespuesta =
+        User.IsInRole("Supervisor")
+        || User.IsInRole("Administrador");
 }
 
 @* Listado y filtros de presupuestos (US-001).
    Mostramos los datos principales de cada presupuesto.
    El acceso al detalle se implementará en S2-T28.
-   S4-T18: incorporamos el acceso al registro del envío comercial. *@
+   S4-T18: incorporamos el acceso al registro del envío comercial.
+   S4-T20: incorporamos las acciones de respuesta del cliente. *@
 
 <div class="encabezado">
     <div>
@@ -421,6 +432,63 @@
                                                aria-hidden="true"></i>
 
                                             Confirmar presupuesto
+
+                                        </a>
+                                    }
+
+                                    @* S4-T20 (US-019, RF-35 y RF-73):
+                                       Las acciones de respuesta solamente aparecen
+                                       para Supervisor y Administrador cuando el
+                                       presupuesto está enviado y pendiente de respuesta.
+
+                                       Cada enlace abre la pantalla de confirmación.
+                                       No modifica directamente el estado.
+
+                                       El controlador y el repositorio vuelven
+                                       a comprobar los permisos y el estado. *@
+
+                                    @if (puedeRegistrarRespuesta
+                                        && ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(presupuesto.Estado))
+                                    {
+                                        <a asp-controller="ConceptosPresupuesto"
+                                           asp-action="RegistrarRespuesta"
+                                           asp-route-id="@presupuesto.Id"
+                                           asp-route-respuesta="@RespuestaClientePresupuesto.Aprobar"
+                                           class="btn btn-outline-primary btn-sm"
+                                           title="Aprobar presupuesto @presupuesto.Codigo">
+
+                                            <i class="bi bi-check-circle me-1"
+                                               aria-hidden="true"></i>
+
+                                            Aprobar
+
+                                        </a>
+
+                                        <a asp-controller="ConceptosPresupuesto"
+                                           asp-action="RegistrarRespuesta"
+                                           asp-route-id="@presupuesto.Id"
+                                           asp-route-respuesta="@RespuestaClientePresupuesto.Rechazar"
+                                           class="btn btn-outline-danger btn-sm"
+                                           title="Rechazar presupuesto @presupuesto.Codigo">
+
+                                            <i class="bi bi-x-circle me-1"
+                                               aria-hidden="true"></i>
+
+                                            Rechazar
+
+                                        </a>
+
+                                        <a asp-controller="ConceptosPresupuesto"
+                                           asp-action="RegistrarRespuesta"
+                                           asp-route-id="@presupuesto.Id"
+                                           asp-route-respuesta="@RespuestaClientePresupuesto.SolicitudDeModificacion"
+                                           class="btn btn-outline-secondary btn-sm"
+                                           title="Registrar solicitud de modificación del presupuesto @presupuesto.Codigo">
+
+                                            <i class="bi bi-pencil me-1"
+                                               aria-hidden="true"></i>
+
+                                            Solicitud de modificación
 
                                         </a>
                                     }
