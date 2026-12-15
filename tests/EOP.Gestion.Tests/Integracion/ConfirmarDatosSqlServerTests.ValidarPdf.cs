@@ -929,6 +929,13 @@ public partial class ConfirmarDatosSqlServerTests
 
         public Func<Task>? DespuesDeGuardar { get; set; }
 
+        // S4-T32: lo guardado queda disponible por su referencia para las pruebas de consulta.
+        public Dictionary<string, byte[]> Archivos { get; } = new();
+
+        public int CantidadLecturas { get; private set; }
+
+        public bool DebeFallarAlLeer { get; set; }
+
         public async Task<string> GuardarAsync(
             ArchivoParaGuardar archivo,
             CancellationToken cancellationToken = default)
@@ -950,6 +957,7 @@ public partial class ConfirmarDatosSqlServerTests
             ContenidoGuardado = memoria.ToArray();
             TipoContenido = archivo.TipoContenido;
             Carpeta = archivo.Carpeta;
+            Archivos[Referencia] = ContenidoGuardado;
 
             if (DespuesDeGuardar != null)
             {
@@ -963,7 +971,20 @@ public partial class ConfirmarDatosSqlServerTests
             string referencia,
             CancellationToken cancellationToken = default)
         {
-            throw new NotSupportedException();
+            CantidadLecturas++;
+
+            if (DebeFallarAlLeer)
+            {
+                throw new AlmacenamientoNoDisponibleException(
+                    "Error simulado de almacenamiento.",
+                    null);
+            }
+
+            ArchivoDescargado? archivo = Archivos.TryGetValue(referencia, out byte[]? bytes)
+                ? new ArchivoDescargado(new MemoryStream(bytes), "application/pdf")
+                : null;
+
+            return Task.FromResult(archivo);
         }
     }
 }
