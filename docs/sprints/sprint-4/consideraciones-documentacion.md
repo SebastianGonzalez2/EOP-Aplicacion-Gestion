@@ -369,3 +369,25 @@ RF-34 y US-018 mencionaban un «mensaje precargado» sin definir su texto. Se ac
 - [x] Actualizar en Trello las descripciones de S4-T15, S4-T22 y S4-T24 (12/12/2026).
 - [ ] Implementar y probar las decisiones en sus tareas, sin adelantar funcionalidades.
 - [ ] Incorporar las decisiones y sus evidencias al documentar el Sprint 4.
+
+## 9. Observación de planificación — S4-T23 resuelta dentro de S4-T20
+
+**Fecha:** 15/12/2026.  
+**Tareas relacionadas:** S4-T20 (PR #168), S4-T23 (PR #171).  
+**Clasificación:** observación sobre la planificación y las horas reales; no cambia requerimientos, historias de usuario ni código.
+
+### 9.1. Qué ocurrió
+
+S4-T20 implementó las tres respuestas del cliente (Aprobar, Rechazar y Solicitud de modificación) en una única operación. Con eso, el desarrollo de S4-T23 quedó completado en su totalidad, prácticamente, dentro de S4-T20: la acción Aprobar disponible solo para Supervisor y Administrador desde Enviado / pendiente de respuesta del cliente, la confirmación explícita previa, la aprobación directa de un presupuesto que ya tiene proyecto asociado (sin crear otro y sin que un cliente inactivo lo impida ni se reactive solo), el envío al formulario de creación derivada de S4-T25 cuando no tiene proyecto y el cliente está activo, el bloqueo con aviso de reactivación cuando el cliente está inactivo, y la conservación del estado anterior mientras la creación del proyecto no se complete. Los permisos y las validaciones se comprueban en el servidor.
+
+### 9.2. Horas reales
+
+Por ese motivo, las horas reales de S4-T23 se registran en **0 horas** en Trello. En S4-T23 solo se verificó la implementación existente contra US-019, US-027 y RF-35 y se agregaron las pruebas que faltaban (PR #171): aprobación con proyecto asociado y cliente activo o inactivo, cliente inactivo sin proyecto y nuevo intento tras reactivarlo, cancelación en el formulario de creación, aprobación sin confirmación y presupuesto que dejó de estar pendiente. No se modificó código de producción.
+
+La creación del proyecto y la aprobación en una sola transacción siguen pendientes y corresponden a S4-T27; el control del vencimiento al responder, a S4-T24.
+
+### 9.3. Seguimiento
+
+- [ ] Registrar las horas reales de S4-T23 en Trello (0 horas).
+- [x] Registrar el motivo en este documento.
+- [ ] Incorporar la observación al documentar el Sprint 4.
