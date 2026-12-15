@@ -106,6 +106,11 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         // a la fecha del envío registrado.
         public DateOnly? FechaVencimiento { get; private set; }
 
+        // S4-T20 (US-019 y RF-35):
+        // Conserva el motivo informado por el usuario
+        // cuando el cliente rechaza el presupuesto.
+        public MotivoRechazoPresupuesto? MotivoRechazo { get; private set; }
+
         // Comprobación única de vigencia: la tienen que usar todos los flujos que dependan del PDF
         // (por ejemplo, el envío a revisión interna, que no se implementa en esta tarea).
         public bool PdfComercialVigente
@@ -215,13 +220,95 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             // la cotización ni el PDF comercial vigente.
         }
 
+        // S4-T20 (US-019 y RF-35):
+        // Registra la respuesta comercial del cliente.
+        // Comprueba todas las condiciones antes de
+        // modificar el estado del presupuesto.
+        public void RegistrarRespuesta(
+            RespuestaClientePresupuesto respuesta,
+            MotivoRechazoPresupuesto? motivoRechazo)
+        {
+            if (!ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(Estado))
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto debe estar enviado y pendiente de respuesta del cliente.");
+            }
+
+            if (!ReglasRespuestaPresupuesto.RespuestaEsValida(respuesta))
+            {
+                throw new InvalidOperationException(
+                    "La respuesta seleccionada no es válida.");
+            }
+
+            // El motivo solamente corresponde al rechazo.
+            if (respuesta != RespuestaClientePresupuesto.Rechazar
+                && motivoRechazo.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "El motivo de rechazo solo corresponde a presupuestos rechazados.");
+            }
+
+            switch (respuesta)
+            {
+                case RespuestaClientePresupuesto.Aprobar:
+
+                    // Si todavía no existe un proyecto asociado,
+                    // la aprobación debe completarse junto con
+                    // la creación del proyecto (S4-T27).
+                    if (!ProyectoId.HasValue)
+                    {
+                        throw new InvalidOperationException(
+                            "Primero se debe completar la creación del proyecto.");
+                    }
+
+                    Estado = EstadoPresupuesto.Aprobado;
+
+                    break;
+
+                case RespuestaClientePresupuesto.Rechazar:
+
+                    // No permitimos registrar un rechazo
+                    // sin un motivo válido del catálogo.
+                    if (!motivoRechazo.HasValue
+                        || !Enum.IsDefined(motivoRechazo.Value))
+                    {
+                        throw new InvalidOperationException(
+                            "Seleccioná un motivo de rechazo válido.");
+                    }
+
+                    MotivoRechazo = motivoRechazo.Value;
+
+                    Estado = EstadoPresupuesto.Rechazado;
+
+                    break;
+
+                case RespuestaClientePresupuesto.SolicitudDeModificacion:
+
+                    Estado =
+                        EstadoPresupuesto.SolicitudDeModificacionDelCliente;
+
+                    // RF-44: conservamos el PDF, pero deja
+                    // de estar vigente ante la solicitud de cambios.
+                    MarcarPdfComercialDesactualizado();
+
+                    break;
+            }
+        }
+
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.
         // No toca el estado del presupuesto, porque confirmar no lo envía a revisión (RF-31).
-        public void ConfirmarDatosEconomicos( decimal totalUYU,decimal totalUSD,decimal cotizacion,DateOnly fechaCotizacion,DateTime fechaConfirmacionUtc)
+        public void ConfirmarDatosEconomicos(
+            decimal totalUYU,
+            decimal totalUSD,
+            decimal cotizacion,
+            DateOnly fechaCotizacion,
+            DateTime fechaConfirmacionUtc)
         {
             if (cotizacion <= 0)
             {
-                throw new ArgumentOutOfRangeException( nameof(cotizacion), "La cotización confirmada tiene que ser mayor que cero.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(cotizacion),
+                    "La cotización confirmada tiene que ser mayor que cero.");
             }
 
             // S4-T15 (RF-44): si ya había valores confirmados y esta confirmación los cambia, el PDF

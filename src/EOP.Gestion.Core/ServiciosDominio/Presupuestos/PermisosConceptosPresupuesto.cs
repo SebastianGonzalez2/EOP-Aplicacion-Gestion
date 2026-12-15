@@ -76,4 +76,21 @@ public static class PermisosConceptosPresupuesto
         return usuario.Rol == RolUsuario.Supervisor
             || usuario.Rol == RolUsuario.Administrador;
     }
+
+    // S4-T20 (US-019, RF-35 y RF-73):
+    // Solo un Supervisor o Administrador activo puede
+    // registrar la respuesta comercial del cliente.
+    // El Operador no puede hacerlo, aunque sea responsable
+    // del presupuesto.
+    // El estado del presupuesto se comprueba por separado.
+    public static bool PuedeRegistrarRespuesta(Usuario usuario)
+    {
+        if (!usuario.Activo)
+        {
+            return false;
+        }
+
+        return usuario.Rol == RolUsuario.Supervisor
+            || usuario.Rol == RolUsuario.Administrador;
+    }
 }

@@ -32,6 +32,7 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["* Home/Error"] = Publica,
         ["POST Cuenta/CerrarSesion"] = CualquierRolConSesion,
         ["GET Cuenta/AccesoDenegado"] = CualquierRolConSesion,
+
         // S3-T15: decisión sobre los cambios sin guardar al cerrar sesión (US-003, US-042).
         ["GET Cuenta/CambiosPendientes"] = CualquierRolConSesion,
         ["* Home/Index"] = CualquierRolConSesion,
@@ -50,7 +51,6 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // US-001 y RF-73: los tres roles pueden consultar
         // el listado de presupuestos.
         ["GET Presupuestos/Index"] = "Administrador,Operador,Supervisor",
-
 
         // US-001 y RF-73: los tres roles pueden acceder
         // al detalle de un presupuesto para consultarlo.
@@ -101,6 +101,13 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // el registro del envío comercial al cliente.
         ["POST ConceptosPresupuesto/ConfirmarEnvio"] = AdministradorOSupervisor,
 
+        // S4-T20 (US-019, RF-35 y RF-73):
+        // Solo Supervisor y Administrador pueden acceder
+        // al registro de la respuesta comercial.
+        // La confirmación de la respuesta tiene los mismos permisos.
+        ["GET ConceptosPresupuesto/RegistrarRespuesta"] = AdministradorOSupervisor,
+        ["POST ConceptosPresupuesto/ConfirmarRespuesta"] = AdministradorOSupervisor,
+
         // US-007 y RF-73: los tres roles pueden entrar; el servidor además exige estado editable
         // y, para el Operador, ser el responsable del presupuesto.
         ["GET ConceptosPresupuesto/SeleccionarMaterial"] = "Administrador,Operador,Supervisor",
@@ -115,7 +122,6 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
 
         // RF-67 y RF-73: los tres roles pueden consultar materiales.
         // Solamente Supervisor y Administrador pueden registrarlos.
-
         ["GET Materiales/Index"] = CualquierRolConSesion,
         ["GET Materiales/Registrar"] = AdministradorOSupervisor,
         ["POST Materiales/Registrar"] = AdministradorOSupervisor,
@@ -123,7 +129,6 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["POST Materiales/AgregarProveedor"] = AdministradorOSupervisor,
         ["GET Materiales/Editar"] = AdministradorOSupervisor,
         ["POST Materiales/Editar"] = AdministradorOSupervisor,
-
 
         // US-025 y RF-73: los tres roles consultan el listado de proyectos.
         ["GET Proyectos/Index"] = "Administrador,Operador,Supervisor",
@@ -165,14 +170,25 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
     private List<(string Accion, Endpoint Endpoint, ControllerActionDescriptor Descriptor)> ObtenerAccionesDeLaApp()
     {
         return fabrica.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .Select(endpoint => (Endpoint: endpoint, Descriptor: endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()))
-            .Where(par => par.Descriptor != null && par.Descriptor.ControllerTypeInfo.Assembly == typeof(HomeController).Assembly)
+            .Select(endpoint => (
+                Endpoint: endpoint,
+                Descriptor: endpoint.Metadata.GetMetadata<ControllerActionDescriptor>()))
+            .Where(par =>
+                par.Descriptor != null
+                && par.Descriptor.ControllerTypeInfo.Assembly == typeof(HomeController).Assembly)
             .Select(par =>
             {
-                var verbos = par.Endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods;
-                string verbo = verbos == null || verbos.Count == 0 ? "*" : string.Join(",", verbos.Order());
+                var verbos = par.Endpoint.Metadata
+                    .GetMetadata<IHttpMethodMetadata>()?.HttpMethods;
 
-                return ($"{verbo} {par.Descriptor!.ControllerName}/{par.Descriptor.ActionName}", par.Endpoint, par.Descriptor!);
+                string verbo = verbos == null || verbos.Count == 0
+                    ? "*"
+                    : string.Join(",", verbos.Order());
+
+                return (
+                    $"{verbo} {par.Descriptor!.ControllerName}/{par.Descriptor.ActionName}",
+                    par.Endpoint,
+                    par.Descriptor!);
             })
             .ToList();
     }
@@ -186,9 +202,11 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
             return Publica;
         }
 
-        List<string[]> rolesPorAtributo = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+        List<string[]> rolesPorAtributo = endpoint.Metadata
+            .GetOrderedMetadata<IAuthorizeData>()
             .Where(atributo => !string.IsNullOrWhiteSpace(atributo.Roles))
-            .Select(atributo => atributo.Roles!.Split(',', StringSplitOptions.TrimEntries))
+            .Select(atributo =>
+                atributo.Roles!.Split(',', StringSplitOptions.TrimEntries))
             .ToList();
 
         if (rolesPorAtributo.Count == 0)
@@ -196,14 +214,19 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
             return CualquierRolConSesion;
         }
 
-        return string.Join(",", rolesPorAtributo.Aggregate((comunes, roles) => [.. comunes.Intersect(roles)]).Order());
+        return string.Join(
+            ",",
+            rolesPorAtributo.Aggregate(
+                (comunes, roles) => [.. comunes.Intersect(roles)])
+                .Order());
     }
 
     [Fact]
     public void CadaAccionPublicada_TieneExactamenteElAccesoQueDefineLaMatrizDeRf73()
     {
         List<string> real = ObtenerAccionesDeLaApp()
-            .Select(accion => $"{accion.Accion} => {CalcularAcceso(accion.Endpoint)}")
+            .Select(accion =>
+                $"{accion.Accion} => {CalcularAcceso(accion.Endpoint)}")
             .Order(StringComparer.Ordinal)
             .ToList();
 
@@ -219,8 +242,11 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
     public void CadaPostPublicado_ExigeElTokenAntifalsificacion()
     {
         var postsSinProteccion = ObtenerAccionesDeLaApp()
-            .Where(accion => accion.Accion.StartsWith("POST ", StringComparison.Ordinal))
-            .Where(accion => accion.Descriptor.MethodInfo.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>() == null)
+            .Where(accion =>
+                accion.Accion.StartsWith("POST ", StringComparison.Ordinal))
+            .Where(accion =>
+                accion.Descriptor.MethodInfo
+                    .GetCustomAttribute<ValidateAntiForgeryTokenAttribute>() == null)
             .Select(accion => accion.Accion);
 
         Assert.Empty(postsSinProteccion);

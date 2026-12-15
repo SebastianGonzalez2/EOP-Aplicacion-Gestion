@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
 {
-    public class RepositorioPresupuestos : IRepositorioPresupuestos, IRepositorioEnvioPresupuesto
+    public class RepositorioPresupuestos : IRepositorioPresupuestos, IRepositorioEnvioPresupuesto, IRepositorioRespuestaPresupuesto
     {
         private readonly EopDbContext _context;
 
@@ -336,6 +336,159 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             return new ResultadoRegistroEnvioPresupuesto(
                 EstadoRegistroEnvioPresupuesto.Registrado);
         }
+
+        // S4-T20 (US-019, RF-35 y RF-73):
+        // Registra la respuesta comercial del cliente
+        // dentro de una única transacción.
+        public async Task<ResultadoRegistroRespuestaPresupuesto> RegistrarRespuestaAsync(
+            int presupuestoId,
+            Usuario usuario,
+            RespuestaClientePresupuesto respuesta,
+            MotivoRechazoPresupuesto? motivoRechazo,
+            CancellationToken cancellationToken = default)
+        {
+            await using var transaccion =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.RepeatableRead,
+                    cancellationToken);
+
+            // Bloqueamos el presupuesto para evitar
+            // que dos usuarios registren respuestas
+            // simultáneamente.
+            Presupuesto? presupuestoActual =
+                await _context.Presupuestos
+                    .FromSqlInterpolated(
+                        $"SELECT * FROM Presupuestos WITH (UPDLOCK) WHERE Id = {presupuestoId}")
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(cancellationToken);
+
+            if (presupuestoActual == null)
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.PresupuestoNoEncontrado,
+                    "El presupuesto no existe.");
+            }
+
+            // Volvemos a consultar al usuario porque
+            // sus permisos pudieron cambiar.
+            Usuario? usuarioActual = await _context.Usuarios
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    actual => actual.Id == usuario.Id,
+                    cancellationToken);
+
+            if (usuarioActual == null
+                || usuarioActual.EntraObjectId != usuario.EntraObjectId
+                || !PermisosConceptosPresupuesto.PuedeRegistrarRespuesta(
+                    usuarioActual))
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.AccesoNoPermitido,
+                    "No tenés permiso para registrar la respuesta del cliente.");
+            }
+
+            // El estado se comprueba nuevamente con
+            // la información actual de la base de datos.
+            if (!ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(
+                presupuestoActual.Estado))
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas,
+                    "El presupuesto debe estar enviado y pendiente de respuesta del cliente.");
+            }
+
+            if (!ReglasRespuestaPresupuesto.RespuestaEsValida(respuesta))
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas,
+                    "La respuesta seleccionada no es válida.");
+            }
+
+            // El motivo corresponde únicamente al rechazo.
+            if (respuesta != RespuestaClientePresupuesto.Rechazar
+                && motivoRechazo.HasValue)
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas,
+                    "El motivo de rechazo solo corresponde a presupuestos rechazados.");
+            }
+
+            // RF-35 y RF-52:
+            // Si la aprobación requiere crear un proyecto,
+            // todavía no modificamos el presupuesto.
+            if (respuesta == RespuestaClientePresupuesto.Aprobar
+                && !presupuestoActual.ProyectoId.HasValue)
+            {
+                bool clienteActivo = await _context.Clientes
+                    .AnyAsync(
+                        cliente =>
+                            cliente.Id == presupuestoActual.ClienteId
+                            && cliente.Activo,
+                        cancellationToken);
+
+                if (!clienteActivo)
+                {
+                    return new ResultadoRegistroRespuestaPresupuesto(
+                        EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas,
+                        "El cliente debe ser reactivado antes de crear el proyecto.");
+                }
+
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.RequiereCrearProyecto);
+            }
+
+            // La entidad aplica las reglas de negocio
+            // antes de modificar sus propiedades.
+            try
+            {
+                presupuestoActual.RegistrarRespuesta(
+                    respuesta,
+                    motivoRechazo);
+            }
+            catch (InvalidOperationException excepcion)
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.CondicionesNoCumplidas,
+                    excepcion.Message);
+            }
+
+            // Actualizamos únicamente los datos relacionados
+            // con la respuesta del cliente.
+            // Conservamos los importes, la cotización,
+            // los datos del envío y la referencia del PDF.
+            int filasActualizadas = await _context.Presupuestos
+                .Where(actual =>
+                    actual.Id == presupuestoId
+                    && actual.Estado ==
+                        EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente)
+                .ExecuteUpdateAsync(
+                    cambios => cambios
+                        .SetProperty(
+                            actual => actual.Estado,
+                            presupuestoActual.Estado)
+                        .SetProperty(
+                            actual => actual.MotivoRechazo,
+                            presupuestoActual.MotivoRechazo)
+                        .SetProperty(
+                            actual => actual.PdfComercialDesactualizado,
+                            presupuestoActual.PdfComercialDesactualizado),
+                    cancellationToken);
+
+            if (filasActualizadas != 1)
+            {
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.NoCompletada,
+                    "El presupuesto cambió mientras se registraba la respuesta.");
+            }
+
+            // Confirmamos la transacción solamente
+            // cuando todos los datos se guardaron.
+            await transaccion.CommitAsync(cancellationToken);
+
+            return new ResultadoRegistroRespuestaPresupuesto(
+                EstadoRegistroRespuestaPresupuesto.Registrada);
+        }
+
         private static bool ConservaLosDatosDelPresupuesto(
             Presupuesto presupuesto,
             Presupuesto presupuestoActual)

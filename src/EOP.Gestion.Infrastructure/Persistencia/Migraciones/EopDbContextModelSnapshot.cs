@@ -314,6 +314,9 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.Property<int?>("MedioEnvio")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MotivoRechazo")
+                        .HasColumnType("int");
+
                     b.Property<string>("NombrePdfComercial")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -388,6 +391,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                             t.HasCheckConstraint("CK_Presupuestos_EstadoValido", "[Estado] IN (1, 2, 3, 4, 5, 6, 7, 8)");
 
                             t.HasCheckConstraint("CK_Presupuestos_MedioEnvioValido", "[MedioEnvio] IS NULL OR [MedioEnvio] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Presupuestos_MotivoRechazoValido", "[MotivoRechazo] IS NULL OR ([Estado] = 5 AND [MotivoRechazo] IN (1, 2, 3, 4, 5, 6, 7, 8))");
 
                             t.HasCheckConstraint("CK_Presupuestos_NombreProyectoNoVacio", "TRIM([NombreProyecto]) <> ''");
 
