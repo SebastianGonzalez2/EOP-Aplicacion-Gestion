@@ -15,6 +15,9 @@ namespace EOP.Gestion.Tests.Integracion;
 // Comprobamos el registro del envío utilizando SQL Server real.
 // Verificamos la persistencia, los permisos, las restricciones
 // de la base y el comportamiento ante solicitudes simultáneas.
+//
+// S4-T19: reforzamos las pruebas de validación de fechas
+// y estados antes de registrar el envío comercial.
 public class RegistroEnvioComercialSqlServerTests : IAsyncLifetime
 {
     private readonly string _cadenaConexion =
@@ -304,6 +307,155 @@ public class RegistroEnvioComercialSqlServerTests : IAsyncLifetime
         Assert.NotNull(resultado.MensajeError);
 
         await ComprobarQueNoSeRegistroAsync();
+    }
+
+    // ----- S4-T19: validaciones del envío (US-018, RF-33 y RF-34) -----
+
+    [TheoryConSqlServer]
+    [InlineData(1, "La fecha de envío no puede ser posterior a la fecha actual.")]
+    [InlineData(-2, "La fecha de envío no puede ser anterior a la carga del PDF comercial.")]
+    public async Task FechaEnvioInvalida_NoModificaElPresupuesto(
+        int diferenciaDias,
+        string mensajeEsperado)
+    {
+        Presupuesto antes = await LeerPresupuestoAsync();
+
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioPresupuestos(contexto);
+
+        DateOnly fechaInvalida =
+            FechaEnvio.AddDays(diferenciaDias);
+
+        ResultadoRegistroEnvioPresupuesto resultado =
+            await repositorio.RegistrarEnvioAsync(
+                _presupuestoId,
+                _usuario,
+                MedioEnvioPresupuesto.WhatsApp,
+                fechaInvalida,
+                FechaEnvio);
+
+        Assert.Equal(
+            EstadoRegistroEnvioPresupuesto.CondicionesNoCumplidas,
+            resultado.Estado);
+
+        Assert.NotNull(resultado.MensajeError);
+
+        Assert.Contains(
+            mensajeEsperado,
+            resultado.MensajeError);
+
+        await ComprobarQueNoSeRegistroAsync();
+
+        Presupuesto despues =
+            await LeerPresupuestoAsync();
+
+        // Un intento rechazado tampoco debe modificar
+        // los datos económicos ni el PDF comercial.
+
+        Assert.Equal(
+            antes.TotalUYUConfirmado,
+            despues.TotalUYUConfirmado);
+
+        Assert.Equal(
+            antes.TotalUSDConfirmado,
+            despues.TotalUSDConfirmado);
+
+        Assert.Equal(
+            antes.CotizacionConfirmada,
+            despues.CotizacionConfirmada);
+
+        Assert.Equal(
+            antes.FechaConfirmacion,
+            despues.FechaConfirmacion);
+
+        Assert.Equal(
+            antes.ReferenciaPdfComercial,
+            despues.ReferenciaPdfComercial);
+
+        Assert.Equal(
+            antes.FechaCargaPdfComercial,
+            despues.FechaCargaPdfComercial);
+    }
+
+    [FactConSqlServer]
+    public async Task FechaEnvioIgualALaCargaDelPdf_PermiteRegistrar()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioPresupuestos(contexto);
+
+        // El PDF se cargó el 12 de diciembre.
+        // Registrar el envío de ese mismo día es válido.
+
+        var fechaEnvio = new DateOnly(2026, 12, 12);
+
+        ResultadoRegistroEnvioPresupuesto resultado =
+            await repositorio.RegistrarEnvioAsync(
+                _presupuestoId,
+                _usuario,
+                MedioEnvioPresupuesto.CorreoElectronico,
+                fechaEnvio,
+                FechaEnvio);
+
+        Assert.Equal(
+            EstadoRegistroEnvioPresupuesto.Registrado,
+            resultado.Estado);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync();
+
+        Assert.Equal(
+            EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente,
+            presupuesto.Estado);
+
+        Assert.Equal<DateOnly?>(
+            fechaEnvio,
+            presupuesto.FechaEnvio);
+
+        Assert.Equal<DateOnly?>(
+            new DateOnly(2027, 1, 11),
+            presupuesto.FechaVencimiento);
+    }
+
+    [FactConSqlServer]
+    public async Task PresupuestoEnBorrador_NoPermiteRegistrarEnvio()
+    {
+        // Simulamos que el presupuesto dejó de estar
+        // en revisión interna antes de confirmar el envío.
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            await contexto.Presupuestos
+                .Where(p => p.Id == _presupuestoId)
+                .ExecuteUpdateAsync(cambios => cambios
+                    .SetProperty(
+                        p => p.Estado,
+                        EstadoPresupuesto.Borrador));
+        }
+
+        ResultadoRegistroEnvioPresupuesto resultado =
+            await RegistrarAsync(
+                MedioEnvioPresupuesto.WhatsApp);
+
+        Assert.Equal(
+            EstadoRegistroEnvioPresupuesto.CondicionesNoCumplidas,
+            resultado.Estado);
+
+        Assert.Equal(
+            "El presupuesto debe estar en revisión interna.",
+            resultado.MensajeError);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync();
+
+        Assert.Equal(
+            EstadoPresupuesto.Borrador,
+            presupuesto.Estado);
+
+        Assert.Null(presupuesto.MedioEnvio);
+        Assert.Null(presupuesto.FechaEnvio);
+        Assert.Null(presupuesto.FechaVencimiento);
     }
 
     // ----- Concurrencia -----
