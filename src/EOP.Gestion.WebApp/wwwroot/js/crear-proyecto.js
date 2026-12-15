@@ -35,10 +35,8 @@ if (formularioCrearProyecto) {
             }
 
             seEstaCreando = true;
-            // mostrarProcesando está en site.js. El formulario que nace de un presupuesto usa
-            // otro texto, porque por ahora solo valida los datos.
-            const textoProcesando = botonCrear.dataset.textoProcesando || "Creando…";
-            mostrarProcesando(botonCrear, textoProcesando);
+            // mostrarProcesando está en site.js.
+            mostrarProcesando(botonCrear, "Creando…");
         }, 0);
     });
 

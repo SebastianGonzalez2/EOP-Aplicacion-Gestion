@@ -9,8 +9,8 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
     // que se pueda crear, toma del presupuesto lo que no se vuelve a preguntar y valida lo demás.
     //
     // NO guarda nada ni toca el presupuesto. La aprobación y el proyecto se tienen que guardar
-    // juntos, así que eso lo va a hacer la operación que integre las dos cosas (S4-T27), usando
-    // el proyecto que deja listo este caso de uso.
+    // juntos, así que eso lo hace AprobarPresupuestoCreandoProyecto (S4-T27), usando el proyecto
+    // que deja listo este caso de uso.
     public class PrepararProyectoDerivado
     {
         // Este repositorio ya sabe traer un presupuesto, así que no repetimos esa consulta.
@@ -40,16 +40,18 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
                 return new ResultadoCreacionDerivada(SituacionCreacionDerivada.PresupuestoNoEncontrado);
             }
 
+            // Un presupuesto pertenece como máximo a un proyecto: si ya tiene uno, no se crea otro.
+            // Va antes que el estado para que un segundo envío del formulario, que encuentra el
+            // presupuesto ya aprobado, reciba el motivo más claro.
+            if (presupuesto.ProyectoId.HasValue)
+            {
+                return new ResultadoCreacionDerivada(SituacionCreacionDerivada.PresupuestoConProyecto);
+            }
+
             // RF-35: solo se puede aprobar lo que está esperando la respuesta del cliente.
             if (presupuesto.Estado != EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente)
             {
                 return new ResultadoCreacionDerivada(SituacionCreacionDerivada.PresupuestoNoPendienteDeRespuesta);
-            }
-
-            // Un presupuesto pertenece como máximo a un proyecto: si ya tiene uno, no se crea otro.
-            if (presupuesto.ProyectoId.HasValue)
-            {
-                return new ResultadoCreacionDerivada(SituacionCreacionDerivada.PresupuestoConProyecto);
             }
 
             // RF-52: el cliente pudo haberse inactivado después de crear el presupuesto.
@@ -72,8 +74,9 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
             return resultado;
         }
 
-        // Se usa al enviar el formulario. Volvemos a comprobar todo porque desde que se abrió
-        // pudo cambiar el presupuesto o inactivarse el cliente.
+        // Se usa al enviar el formulario, ya dentro de la transacción que aprueba y crea el proyecto.
+        // Volvemos a comprobar todo porque desde que se abrió pudo cambiar el presupuesto o
+        // inactivarse el cliente.
         public async Task<ResultadoCreacionDerivada> EjecutarAsync(
             int presupuestoId,
             int responsableId,

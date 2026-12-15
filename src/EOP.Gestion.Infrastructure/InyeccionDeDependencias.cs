@@ -99,6 +99,10 @@ public static class InyeccionDeDependencias
         // las respuestas comerciales del cliente.
         services.AddScoped<IRepositorioRespuestaPresupuesto, RepositorioPresupuestos>();
 
+        // S4-T27: repositorio para aprobar un presupuesto
+        // junto con la creación de su proyecto.
+        services.AddScoped<IRepositorioAprobacionPresupuesto, RepositorioPresupuestos>();
+
         services.AddScoped<IRepositorioConceptosPresupuesto, RepositorioConceptosPresupuesto>();
 
         // Registramos el repositorio de proyectos, que guarda el proyecto
