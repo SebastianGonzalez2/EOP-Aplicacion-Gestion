@@ -45,6 +45,18 @@ public class RegistroRespuestaComercialTests
         return presupuesto;
     }
 
+    // ProyectoId todavía no tiene un método que lo asigne (lo agrega S4-T27): lo fijamos por reflexión.
+    private static Presupuesto CrearPresupuestoConProyecto(int proyectoId)
+    {
+        Presupuesto presupuesto = CrearPresupuesto();
+
+        typeof(Presupuesto)
+            .GetProperty(nameof(Presupuesto.ProyectoId))!
+            .SetValue(presupuesto, proyectoId);
+
+        return presupuesto;
+    }
+
     private static Usuario CrearUsuario(
         RolUsuario rol,
         bool activo = true)
@@ -240,6 +252,37 @@ public class RegistroRespuestaComercialTests
         ComprobarQueSiguePendiente(presupuesto);
 
         Assert.Null(presupuesto.ProyectoId);
+    }
+
+    // S4-T23 (US-019 y RF-35): con proyecto asociado alcanza con pasar a Aprobado.
+    [Fact]
+    public void Aprobar_ConProyecto_PasaAAprobadoSinTocarElProyecto()
+    {
+        Presupuesto presupuesto = CrearPresupuestoConProyecto(7);
+
+        presupuesto.RegistrarRespuesta(
+            RespuestaClientePresupuesto.Aprobar,
+            null);
+
+        Assert.Equal(EstadoPresupuesto.Aprobado, presupuesto.Estado);
+        Assert.Equal<int?>(7, presupuesto.ProyectoId);
+        Assert.Null(presupuesto.MotivoRechazo);
+        Assert.True(presupuesto.PdfComercialVigente);
+    }
+
+    [Fact]
+    public void Aprobar_ConMotivoDeRechazo_NoModificaDatos()
+    {
+        Presupuesto presupuesto = CrearPresupuestoConProyecto(7);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            presupuesto.RegistrarRespuesta(
+                RespuestaClientePresupuesto.Aprobar,
+                MotivoRechazoPresupuesto.Otro));
+
+        Assert.Equal(
+            EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente,
+            presupuesto.Estado);
     }
 
     // ----- Validaciones adicionales -----
