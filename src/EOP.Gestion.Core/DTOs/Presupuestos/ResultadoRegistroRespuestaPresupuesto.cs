@@ -10,7 +10,11 @@ public enum EstadoRegistroRespuestaPresupuesto
     AccesoNoPermitido,
     CondicionesNoCumplidas,
     RequiereCrearProyecto,
-    NoCompletada
+    NoCompletada,
+
+    // S4-T24: el plazo de vigencia terminó
+    // y no se puede registrar la respuesta.
+    PresupuestoVencido
 }
 
 public sealed record ResultadoRegistroRespuestaPresupuesto(
