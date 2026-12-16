@@ -4,16 +4,19 @@ using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Formulario = EOP.Gestion.Tests.Integracion.FormularioCrearProyectoTests;
 
 namespace EOP.Gestion.Tests.Integracion;
 
-// S4-T25: formulario del proyecto que nace de un presupuesto (US-027, RF-35 y RF-52).
-// Usa la misma aplicación de prueba que el formulario de alta manual.
+// S4-T25 y S4-T27: formulario del proyecto que nace de un presupuesto (US-027, RF-35 y RF-52).
+// Usa la misma aplicación de prueba que el formulario de alta manual. La transacción y los envíos
+// simultáneos se prueban con SQL Server en AprobarPresupuestoCreandoProyectoSqlServerTests.
 public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
     : IClassFixture<Formulario.FabricaDePrueba>
 {
@@ -114,14 +117,16 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
     [Fact]
     public async Task Enviar_Vacio_IndicaLosTresCamposPendientes()
     {
-        string html = await EnviarAsync(CrearPresupuesto(), new Dictionary<string, string>());
+        int id = CrearPresupuesto();
+
+        string html = await EnviarAsync(id, new Dictionary<string, string>());
 
         foreach (string campo in new[] { "ResponsableId", "FechaInicio", "FechaEstimadaFinalizacion" })
         {
             Assert.Matches(PatronDeError(campo), html);
         }
 
-        Assert.DoesNotContain("Los datos son válidos", html);
+        ComprobarQueSiguePendiente(id);
     }
 
     [Theory]
@@ -132,10 +137,12 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Dictionary<string, string> datos = DatosCompletos();
         datos["ResponsableId"] = inactivo ? fabrica.UsuarioInactivoId.ToString() : "999999";
 
-        string html = await EnviarAsync(CrearPresupuesto(), datos);
+        int id = CrearPresupuesto();
+
+        string html = await EnviarAsync(id, datos);
 
         Assert.Matches(PatronDeError("ResponsableId"), html);
-        Assert.DoesNotContain("Los datos son válidos", html);
+        ComprobarQueSiguePendiente(id);
     }
 
     [Theory]
@@ -147,15 +154,28 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Dictionary<string, string> datos = DatosCompletos();
         datos["FechaEstimadaFinalizacion"] = finalizacion;
 
-        string html = await EnviarAsync(CrearPresupuesto(), datos);
+        int id = CrearPresupuesto();
+        HttpClient cliente = CrearCliente("Supervisor");
+        await AgregarTokenAsync(cliente, id, datos);
 
-        Assert.Equal(seRechaza, Regex.IsMatch(html, PatronDeError("FechaEstimadaFinalizacion")));
-        Assert.Equal(!seRechaza, html.Contains("Los datos son válidos"));
+        HttpResponseMessage respuesta = await cliente.PostAsync(Ruta(id), new FormUrlEncodedContent(datos));
+
+        if (seRechaza)
+        {
+            string html = await LeerHtmlAsync(respuesta);
+            Assert.Matches(PatronDeError("FechaEstimadaFinalizacion"), html);
+            Assert.Contains($"value=\"{finalizacion}\"", html);
+            ComprobarQueSiguePendiente(id);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+            Assert.Equal(EstadoPresupuesto.Aprobado, ObtenerPresupuesto(id).Estado);
+        }
     }
 
-    // Hasta que la aprobación y el proyecto se puedan guardar juntos (S4-T27), no se guarda nada.
     [Fact]
-    public async Task Enviar_Completo_NoCreaElProyectoNiCambiaElPresupuesto()
+    public async Task Enviar_Completo_CreaElProyectoConLosDatosDelPresupuestoLoApruebaYAbreLaFicha()
     {
         int id = CrearPresupuesto();
         int proyectosAntes = fabrica.ContarProyectos();
@@ -165,18 +185,64 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         datos["ClienteId"] = fabrica.ClienteInactivoId.ToString();
         datos["TipoProyectoId"] = "999999";
         datos["Estado"] = "4";
-        datos["DatosValidados"] = "true";
+        HttpClient cliente = CrearCliente("Supervisor");
+        await AgregarTokenAsync(cliente, id, datos);
 
-        string html = await EnviarAsync(id, datos);
+        HttpResponseMessage respuesta = await cliente.PostAsync(Ruta(id), new FormUrlEncodedContent(datos));
 
-        Assert.Contains("Los datos son válidos, pero todavía no se creó el proyecto", html);
+        Assert.Equal(proyectosAntes + 1, fabrica.ContarProyectos());
+        Proyecto proyecto = fabrica.ObtenerUltimoProyecto();
+        Assert.Equal(
+            (NombreProyecto, fabrica.ClienteActivoId, fabrica.TipoProyectoId, EstadoProyecto.PendienteDeInicio),
+            (proyecto.Nombre, proyecto.ClienteId, proyecto.TipoProyectoId, proyecto.Estado));
+        Assert.Equal(fabrica.UsuarioActivoId, Assert.Single(proyecto.Participantes).UsuarioId);
+        Presupuesto presupuesto = ObtenerPresupuesto(id);
+        Assert.Equal((EstadoPresupuesto.Aprobado, (int?)proyecto.Id), (presupuesto.Estado, presupuesto.ProyectoId));
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Equal($"/Proyectos/Detalle/{proyecto.Id}", respuesta.Headers.Location!.OriginalString);
+        string ficha = await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location));
+        Assert.Contains("El proyecto se creó y el presupuesto quedó Aprobado", ficha);
+        Assert.Contains(proyecto.Codigo, ficha);
+
+        // Un segundo envío del mismo formulario no crea otro.
+        await ComprobarQueVuelveAlPresupuestoAsync(
+            cliente, await cliente.PostAsync(Ruta(id), new FormUrlEncodedContent(datos)), id, "ya tiene un proyecto asociado");
+        Assert.Equal(proyectosAntes + 1, fabrica.ContarProyectos());
+    }
+
+    // El rol de la sesión puede haber quedado viejo: el servidor usa el que está guardado.
+    [Fact]
+    public async Task Enviar_SiElUsuarioYaNoTieneElRol_DevuelveAccesoDenegado()
+    {
+        int id = CrearPresupuesto();
+        HttpClient cliente = CrearCliente("Supervisor", rolGuardado: "Operador");
+        Dictionary<string, string> datos = DatosCompletos();
+        await AgregarTokenAsync(cliente, id, datos);
+
+        HttpResponseMessage respuesta = await cliente.PostAsync(Ruta(id), new FormUrlEncodedContent(datos));
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        ComprobarQueSiguePendiente(id);
+    }
+
+    [Fact]
+    public async Task Enviar_SiFallaElGuardado_LoInformaConservaLoCargadoYNoAprueba()
+    {
+        using var fabricaConFalla = fabrica.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            servicios => servicios.AddScoped<IRepositorioProyectos, Formulario.RepositorioQueFalla>()));
+        int id = CrearPresupuesto();
+        HttpClient cliente = CrearCliente("Supervisor", aplicacion: fabricaConFalla);
+        Dictionary<string, string> datos = DatosCompletos();
+        await AgregarTokenAsync(cliente, id, datos);
+
+        string html = await LeerHtmlAsync(await cliente.PostAsync(Ruta(id), new FormUrlEncodedContent(datos)));
+
+        Assert.Contains("No se pudo completar la operación por un error inesperado", html);
+        Assert.DoesNotContain("detalle interno de la base", html);
         Assert.Contains($"<dd>{NombreProyecto}</dd>", html);
-        Assert.DoesNotContain("Nombre cambiado a mano", html);
         Assert.Contains("value=\"2027-01-20\"", html);
-        Assert.Equal(proyectosAntes, fabrica.ContarProyectos());
-        Presupuesto guardado = ObtenerPresupuesto(id);
-        Assert.Equal(EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente, guardado.Estado);
-        Assert.Null(guardado.ProyectoId);
+        ComprobarQueSiguePendiente(id);
     }
 
     [Theory]
@@ -271,16 +337,25 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Assert.Contains(mensaje, await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location)));
     }
 
-    private HttpClient CrearCliente(string rol)
+    private void ComprobarQueSiguePendiente(int presupuestoId)
     {
-        HttpClient cliente = fabrica.CreateClient(new WebApplicationFactoryClientOptions
+        Presupuesto presupuesto = ObtenerPresupuesto(presupuestoId);
+
+        Assert.Equal(EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente, presupuesto.Estado);
+        Assert.Null(presupuesto.ProyectoId);
+    }
+
+    private HttpClient CrearCliente(
+        string rol, string? rolGuardado = null, WebApplicationFactory<Program>? aplicacion = null)
+    {
+        HttpClient cliente = (aplicacion ?? fabrica).CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
             BaseAddress = new Uri("https://localhost")
         });
 
         cliente.DefaultRequestHeaders.Add(Formulario.EsquemaDePrueba.EncabezadoRol, rol);
-        cliente.DefaultRequestHeaders.Add(Formulario.EsquemaDePrueba.EncabezadoIdentidad, CrearUsuarioDeEop(rol));
+        cliente.DefaultRequestHeaders.Add(Formulario.EsquemaDePrueba.EncabezadoIdentidad, CrearUsuarioDeEop(rolGuardado ?? rol));
 
         return cliente;
     }
@@ -340,7 +415,8 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
     {
         using var alcance = fabrica.Services.CreateScope();
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
-        int numero = Interlocked.Increment(ref _ultimoNumero);
+        // Lejos de los números que asigna RepositorioProyectosSinSecuencia, para no chocar con ellos.
+        int numero = 5000 + Interlocked.Increment(ref _ultimoNumero);
 
         var proyecto = new Proyecto
         {
@@ -354,7 +430,7 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         contexto.Proyectos.Add(proyecto);
         contexto.SaveChanges();
 
-        // ProyectoId todavía no tiene un método que lo asigne (lo va a agregar S4-T27).
+        // AprobarConProyectoNuevo también aprobaría el presupuesto, y acá lo necesitamos pendiente.
         Presupuesto presupuesto = contexto.Presupuestos.Single(p => p.Id == presupuestoId);
         contexto.Entry(presupuesto).Property(p => p.ProyectoId).CurrentValue = proyecto.Id;
         contexto.SaveChanges();

@@ -9,7 +9,7 @@ Acá está la documentación de trabajo de EOP, organizada por tema. **El antepr
 | [`arquitectura/`](./arquitectura/) | Decisiones técnicas y revisiones del modelo y cálculo. |
 | [`infraestructura/`](./infraestructura/) | Azure SQL, Blob Storage e integración continua. |
 | [`diseno-visual/`](./diseno-visual/) | Diseño de pantallas, flujos y referencias visuales. |
-| [`guias/`](./guias/) | Manuales de capacitación. |
+| [`guias/`](./guias/) | Manuales de capacitación y explicaciones de cómo funcionan las piezas del sistema. |
 | [`testing/`](./testing/) | Evidencias y matrices de trazabilidad por sprint. |
 | [`pruebas-concepto/`](./pruebas-concepto/) | Resultados y evaluaciones de experimentos; el código experimental queda fuera de docs. |
 | [`sprints/`](./sprints/) | Decisiones, cambios de documentación e implementaciones por sprint; el seguimiento actual se consulta en Trello. |
@@ -50,6 +50,8 @@ Acá está la documentación de trabajo de EOP, organizada por tema. **El antepr
 ### guias
 
 - [Guía de autenticación con Microsoft Entra ID](./guias/autenticacion-entra-id/README.md) · [PDF](./guias/autenticacion-entra-id/salida/Guia-Autenticacion-Entra-ID.pdf)
+- [Cómo se genera el Excel del presupuesto](./guias/generacion-de-excel.md)
+- [Cómo se guardan los archivos privados (Azure Blob Storage)](./guias/almacenamiento-privado.md)
 
 ### testing
 

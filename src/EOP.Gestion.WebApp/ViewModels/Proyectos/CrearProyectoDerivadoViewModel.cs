@@ -31,10 +31,5 @@ namespace EOP.Gestion.WebApp.ViewModels.Proyectos
         [BindNever]
         [ValidateNever]
         public List<SelectListItem> Responsables { get; set; } = new();
-
-        // Queda en true cuando el formulario se envió y no tiene errores.
-        [BindNever]
-        [ValidateNever]
-        public bool DatosValidados { get; set; }
     }
 }

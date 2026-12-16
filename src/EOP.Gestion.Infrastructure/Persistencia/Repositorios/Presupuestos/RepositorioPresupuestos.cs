@@ -5,10 +5,12 @@ using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
 {
-    public class RepositorioPresupuestos : IRepositorioPresupuestos, IRepositorioEnvioPresupuesto, IRepositorioRespuestaPresupuesto
+    public class RepositorioPresupuestos : IRepositorioPresupuestos, IRepositorioEnvioPresupuesto, IRepositorioRespuestaPresupuesto,
+        IRepositorioAprobacionPresupuesto
     {
         private readonly EopDbContext _context;
 
@@ -487,6 +489,90 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
 
             return new ResultadoRegistroRespuestaPresupuesto(
                 EstadoRegistroRespuestaPresupuesto.Registrada);
+        }
+
+        // S4-T27 (US-027, RF-35 y RF-52): abre la transacción en la que se crea el proyecto y se
+        // aprueba el presupuesto.
+        //
+        // El repositorio de proyectos recibe este mismo EopDbContext (hay uno solo por pedido), así
+        // que lo que guarda entra en esta transacción sin que tenga que saber que existe.
+        //
+        // Usamos RepeatableRead, como en las demás operaciones del presupuesto: lo que se lee queda
+        // bloqueado hasta el final. Si leímos que el cliente y el responsable están activos, nadie
+        // los puede inactivar hasta que terminemos.
+        public async Task<IBloqueoPresupuesto> BloquearPresupuestoAsync(
+            int presupuestoId,
+            CancellationToken cancellationToken = default)
+        {
+            IDbContextTransaction transaccion =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.RepeatableRead,
+                    cancellationToken);
+
+            try
+            {
+                // Con UPDLOCK una sola operación a la vez puede tener la fila. La segunda espera acá
+                // y, cuando le toca, ya ve lo que guardó la primera.
+                // Las pruebas con SQLite no entienden UPDLOCK y tampoco lo necesitan: ahí abrir la
+                // transacción ya reserva toda la base.
+                if (_context.Database.IsSqlServer())
+                {
+                    await _context.Database.ExecuteSqlAsync(
+                        $"SELECT Id FROM Presupuestos WITH (UPDLOCK) WHERE Id = {presupuestoId}",
+                        cancellationToken);
+                }
+            }
+            catch
+            {
+                // Si no pudimos bloquear, nadie va a recibir el turno para liberarlo.
+                await transaccion.DisposeAsync();
+
+                throw;
+            }
+
+            return new BloqueoPresupuesto(transaccion);
+        }
+
+        public async Task<bool> AprobarConProyectoNuevoAsync(
+            int presupuestoId,
+            int proyectoId,
+            CancellationToken cancellationToken = default)
+        {
+            Presupuesto? presupuestoActual = await _context.Presupuestos
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    actual => actual.Id == presupuestoId,
+                    cancellationToken);
+
+            if (presupuestoActual == null
+                || presupuestoActual.ProyectoId.HasValue
+                || !ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(presupuestoActual.Estado))
+            {
+                return false;
+            }
+
+            presupuestoActual.AprobarConProyectoNuevo(proyectoId);
+
+            // Actualizamos solo el estado y el vínculo: los importes, la cotización, el PDF y los
+            // datos del envío quedan como estaban. Las condiciones van también en el UPDATE, así un
+            // presupuesto ya respondido o con proyecto no se modifica aunque se llame sin el turno.
+            int filasActualizadas = await _context.Presupuestos
+                .Where(actual =>
+                    actual.Id == presupuestoId
+                    && actual.ProyectoId == null
+                    && actual.Estado ==
+                        EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente)
+                .ExecuteUpdateAsync(
+                    cambios => cambios
+                        .SetProperty(
+                            actual => actual.ProyectoId,
+                            presupuestoActual.ProyectoId)
+                        .SetProperty(
+                            actual => actual.Estado,
+                            presupuestoActual.Estado),
+                    cancellationToken);
+
+            return filasActualizadas == 1;
         }
 
         private static bool ConservaLosDatosDelPresupuesto(

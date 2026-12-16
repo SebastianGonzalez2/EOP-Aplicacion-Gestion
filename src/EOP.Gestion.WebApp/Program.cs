@@ -60,12 +60,15 @@ builder.Services.AddScoped<RegistrarPresupuesto>();
 // creados manualmente (S4-T05).
 builder.Services.AddScoped<CrearProyecto>();
 
-// Las reglas de un proyecto nuevo, sin el guardado. Las usa CrearProyecto y las va a
-// reutilizar la aprobación de presupuestos (S4-T26).
+// Las reglas de un proyecto nuevo, sin el guardado. Las usan CrearProyecto y
+// la aprobación de presupuestos (S4-T26).
 builder.Services.AddScoped<PrepararProyectoNuevo>();
 
 // Prepara el proyecto que nace de un presupuesto aprobado, sin guardar nada (S4-T25).
 builder.Services.AddScoped<PrepararProyectoDerivado>();
+
+// Crea ese proyecto y aprueba el presupuesto en una sola operación (S4-T27).
+builder.Services.AddScoped<AprobarPresupuestoCreandoProyecto>();
 
 // Registramos el caso de uso que cambia el estado de un proyecto (S4-T09).
 builder.Services.AddScoped<CambiarEstadoProyecto>();

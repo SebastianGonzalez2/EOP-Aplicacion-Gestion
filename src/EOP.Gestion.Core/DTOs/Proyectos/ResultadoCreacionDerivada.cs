@@ -9,7 +9,14 @@ namespace EOP.Gestion.Core.DTOs.Proyectos
         PresupuestoNoEncontrado,
         PresupuestoNoPendienteDeRespuesta,
         PresupuestoConProyecto,
-        ClienteInactivo
+        ClienteInactivo,
+
+        // S4-T27: las tres que siguen solo aparecen al confirmar la creación.
+        AccesoNoPermitido,
+        // El presupuesto cambió justo mientras se guardaba, así que se descartó todo.
+        NoCompletada,
+        // El proyecto se guardó y el presupuesto quedó Aprobado.
+        ProyectoCreado
     }
 
     public class ResultadoCreacionDerivada
@@ -21,8 +28,9 @@ namespace EOP.Gestion.Core.DTOs.Proyectos
 
         public SituacionCreacionDerivada Situacion { get; }
 
-        // Solo viene cargado cuando la situación es Disponible. Trae el nombre, el cliente y el tipo
-        // del presupuesto y, si además se completaron los datos sin errores, queda listo para guardar.
+        // Viene cargado en dos casos. Si la situación es Disponible, trae el nombre, el cliente y el
+        // tipo del presupuesto y, si además se completaron los datos sin errores, queda listo para
+        // guardar. Si es ProyectoCreado, es el proyecto ya guardado, con su Id y su código.
         public Proyecto? Proyecto { get; set; }
 
         // Los errores de lo que completó el usuario (responsable y fechas).
