@@ -225,7 +225,7 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
     [TheoryEnNavegador]
     [InlineData(375, 812)]
     [InlineData(1366, 900)]
-    public async Task CreacionDerivada_ValidaLosDatosSinCrearElProyectoNiAprobar(int ancho, int alto)
+    public async Task CreacionDerivada_CancelarNoGuardaNadaYConfirmarCreaElProyectoYAprueba(int ancho, int alto)
     {
         int responsableId = await CrearUsuarioAsync(RolUsuario.Operador, "Ana Responsable");
         int presupuestoId = await GuardarPresupuestoPendienteAsync(new string('M', 200), responsableId);
@@ -242,11 +242,6 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await Expect(pagina.Locator("[data-valmsg-for='FechaEstimadaFinalizacion']"))
             .ToContainTextAsync("no puede ser anterior a la fecha de inicio");
 
-        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-11");
-        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
-        await Expect(pagina.Locator("form .mensaje-info")).ToContainTextAsync("todavía no se creó el proyecto");
-        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada-validada");
-
         await ClicYEsperarPaginaAsync(pagina.GetByRole(AriaRole.Link, new() { Name = "Cancelar" }));
         await Expect(pagina).ToHaveURLAsync(new Regex("/Presupuestos$"));
         Assert.Empty(await LeerProyectosAsync());
@@ -254,6 +249,21 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         Presupuesto presupuesto = await contexto.Presupuestos.SingleAsync();
         Assert.Equal(EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente, presupuesto.Estado);
         Assert.Null(presupuesto.ProyectoId);
+
+        await pagina.GotoAsync($"/Proyectos/CrearDesdePresupuesto/{presupuestoId}");
+        await pagina.SelectOptionAsync("#ResponsableId", responsableId.ToString());
+        await pagina.FillAsync("#FechaInicio", "2027-01-11");
+        await pagina.FillAsync("#FechaEstimadaFinalizacion", "2027-01-11");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-boton-crear]"));
+
+        await Expect(pagina).ToHaveURLAsync(new Regex("/Proyectos/Detalle/\\d+$"));
+        Proyecto creado = Assert.Single(await LeerProyectosAsync());
+        await Expect(pagina.Locator(".encabezado")).ToContainTextAsync(creado.Codigo);
+        await Expect(pagina.Locator(".encabezado .estado")).ToHaveTextAsync("Pendiente de inicio");
+        await Expect(pagina.Locator("[data-participantes] li")).ToHaveTextAsync(["Ana Responsable"]);
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada-ficha");
+        await contexto.Entry(presupuesto).ReloadAsync();
+        Assert.Equal((EstadoPresupuesto.Aprobado, (int?)creado.Id), (presupuesto.Estado, presupuesto.ProyectoId));
     }
 
     // ---------- Ayudas ----------

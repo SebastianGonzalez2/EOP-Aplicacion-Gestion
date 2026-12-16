@@ -28,6 +28,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarProyectoDetalle _consultarProyectoDetalle;
         private readonly CambiarEstadoProyecto _cambiarEstadoProyecto;
         private readonly PrepararProyectoDerivado _prepararProyectoDerivado;
+        private readonly AprobarPresupuestoCreandoProyecto _aprobarPresupuestoCreandoProyecto;
         private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
         private readonly ILogger<ProyectosController> _logger;
 
@@ -40,6 +41,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarProyectoDetalle consultarProyectoDetalle,
             CambiarEstadoProyecto cambiarEstadoProyecto,
             PrepararProyectoDerivado prepararProyectoDerivado,
+            AprobarPresupuestoCreandoProyecto aprobarPresupuestoCreandoProyecto,
             ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
             ILogger<ProyectosController> logger)
         {
@@ -51,6 +53,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarProyectoDetalle = consultarProyectoDetalle;
             _cambiarEstadoProyecto = cambiarEstadoProyecto;
             _prepararProyectoDerivado = prepararProyectoDerivado;
+            _aprobarPresupuestoCreandoProyecto = aprobarPresupuestoCreandoProyecto;
             _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
             _logger = logger;
         }
@@ -199,8 +202,8 @@ namespace EOP.Gestion.WebApp.Controllers
         }
 
         // POST: /Proyectos/CrearDesdePresupuesto/5
-        // Por ahora solo valida. Crear el proyecto y aprobar el presupuesto tienen que pasar juntos,
-        // y eso lo agrega S4-T27: hasta entonces no se guarda ninguna de las dos cosas.
+        // Crea el proyecto y aprueba el presupuesto, las dos cosas juntas (S4-T27). Si sale bien,
+        // lleva a la ficha del proyecto nuevo.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Supervisor,Administrador")]
@@ -209,18 +212,63 @@ namespace EOP.Gestion.WebApp.Controllers
             // Primero vemos si todavía se puede: si no, no importa qué haya completado.
             ResultadoCreacionDerivada resultado = await _prepararProyectoDerivado.IniciarAsync(id, HttpContext.RequestAborted);
 
-            if (resultado.Situacion == SituacionCreacionDerivada.Disponible && ModelState.IsValid)
+            if (resultado.Situacion != SituacionCreacionDerivada.Disponible)
+            {
+                return ResponderCreacionNoDisponible(id, resultado.Situacion);
+            }
+
+            // Los datos que se muestran no viajan en el POST. Los cargamos antes de guardar para
+            // poder volver al formulario aunque el guardado falle.
+            await CargarDatosDerivados(modelo, id, HttpContext.RequestAborted);
+
+            if (!ModelState.IsValid)
+            {
+                return View(modelo);
+            }
+
+            try
             {
                 // Del formulario solo salen el responsable y las fechas. El nombre, el cliente y
                 // el tipo los vuelve a leer el servidor del presupuesto.
-                resultado = await _prepararProyectoDerivado.EjecutarAsync(
+                resultado = await _aprobarPresupuestoCreandoProyecto.EjecutarAsync(
                     id,
+                    User.GetObjectId(),
                     modelo.ResponsableId!.Value,
                     modelo.FechaInicio!.Value,
                     modelo.FechaEstimadaFinalizacion!.Value,
                     HttpContext.RequestAborted);
             }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en el alta manual, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo crear el proyecto del presupuesto {PresupuestoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
 
+                // RF-52: se informa y se puede reintentar. Si la primera vez llegó a guardarse,
+                // el reintento encuentra el presupuesto con su proyecto y no crea otro.
+                TempData["MensajeError"] =
+                    "No se pudo completar la operación por un error inesperado. Tus datos se conservaron para que puedas reintentar.";
+
+                return View(modelo);
+            }
+
+            if (resultado.Situacion == SituacionCreacionDerivada.ProyectoCreado)
+            {
+                TempData["MensajeExito"] =
+                    "El proyecto se creó y el presupuesto quedó Aprobado. Código del proyecto: " + resultado.Proyecto!.Codigo;
+
+                // Redirigimos para que recargar la ficha no vuelva a enviar el formulario.
+                return RedirectToAction(nameof(Detalle), new { id = resultado.Proyecto.Id });
+            }
+
+            // Desde la primera comprobación pudo cambiar el presupuesto, el cliente o el usuario.
             if (resultado.Situacion != SituacionCreacionDerivada.Disponible)
             {
                 return ResponderCreacionNoDisponible(id, resultado.Situacion);
@@ -242,19 +290,21 @@ namespace EOP.Gestion.WebApp.Controllers
                 ModelState.AddModelError(campo, error.Mensaje);
             }
 
-            await CargarDatosDerivados(modelo, id, HttpContext.RequestAborted);
-            modelo.DatosValidados = ModelState.IsValid;
-
             return View(modelo);
         }
 
-        // Un presupuesto que no existe es un 404. En los demás casos volvemos al presupuesto
-        // y explicamos por qué no se puede.
+        // Un presupuesto que no existe es un 404 y un usuario sin permiso, un acceso denegado.
+        // En los demás casos volvemos al presupuesto y explicamos por qué no se puede.
         private IActionResult ResponderCreacionNoDisponible(int presupuestoId, SituacionCreacionDerivada situacion)
         {
             if (situacion == SituacionCreacionDerivada.PresupuestoNoEncontrado)
             {
                 return NotFound();
+            }
+
+            if (situacion == SituacionCreacionDerivada.AccesoNoPermitido)
+            {
+                return Forbid();
             }
 
             if (situacion == SituacionCreacionDerivada.PresupuestoConProyecto)
@@ -265,6 +315,11 @@ namespace EOP.Gestion.WebApp.Controllers
             {
                 TempData["MensajeError"] =
                     "El cliente del presupuesto está inactivo. Hay que reactivarlo para crear el proyecto y registrar la aprobación.";
+            }
+            else if (situacion == SituacionCreacionDerivada.NoCompletada)
+            {
+                TempData["MensajeError"] =
+                    "No se creó el proyecto ni se aprobó el presupuesto porque el presupuesto cambió mientras tanto. Revisalo y volvé a intentarlo.";
             }
             else
             {

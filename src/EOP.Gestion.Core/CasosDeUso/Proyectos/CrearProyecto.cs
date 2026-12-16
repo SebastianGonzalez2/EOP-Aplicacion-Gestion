@@ -6,7 +6,7 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
 {
     // La acción completa de "crear un proyecto manualmente" (US-026, RF-48): valida los datos
     // y, si está todo bien, completa lo que pone el sistema y lo guarda.
-    // Las dos primeras cosas las hace PrepararProyectoNuevo, porque también las va a necesitar
+    // Las dos primeras cosas las hace PrepararProyectoNuevo, porque también las necesita
     // la creación a partir de un presupuesto aprobado (US-027). Acá solo se decide guardar.
     public class CrearProyecto
     {

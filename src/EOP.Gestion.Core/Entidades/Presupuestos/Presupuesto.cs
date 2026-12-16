@@ -33,8 +33,8 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
         public int ResponsableId { get; set; }
 
         // El proyecto al que pertenece, o null si todavía no tiene ninguno. Un presupuesto tiene
-        // como máximo un proyecto y un proyecto como máximo un presupuesto. Todavía no lo asigna
-        // nadie: eso llega junto con la aprobación (S4-T27).
+        // como máximo un proyecto y un proyecto como máximo un presupuesto. Si la aprobación
+        // requiere crear el proyecto, lo asigna AprobarConProyectoNuevo (S4-T27).
         public int? ProyectoId { get; private set; }
 
         // Todo presupuesto recién creado está en Borrador (RF-02).
@@ -254,7 +254,8 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
 
                     // Si todavía no existe un proyecto asociado,
                     // la aprobación debe completarse junto con
-                    // la creación del proyecto (S4-T27).
+                    // la creación del proyecto (S4-T27,
+                    // AprobarConProyectoNuevo).
                     if (!ProyectoId.HasValue)
                     {
                         throw new InvalidOperationException(
@@ -293,6 +294,38 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
 
                     break;
             }
+        }
+
+        // S4-T27 (US-027, RF-35 y RF-52): aprueba un presupuesto que no tenía proyecto y lo deja
+        // vinculado con el que se acaba de crear. No toca los importes, la cotización, el PDF ni
+        // los datos del envío.
+        public void AprobarConProyectoNuevo(int proyectoId)
+        {
+            if (proyectoId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(proyectoId),
+                    "El proyecto tiene que estar guardado antes de vincularlo.");
+            }
+
+            if (ProyectoId.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto ya tiene un proyecto asociado.");
+            }
+
+            // Lo comprobamos antes de asignar el proyecto: si el presupuesto no se puede aprobar,
+            // tampoco tiene que quedar vinculado.
+            if (!ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(Estado))
+            {
+                throw new InvalidOperationException(
+                    "El presupuesto debe estar enviado y pendiente de respuesta del cliente.");
+            }
+
+            ProyectoId = proyectoId;
+
+            // Con el proyecto asignado, aprobar es lo mismo que en cualquier otro presupuesto.
+            RegistrarRespuesta(RespuestaClientePresupuesto.Aprobar, null);
         }
 
         // Los cinco valores se escriben siempre juntos: no puede quedar una confirmación a medias.

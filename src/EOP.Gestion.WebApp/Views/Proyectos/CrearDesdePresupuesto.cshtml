@@ -35,19 +35,6 @@
         <form asp-controller="Proyectos" asp-action="CrearDesdePresupuesto" asp-route-id="@presupuesto.Id"
               method="post" class="panel" id="formulario-crear-proyecto">
 
-            @if (Model.DatosValidados)
-            {
-                <div class="seccion-form">
-                    <div class="alert mensaje mensaje-info mb-0" role="status">
-                        <i class="bi bi-info-circle" aria-hidden="true"></i>
-                        <div class="mensaje-cuerpo">
-                            Los datos son válidos, pero todavía no se creó el proyecto ni se aprobó el presupuesto:
-                            la confirmación de las dos cosas juntas aún no está disponible.
-                        </div>
-                    </div>
-                </div>
-            }
-
             <div class="seccion-form">
                 <h2>Datos del presupuesto</h2>
                 <p class="descripcion">Se toman del presupuesto, así que no hace falta volver a ingresarlos.</p>
@@ -101,7 +88,7 @@
                 <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
                 <div class="d-flex gap-2">
                     <a class="btn btn-outline-secondary" asp-controller="Presupuestos" asp-action="Index">Cancelar</a>
-                    <button type="submit" class="btn btn-primary" data-boton-crear data-texto-procesando="Validando…">Validar datos</button>
+                    <button type="submit" class="btn btn-primary" data-boton-crear>Crear y aprobar</button>
                 </div>
             </div>
         </form>
@@ -109,8 +96,9 @@
 
     <aside class="col-xl-4">
         <div class="panel panel-cuerpo">
-            <h2 class="h6 fw-bold">Antes de continuar</h2>
+            <h2 class="h6 fw-bold">Antes de crear</h2>
             <ul class="small text-body-secondary ps-3 mb-0 d-grid gap-2">
+                <li>Al confirmar se crea el proyecto y el presupuesto queda Aprobado.</li>
                 <li>Solo podés seleccionar responsables activos.</li>
                 <li>El proyecto va a comenzar en estado Pendiente de inicio.</li>
                 <li>El código interno lo genera el sistema.</li>
