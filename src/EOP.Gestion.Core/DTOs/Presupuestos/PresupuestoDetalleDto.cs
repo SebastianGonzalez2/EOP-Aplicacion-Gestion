@@ -27,5 +27,10 @@ namespace EOP.Gestion.Core.DTOs.Presupuestos
         public EstadoPresupuesto Estado { get; set; }
 
         public int PlazoVigenciaDias { get; set; }
+
+        // S4-T21 (US-019 y RF-35):
+        // Permite consultar posteriormente el motivo
+        // por el cual el cliente rechazó el presupuesto.
+        public MotivoRechazoPresupuesto? MotivoRechazo { get; set; }
     }
 }
