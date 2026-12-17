@@ -69,14 +69,31 @@ No se detectaron defectos en el alcance revisado. Dos observaciones para decisi�
 - **Envío con el vencimiento ya cumplido.** Si el PDF se cargó hace más días que el plazo de vigencia y el envío se registra con una fecha antigua, el presupuesto pasa a Enviado con una fecha de vencimiento ya alcanzada; se marca Vencido recién al intentar responder (sección 7.3). RF-34, RF-36 y US-018 no definen este caso. Conviene tratarlo junto con US-020.
 - **Tope del plazo de vigencia.** S4-T18 resolvió el tope técnico de DT-11 como el máximo representable (vencimiento 31/12/9999), lo que evita el error interno. No existe un máximo de negocio para el plazo; DT-11 (punto 2) sugería confirmarlo con EOP.
 
-## 6. Comprobaciones pendientes
+## 6. Comprobaciones manuales
 
-En esta tarea no se usaron Entra ID ni Azure reales. Quedan pendientes, con intervención humana:
+Las pruebas automatizadas no usan Entra ID ni Azure reales. Por eso se hizo un recorrido manual el 17/12/2026, con la aplicación local, inicio de sesión de Entra ID del entorno de desarrollo, almacenamiento real en Azure y un usuario Administrador. Lo realizó el integrante, que confirmó todos los resultados esperados:
 
-1. **Recorrido en navegador con inicio de sesión real de Entra ID**: registrar el envío por correo y por WhatsApp y las tres respuestas, revisando pantallas, confirmaciones y avisos.
-2. **Selector del medio de envío**: el script `registrar-envio.js` que muestra las opciones de correo o de WhatsApp no tiene pruebas de navegador.
-3. **Abrir WhatsApp en un dispositivo real**: comprobar que se abre la conversación con el número del cliente y el mensaje precargado, editable y sin adjuntos.
-4. **Consulta y descarga del PDF desde Azure real** en la pantalla de registro: sigue pendiente desde [S4-T32](s4-t32-pruebas-excel-pdf.md), sección 6.
+| Paso | Resultado esperado | Resultado |
+|---|---|---|
+| Cargar un PDF actualizado en un presupuesto con el PDF desactualizado | Se guarda en Azure y queda vigente | Correcto |
+| Enviar a revisión interna | Pasa a «Para revisión interna» | Correcto |
+| Abrir la pantalla de envío | La fecha viene cargada con el día actual | Correcto |
+| Elegir «Correo electrónico» y luego «WhatsApp» (`registrar-envio.js`) | Cambian las indicaciones; con WhatsApp aparecen el número del cliente y el botón «Abrir WhatsApp» | Correcto |
+| Abrir WhatsApp con un número de prueba | Se abre la conversación con el mensaje precargado, sin enlaces ni adjuntos | Correcto |
+| Cancelar sin confirmar el envío | El presupuesto sigue en revisión interna | Correcto |
+| Registrar el envío confirmado | Mensaje de éxito; pasa a «Enviado / pendiente de respuesta del cliente» | Correcto |
+| Acciones de respuesta en el listado | Aparecen Aprobar, Rechazar y Solicitud de modificación | Correcto |
+| Rechazar sin motivo y con motivo | Sin motivo no se registra; con motivo queda «Rechazado» y el motivo se ve en Documentos | Correcto |
+
+**Incidencia de entorno, no de la aplicación.** La primera carga del PDF falló con «No se pudo guardar el PDF». La causa fue que la cuenta de almacenamiento solo acepta conexiones desde IPs permitidas (acción por defecto «Deny») y la IP del equipo no estaba en la lista. Es la misma situación registrada en [S4-T14](s4-t14-prueba-manual-almacenamiento-privado.md), sección 5. Se agregó la IP temporalmente y se quitó al terminar. Se comprobó que el firewall volvió a su estado inicial: «Deny» con las mismas 22 IPs permitidas. No se registra el valor de la IP.
+
+Quedan pendientes:
+
+1. **Abrir WhatsApp en un celular**: el recorrido se hizo desde la computadora. Falta comprobarlo en un teléfono.
+2. **Consulta y descarga del PDF desde Azure real** en la pantalla de registro: sigue pendiente desde [S4-T32](s4-t32-pruebas-excel-pdf.md), sección 6.
+3. **Solicitud de modificación y aprobación en el navegador**: no formaron parte de este recorrido. Tienen cobertura automatizada de punta a punta (T33-13, T33-14 y las pruebas de la sección 4).
+
+**Observación de diseño, fuera del alcance de esta tarea.** En el listado de presupuestos, a los botones de respuesta les falta espacio en la columna de acciones, y para abrir un presupuesto hay que usar la flecha. El ajuste se trata en un PR aparte.
 
 ## 7. Resultados
 
@@ -93,4 +110,4 @@ El resultado de la integración continua figura en los [checks del PR #178](http
 
 ## 8. Conclusión
 
-Los criterios de aceptación de US-017, US-018 y US-019 que corresponden a funcionalidades implementadas tienen cobertura automatizada, ahora también de punta a punta por HTTP, con almacenamiento y Entra ID simulados. Quedan pendientes las comprobaciones manuales de la sección 6 y los escenarios que dependen de US-020 y US-032. Para el cierre del Sprint 4, incorporar la referencia a este informe en la evidencia y matriz de trazabilidad centrales de `docs/testing/`.
+Los criterios de aceptación de US-017, US-018 y US-019 que corresponden a funcionalidades implementadas tienen cobertura automatizada, ahora también de punta a punta por HTTP, con almacenamiento y Entra ID simulados. El recorrido manual con Entra ID y Azure reales confirmó el comportamiento en el navegador. Quedan las comprobaciones pendientes de la sección 6 y los escenarios que dependen de US-020 y US-032. Para el cierre del Sprint 4, incorporar la referencia a este informe en la evidencia y matriz de trazabilidad centrales de `docs/testing/`.
