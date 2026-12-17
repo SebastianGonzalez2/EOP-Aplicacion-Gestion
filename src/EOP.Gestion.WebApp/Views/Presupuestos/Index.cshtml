@@ -300,7 +300,7 @@
                         <th scope="col">Fecha</th>
                         <th scope="col">Estado</th>
                         <th scope="col">Responsable</th>
-                        <th scope="col">Acciones</th>
+                        <th scope="col" class="col-acciones">Acciones</th>
                     </tr>
                 </thead>
 
@@ -361,10 +361,26 @@
                                 break;
                         }
 
-                        <tr>
+                        @* US-001 (RF-03): toda la fila sirve para abrir el presupuesto.
+                           El clic en la fila lo maneja site.js (busca el enlace marcado con
+                           data-enlace-fila y va a su dirección).
+
+                           Igual dejamos el código como un enlace de verdad: así se puede llegar
+                           con el teclado (Tab + Enter), un lector de pantalla lo anuncia y
+                           Ctrl + clic lo abre en otra pestaña. La fila es solo una comodidad
+                           para el mouse. *@
+
+                        <tr class="fila-enlace">
 
                             <td class="col-texto">
-                                @presupuesto.Codigo
+                                <a asp-controller="ConceptosPresupuesto"
+                                   asp-action="Index"
+                                   asp-route-id="@presupuesto.Id"
+                                   class="nombre"
+                                   data-enlace-fila
+                                   aria-label="Abrir el presupuesto @presupuesto.Codigo">
+                                    @presupuesto.Codigo
+                                </a>
                             </td>
 
                             <td class="col-principal">
@@ -389,26 +405,20 @@
                                 @presupuesto.NombreResponsable
                             </td>
 
-                            @* Permite abrir el detalle del presupuesto seleccionado.
-                               Enviamos su ID para que el Controller pueda buscarlo.
-                               UI-presupuestos: el enlace lleva directo a la pantalla del presupuesto
-                               (información general + conceptos), sin el paso intermedio de detalle. *@
+                            @* US-001: la flecha para abrir el presupuesto ya no hace falta,
+                               porque ahora se abre con un clic en cualquier parte de la fila.
 
-                            <td>
+                               Las acciones van una debajo de la otra, todas del mismo ancho y
+                               con botones más chicos (.acciones-fila en site.css). Así la columna
+                               queda angosta y prolija aunque haya tres botones.
 
-                                <div class="d-flex flex-wrap align-items-center gap-2">
+                               .col-acciones la deja fija a la derecha (guía visual, sección 13.2):
+                               si la tabla no entra y se desplaza de costado, los botones
+                               siguen a la vista en lugar de quedar cortados. *@
 
-                                    <a asp-controller="ConceptosPresupuesto"
-                                       asp-action="Index"
-                                       asp-route-id="@presupuesto.Id"
-                                       class="btn btn-outline-secondary btn-sm px-2"
-                                       aria-label="Abrir el presupuesto @presupuesto.Codigo"
-                                       title="Abrir el presupuesto @presupuesto.Codigo">
+                            <td class="col-acciones">
 
-                                        <i class="bi bi-chevron-right"
-                                           aria-hidden="true"></i>
-
-                                    </a>
+                                <div class="acciones-fila">
 
                                     @* S4-T18 (US-018, RF-33 y RF-34):
                                        Permite acceder al registro del envío desde el listado.
@@ -425,7 +435,7 @@
                                         <a asp-controller="ConceptosPresupuesto"
                                            asp-action="RegistrarEnvio"
                                            asp-route-id="@presupuesto.Id"
-                                           class="btn btn-outline-primary btn-sm"
+                                           class="btn btn-outline-primary btn-accion-fila"
                                            title="Confirmar presupuesto">
 
                                             <i class="bi bi-check-circle me-1"
@@ -454,7 +464,7 @@
                                            asp-action="RegistrarRespuesta"
                                            asp-route-id="@presupuesto.Id"
                                            asp-route-respuesta="@RespuestaClientePresupuesto.Aprobar"
-                                           class="btn btn-outline-primary btn-sm"
+                                           class="btn btn-outline-primary btn-accion-fila"
                                            title="Aprobar presupuesto @presupuesto.Codigo">
 
                                             <i class="bi bi-check-circle me-1"
@@ -468,7 +478,7 @@
                                            asp-action="RegistrarRespuesta"
                                            asp-route-id="@presupuesto.Id"
                                            asp-route-respuesta="@RespuestaClientePresupuesto.Rechazar"
-                                           class="btn btn-outline-danger btn-sm"
+                                           class="btn btn-outline-danger btn-accion-fila"
                                            title="Rechazar presupuesto @presupuesto.Codigo">
 
                                             <i class="bi bi-x-circle me-1"
@@ -482,7 +492,7 @@
                                            asp-action="RegistrarRespuesta"
                                            asp-route-id="@presupuesto.Id"
                                            asp-route-respuesta="@RespuestaClientePresupuesto.SolicitudDeModificacion"
-                                           class="btn btn-outline-secondary btn-sm"
+                                           class="btn btn-outline-secondary btn-accion-fila"
                                            title="Registrar solicitud de modificación del presupuesto @presupuesto.Codigo">
 
                                             <i class="bi bi-pencil me-1"

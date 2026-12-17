@@ -45,3 +45,41 @@ document.addEventListener("mousedown", function (evento) {
 document.querySelectorAll(".avisos-flotantes .toast").forEach(function (aviso) {
     bootstrap.Toast.getOrCreateInstance(aviso).show();
 });
+
+// US-001: filas de tabla que se abren con un clic en cualquier parte (por ejemplo, el listado de
+// presupuestos). La fila lleva la clase "fila-enlace" y adentro tiene un enlace de verdad marcado
+// con data-enlace-fila: de ahí sacamos a dónde ir, así la dirección está escrita una sola vez.
+//
+// Escuchamos en el documento y no en cada fila: un solo "escuchador" alcanza para todas.
+document.addEventListener("click", function (evento) {
+    const fila = evento.target.closest("tr.fila-enlace");
+
+    if (!fila) {
+        return;
+    }
+
+    // Si el clic fue sobre un botón o un enlace de la fila (Aprobar, Rechazar, el propio código…),
+    // dejamos que haga lo suyo. Si no, abriríamos el presupuesto en lugar de esa acción.
+    if (evento.target.closest("a, button, input, select, textarea, label")) {
+        return;
+    }
+
+    // Si el usuario estaba seleccionando texto para copiarlo (por ejemplo, el código),
+    // no lo sacamos de la pantalla.
+    if (window.getSelection().toString() !== "") {
+        return;
+    }
+
+    const enlace = fila.querySelector("a[data-enlace-fila]");
+
+    if (!enlace) {
+        return;
+    }
+
+    // Ctrl + clic (o Cmd + clic en Mac) abre en otra pestaña, igual que en un enlace común.
+    if (evento.ctrlKey || evento.metaKey) {
+        window.open(enlace.href, "_blank");
+    } else {
+        window.location.href = enlace.href;
+    }
+});
