@@ -74,6 +74,7 @@ Acá está la documentación de trabajo de EOP, organizada por tema. **El antepr
 - [s3-t11-consulta-precios.md](./sprints/sprint-3/implementaciones/s3-t11-consulta-precios.md)
 - [s3-t12-seleccion-conservacion-precio.md](./sprints/sprint-3/implementaciones/s3-t12-seleccion-conservacion-precio.md)
 - [s3-t18-servicio-cotizaciones.md](./sprints/sprint-3/implementaciones/s3-t18-servicio-cotizaciones.md)
+- [Reglas de proyectos y flujo comercial del Sprint 4](./sprints/sprint-4/s4-t36-reglas-proyectos-flujo-comercial.md)
 
 ### gestion-proyecto
 
