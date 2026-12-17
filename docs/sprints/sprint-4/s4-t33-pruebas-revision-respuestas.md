@@ -3,7 +3,7 @@
 **Proyecto:** EOP — Sistema de Gestión  
 **Sprint:** 4  
 **Fecha de revisión:** 17/12/2026  
-**Referencia:** PR #PENDIENTE, rama `test/S4-T33-revision-respuestas`, creada desde `main` en el commit [d6d7f09](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/d6d7f09).
+**Referencia:** [PR #178](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/178), rama `test/S4-T33-revision-respuestas`, creada desde `main` en el commit [d6d7f09](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/commit/d6d7f09).
 
 ## 1. Objetivo y alcance
 
@@ -89,7 +89,7 @@ Compilación de la solución en Release sin errores. Ejecución local con SQL Se
 
 Las dos omisiones corresponden a las pruebas contra la API real de datosUruguay, que requieren habilitarse expresamente.
 
-El resultado de la integración continua figura en los checks del PR; antes de integrar, el del último commit debe estar aprobado.
+El resultado de la integración continua figura en los [checks del PR #178](https://github.com/SebastianGonzalez2/EOP-Aplicacion-Gestion/pull/178/checks); antes de integrar, el del último commit debe estar aprobado.
 
 ## 8. Conclusión
 
