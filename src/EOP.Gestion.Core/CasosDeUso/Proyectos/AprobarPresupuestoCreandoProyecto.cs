@@ -34,7 +34,9 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
         }
 
         // Si la situación es ProyectoCreado, el proyecto ya está guardado con su Id y su código, y el
-        // presupuesto quedó Aprobado. En cualquier otro caso no se guardó nada.
+        // presupuesto quedó Aprobado. En cualquier otro caso no se creó ningún proyecto
+        // ni se registró la aprobación.
+        // S4-T24: si se detecta el vencimiento, se guarda únicamente el estado Vencido.
         public async Task<ResultadoCreacionDerivada> EjecutarAsync(
             int presupuestoId,
             string? entraObjectId,
@@ -46,28 +48,56 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
             // Pedimos el turno ANTES de comprobar nada. Si alguien envía el formulario dos veces, el
             // segundo envío espera acá hasta que termine el primero, y recién entonces lee el
             // presupuesto: lo encuentra aprobado y no crea otro proyecto.
-            // Los return de abajo salen sin confirmar, así que descartan todo lo hecho.
+            // Los return sin confirmar descartan todo lo hecho.
             await using IBloqueoPresupuesto bloqueo =
-                await _repositorioAprobacion.BloquearPresupuestoAsync(presupuestoId, cancellationToken);
+                await _repositorioAprobacion.BloquearPresupuestoAsync(
+                    presupuestoId,
+                    cancellationToken);
 
             // RNF-4: el usuario y su rol salen de la base, por si cambiaron con la pantalla abierta.
-            Usuario? usuario = await _verificarUsuarioHabilitado.ObtenerUsuarioHabilitadoAsync(entraObjectId, cancellationToken);
+            Usuario? usuario =
+                await _verificarUsuarioHabilitado.ObtenerUsuarioHabilitadoAsync(
+                    entraObjectId,
+                    cancellationToken);
 
-            if (usuario == null || !PermisosConceptosPresupuesto.PuedeRegistrarRespuesta(usuario))
+            if (usuario == null
+                || !PermisosConceptosPresupuesto.PuedeRegistrarRespuesta(usuario))
             {
-                return new ResultadoCreacionDerivada(SituacionCreacionDerivada.AccesoNoPermitido);
+                return new ResultadoCreacionDerivada(
+                    SituacionCreacionDerivada.AccesoNoPermitido);
+            }
+
+            // S4-T24 (RF-35 y RF-36):
+            // El presupuesto pudo vencer mientras el usuario
+            // completaba el formulario de creación del proyecto.
+            bool presupuestoVencido =
+                await _repositorioAprobacion.MarcarVencidoSiCorrespondeAsync(
+                    presupuestoId,
+                    cancellationToken);
+
+            if (presupuestoVencido)
+            {
+                // Confirmamos únicamente el cambio a Vencido.
+                // Todavía no se creó ningún proyecto ni se aprobó
+                // el presupuesto.
+                await bloqueo.ConfirmarAsync(cancellationToken);
+
+                return new ResultadoCreacionDerivada(
+                    SituacionCreacionDerivada.PresupuestoVencido);
             }
 
             // Vuelve a comprobar el estado del presupuesto, el cliente, el responsable y las fechas.
             // Como estamos dentro del turno, lo que se lee acá ya no cambia hasta que terminemos.
-            ResultadoCreacionDerivada preparacion = await _prepararProyectoDerivado.EjecutarAsync(
-                presupuestoId,
-                responsableId,
-                fechaInicio,
-                fechaEstimadaFinalizacion,
-                cancellationToken);
+            ResultadoCreacionDerivada preparacion =
+                await _prepararProyectoDerivado.EjecutarAsync(
+                    presupuestoId,
+                    responsableId,
+                    fechaInicio,
+                    fechaEstimadaFinalizacion,
+                    cancellationToken);
 
-            if (preparacion.Proyecto == null || preparacion.Errores.Count > 0)
+            if (preparacion.Proyecto == null
+                || preparacion.Errores.Count > 0)
             {
                 return preparacion;
             }
@@ -75,21 +105,30 @@ namespace EOP.Gestion.Core.CasosDeUso.Proyectos
             Proyecto proyecto = preparacion.Proyecto;
 
             // Guarda el proyecto con su código y su participante, pero todavía dentro del turno.
-            await _repositorioProyectos.AgregarConCodigoAsignadoAsync(proyecto, cancellationToken);
+            await _repositorioProyectos.AgregarConCodigoAsignadoAsync(
+                proyecto,
+                cancellationToken);
 
-            bool seAprobo = await _repositorioAprobacion.AprobarConProyectoNuevoAsync(
-                presupuestoId, proyecto.Id, cancellationToken);
+            bool seAprobo =
+                await _repositorioAprobacion.AprobarConProyectoNuevoAsync(
+                    presupuestoId,
+                    proyecto.Id,
+                    cancellationToken);
 
             if (!seAprobo)
             {
                 // Al salir sin confirmar también se descarta el proyecto que acabamos de guardar.
-                return new ResultadoCreacionDerivada(SituacionCreacionDerivada.NoCompletada);
+                return new ResultadoCreacionDerivada(
+                    SituacionCreacionDerivada.NoCompletada);
             }
 
             // Recién acá quedan guardados el proyecto y la aprobación, los dos a la vez.
             await bloqueo.ConfirmarAsync(cancellationToken);
 
-            ResultadoCreacionDerivada resultado = new ResultadoCreacionDerivada(SituacionCreacionDerivada.ProyectoCreado);
+            ResultadoCreacionDerivada resultado =
+                new ResultadoCreacionDerivada(
+                    SituacionCreacionDerivada.ProyectoCreado);
+
             resultado.Proyecto = proyecto;
 
             return resultado;

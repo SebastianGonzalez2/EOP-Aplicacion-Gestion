@@ -1,4 +1,5 @@
 using System.Data;
+using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.DTOs.Presupuestos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -13,10 +14,14 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
         IRepositorioAprobacionPresupuesto
     {
         private readonly EopDbContext _context;
+        private readonly TimeProvider _reloj;
 
-        public RepositorioPresupuestos(EopDbContext context)
+        public RepositorioPresupuestos(
+            EopDbContext context,
+            TimeProvider? reloj = null)
         {
             _context = context;
+            _reloj = reloj ?? TimeProvider.System;
         }
 
         public async Task AgregarConCodigoAsignadoAsync(
@@ -389,6 +394,22 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
                     "No tenés permiso para registrar la respuesta del cliente.");
             }
 
+            // S4-T24 (US-019, RF-35 y RF-36):
+            // Comprobamos el vencimiento antes de permitir
+            // que se registre cualquier respuesta del cliente.
+            if (await MarcarVencidoSiCorrespondeAsync(
+                presupuestoActual.Id,
+                cancellationToken))
+            {
+                // Confirmamos la transacción para conservar
+                // el estado Vencido aunque se rechace la respuesta.
+                await transaccion.CommitAsync(cancellationToken);
+
+                return new ResultadoRegistroRespuestaPresupuesto(
+                    EstadoRegistroRespuestaPresupuesto.PresupuestoVencido,
+                    "El presupuesto está vencido y no permite registrar respuestas del cliente.");
+            }
+
             // El estado se comprueba nuevamente con
             // la información actual de la base de datos.
             if (!ReglasRespuestaPresupuesto.EstadoPermiteRegistrarRespuesta(
@@ -531,6 +552,72 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Presupuestos
             }
 
             return new BloqueoPresupuesto(transaccion);
+        }
+
+        // S4-T24 (US-019, RF-35 y RF-36):
+        // Comprobamos si el presupuesto venció mientras
+        // el usuario completaba la creación del proyecto.
+        // Se ejecuta con el presupuesto bloqueado.
+        public async Task<bool> MarcarVencidoSiCorrespondeAsync(
+            int presupuestoId,
+            CancellationToken cancellationToken = default)
+        {
+            Presupuesto? presupuestoActual = await _context.Presupuestos
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    actual => actual.Id == presupuestoId,
+                    cancellationToken);
+
+            if (presupuestoActual == null)
+            {
+                return false;
+            }
+
+            return await MarcarVencidoSiCorrespondeAsync(
+                presupuestoActual,
+                cancellationToken);
+        }
+
+        // S4-T24: centralizamos la comprobación y persistencia
+        // del vencimiento para reutilizarla en las respuestas
+        // comerciales y en la aprobación con proyecto nuevo.
+        private async Task<bool> MarcarVencidoSiCorrespondeAsync(
+            Presupuesto presupuestoActual,
+            CancellationToken cancellationToken)
+        {
+            // Obtenemos la fecha actual utilizando
+            // la zona horaria de Uruguay.
+            DateTime fechaActualUtc = _reloj.GetUtcNow().UtcDateTime;
+
+            DateOnly fechaActual = DateOnly.FromDateTime(
+                ZonaHorariaUruguay.ConvertirUtcALocal(fechaActualUtc));
+
+            if (!presupuestoActual.MarcarVencidoSiCorresponde(fechaActual))
+            {
+                return false;
+            }
+
+            // Actualizamos solamente el estado.
+            // No modificamos los datos económicos,
+            // el motivo de rechazo ni el PDF comercial.
+            int filasActualizadas = await _context.Presupuestos
+                .Where(actual =>
+                    actual.Id == presupuestoActual.Id
+                    && actual.Estado ==
+                        EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente)
+                .ExecuteUpdateAsync(
+                    cambios => cambios.SetProperty(
+                        actual => actual.Estado,
+                        EstadoPresupuesto.Vencido),
+                    cancellationToken);
+
+            if (filasActualizadas != 1)
+            {
+                throw new InvalidOperationException(
+                    "No se pudo actualizar el vencimiento del presupuesto.");
+            }
+
+            return true;
         }
 
         public async Task<bool> AprobarConProyectoNuevoAsync(

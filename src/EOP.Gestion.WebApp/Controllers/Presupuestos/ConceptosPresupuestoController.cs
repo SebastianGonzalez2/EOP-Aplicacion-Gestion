@@ -724,6 +724,18 @@ public class ConceptosPresupuestoController : Controller
                 return Forbid();
             }
 
+            // S4-T24 (RF-35 y RF-36):
+            // Si detectamos que el presupuesto venció,
+            // volvemos al listado sin permitir otra respuesta.
+            if (resultado.Estado ==
+                EstadoRegistroRespuestaPresupuesto.PresupuestoVencido)
+            {
+                TempData["MensajeAdvertencia"] =
+                    "El presupuesto está vencido. No se puede registrar la respuesta del cliente.";
+
+                return RedirectToAction("Index", "Presupuestos");
+            }
+
             // Si la aprobación requiere crear un proyecto,
             // abrimos el formulario correspondiente.
             // Todavía no se modifica el presupuesto.

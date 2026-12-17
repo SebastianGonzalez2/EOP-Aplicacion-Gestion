@@ -220,6 +220,24 @@ namespace EOP.Gestion.Core.Entidades.Presupuestos
             // la cotización ni el PDF comercial vigente.
         }
 
+        // S4-T24 (US-019 y RF-36):
+        // Actualiza el estado del presupuesto cuando
+        // terminó su plazo de vigencia.
+        public bool MarcarVencidoSiCorresponde(DateOnly fechaActual)
+        {
+            if (!CalculadorVencimientoPresupuesto.EstaVencido(
+                this,
+                fechaActual))
+            {
+                return false;
+            }
+
+            Estado = EstadoPresupuesto.Vencido;
+
+            return true;
+        }
+
+
         // S4-T20 (US-019 y RF-35):
         // Registra la respuesta comercial del cliente.
         // Comprueba todas las condiciones antes de

@@ -160,17 +160,110 @@ public class RegistroRespuestaComercialSqlServerTests : IAsyncLifetime
     private async Task<ResultadoRegistroRespuestaPresupuesto>
         RegistrarAsync(
             RespuestaClientePresupuesto respuesta,
-            MotivoRechazoPresupuesto? motivo = null)
+            MotivoRechazoPresupuesto? motivo = null,
+            DateTimeOffset? fechaActual = null)
     {
         using EopDbContext contexto = CrearContexto();
 
-        var repositorio = new RepositorioPresupuestos(contexto);
+        // S4-T24:
+        // Utilizamos un reloj fijo para que las pruebas
+        // no dependan de la fecha real de ejecución.
+        var reloj = new RelojFijo(
+            fechaActual ?? new DateTimeOffset(
+                2026, 12, 15, 12, 0, 0, TimeSpan.Zero));
+
+        var repositorio = new RepositorioPresupuestos(
+            contexto,
+            reloj);
 
         return await repositorio.RegistrarRespuestaAsync(
             _presupuestoId,
             _usuario,
             respuesta,
             motivo);
+    }
+
+    // ----- S4-T24: vencimiento del presupuesto -----
+
+    [TheoryConSqlServer]
+    [InlineData(RespuestaClientePresupuesto.Aprobar, 0)]
+    [InlineData(RespuestaClientePresupuesto.Rechazar, 0)]
+    [InlineData(RespuestaClientePresupuesto.SolicitudDeModificacion, 0)]
+    [InlineData(RespuestaClientePresupuesto.Aprobar, 1)]
+    [InlineData(RespuestaClientePresupuesto.Rechazar, 1)]
+    [InlineData(RespuestaClientePresupuesto.SolicitudDeModificacion, 1)]
+    public async Task ResponderPresupuestoVencido_MarcaVencidoYBloqueaRespuesta(
+        RespuestaClientePresupuesto respuesta,
+        int diasDespuesDelVencimiento)
+    {
+        // El presupuesto de prueba vence el 12/01/2027.
+        // Comprobamos el día del vencimiento y el día siguiente.
+        DateTimeOffset fechaActual = new DateTimeOffset(
+            2027, 1, 12, 12, 0, 0, TimeSpan.Zero)
+            .AddDays(diasDespuesDelVencimiento);
+
+        MotivoRechazoPresupuesto? motivo = null;
+
+        if (respuesta == RespuestaClientePresupuesto.Rechazar)
+        {
+            motivo = MotivoRechazoPresupuesto.PrecioElevado;
+        }
+
+        ResultadoRegistroRespuestaPresupuesto resultado =
+            await RegistrarAsync(
+                respuesta,
+                motivo,
+                fechaActual);
+
+        Assert.Equal(
+            EstadoRegistroRespuestaPresupuesto.PresupuestoVencido,
+            resultado.Estado);
+
+        Assert.NotNull(resultado.MensajeError);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync();
+
+        Assert.Equal(
+            EstadoPresupuesto.Vencido,
+            presupuesto.Estado);
+
+        Assert.Null(presupuesto.MotivoRechazo);
+
+        Assert.Null(presupuesto.ProyectoId);
+
+        Assert.True(presupuesto.PdfComercialVigente);
+
+        Assert.Equal(0, await ContarProyectosAsync());
+
+        // El vencimiento solamente modifica el estado.
+        ComprobarDatosConservados(presupuesto);
+    }
+
+    [FactConSqlServer]
+    public async Task AntesDelVencimientoEnUruguay_PermiteRespuesta()
+    {
+        // En UTC ya es 12/01/2027, pero en Uruguay
+        // todavía es 11/01/2027 a las 23:59.
+        var fechaActual = new DateTimeOffset(
+            2027, 1, 12, 2, 59, 0, TimeSpan.Zero);
+
+        ResultadoRegistroRespuestaPresupuesto resultado =
+            await RegistrarAsync(
+                RespuestaClientePresupuesto.Rechazar,
+                MotivoRechazoPresupuesto.PrecioElevado,
+                fechaActual);
+
+        Assert.Equal(
+            EstadoRegistroRespuestaPresupuesto.Registrada,
+            resultado.Estado);
+
+        Presupuesto presupuesto =
+            await LeerPresupuestoAsync();
+
+        Assert.Equal(
+            EstadoPresupuesto.Rechazado,
+            presupuesto.Estado);
     }
 
     // ----- Registro del rechazo -----

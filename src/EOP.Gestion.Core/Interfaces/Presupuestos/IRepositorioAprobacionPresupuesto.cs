@@ -11,6 +11,13 @@ public interface IRepositorioAprobacionPresupuesto
         int presupuestoId,
         CancellationToken cancellationToken = default);
 
+    // S4-T24 (RF-35 y RF-36):
+    // Comprueba y actualiza el vencimiento del presupuesto
+    // dentro de la transacción de aprobación.
+    Task<bool> MarcarVencidoSiCorrespondeAsync(
+        int presupuestoId,
+        CancellationToken cancellationToken = default);
+
     // Vincula el presupuesto con el proyecto recién creado y lo deja Aprobado. Se usa con el
     // turno pedido. Devuelve false, sin guardar nada, si el presupuesto ya no está pendiente de
     // respuesta o ya tiene un proyecto.

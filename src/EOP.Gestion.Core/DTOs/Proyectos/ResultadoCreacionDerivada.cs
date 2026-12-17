@@ -16,7 +16,11 @@ namespace EOP.Gestion.Core.DTOs.Proyectos
         // El presupuesto cambió justo mientras se guardaba, así que se descartó todo.
         NoCompletada,
         // El proyecto se guardó y el presupuesto quedó Aprobado.
-        ProyectoCreado
+        ProyectoCreado,
+
+        // S4-T24: no se puede aprobar porque
+        // el presupuesto está vencido.
+        PresupuestoVencido
     }
 
     public class ResultadoCreacionDerivada

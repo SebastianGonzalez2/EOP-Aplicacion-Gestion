@@ -295,7 +295,9 @@ namespace EOP.Gestion.WebApp.Controllers
 
         // Un presupuesto que no existe es un 404 y un usuario sin permiso, un acceso denegado.
         // En los demás casos volvemos al presupuesto y explicamos por qué no se puede.
-        private IActionResult ResponderCreacionNoDisponible(int presupuestoId, SituacionCreacionDerivada situacion)
+        private IActionResult ResponderCreacionNoDisponible(
+    int presupuestoId,
+    SituacionCreacionDerivada situacion)
         {
             if (situacion == SituacionCreacionDerivada.PresupuestoNoEncontrado)
             {
@@ -309,12 +311,21 @@ namespace EOP.Gestion.WebApp.Controllers
 
             if (situacion == SituacionCreacionDerivada.PresupuestoConProyecto)
             {
-                TempData["MensajeAdvertencia"] = "Este presupuesto ya tiene un proyecto asociado, así que no se crea otro.";
+                TempData["MensajeAdvertencia"] =
+                    "Este presupuesto ya tiene un proyecto asociado, así que no se crea otro.";
             }
             else if (situacion == SituacionCreacionDerivada.ClienteInactivo)
             {
                 TempData["MensajeError"] =
                     "El cliente del presupuesto está inactivo. Hay que reactivarlo para crear el proyecto y registrar la aprobación.";
+            }
+            else if (situacion == SituacionCreacionDerivada.PresupuestoVencido)
+            {
+                // S4-T24 (RF-35 y RF-36):
+                // No permitimos aprobar ni crear el proyecto
+                // cuando terminó la vigencia del presupuesto.
+                TempData["MensajeAdvertencia"] =
+                    "El presupuesto está vencido. No se creó el proyecto ni se registró la aprobación.";
             }
             else if (situacion == SituacionCreacionDerivada.NoCompletada)
             {
@@ -327,7 +338,10 @@ namespace EOP.Gestion.WebApp.Controllers
                     "Solo se puede crear el proyecto de un presupuesto que está Enviado / pendiente de respuesta del cliente.";
             }
 
-            return RedirectToAction("Index", "ConceptosPresupuesto", new { id = presupuestoId });
+            return RedirectToAction(
+                "Index",
+                "ConceptosPresupuesto",
+                new { id = presupuestoId });
         }
 
         // Lo que se muestra en el formulario derivado: los datos del presupuesto y los responsables.
