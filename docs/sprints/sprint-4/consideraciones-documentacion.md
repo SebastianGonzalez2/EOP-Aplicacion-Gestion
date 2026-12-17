@@ -411,3 +411,30 @@ La creación del proyecto y la aprobación en una sola transacción siguen pendi
 - [ ] Registrar las horas reales de S4-T23 en Trello (0 horas).
 - [x] Registrar el motivo en este documento.
 - [ ] Incorporar la observación al documentar el Sprint 4.
+
+## 10. Observación de planificación — S4-T18 cerrada en Trello después de su fecha real
+
+**Fecha:** 17/12/2026.  
+**Tareas relacionadas:** S4-T18 (PR #164), S4-T19 (PR #167).  
+**Clasificación:** observación sobre la planificación, las horas reales y las fechas de cierre; no cambia requerimientos, historias de usuario ni código.
+
+### 10.1. Qué ocurrió
+
+S4-T18 (registro del envío comercial) se implementó y se integró el **14/12/2026**: commit `b27a3f4` a las 03:35 y PR #164 aprobada e integrada ese mismo día a las 14:03 (hora de Uruguay). Sin embargo, su tarjeta de Trello no se pasó a Done. Quien la implementó la devolvió a Sprint Backlog el 15/12/2026 a las 00:26, sin cargar las horas reales, y quedó así hasta que se detectó el 17/12/2026.
+
+### 10.2. Fecha real de la tarea
+
+Trello toma como fecha de cierre el momento en que la tarjeta pasa a Done, que en este caso será el **17/12/2026**. Esa fecha **no es la fecha en que se hizo la tarea**. Al reconstruir gráficos o cualquier análisis de avance a partir de Trello (por ejemplo, un burndown), S4-T18 debe contarse con fecha **14/12/2026**, no con la del movimiento de la tarjeta.
+
+### 10.3. Horas reales
+
+Quien implementó la tarea no recuerda cuántas horas le llevó, y git y Trello solo permiten reconstruir fechas, no esfuerzo. Se registran **2 h 40 min (2,67 h)** como estimación del equipo, contra 3 h estimadas. No es una medición.
+
+Las validaciones del envío (permiso, estado, PDF vigente, fecha futura y fecha anterior a la carga del PDF) ya estaban implementadas dentro de S4-T18 (`Presupuesto.RegistrarEnvio` y `RegistrarEnvioPresupuesto`). S4-T19 solo agregó pruebas de integración (`RegistroEnvioComercialSqlServerTests`, commit `648eb25`, 14/12/2026 a las 22:44). Es la misma situación que se registra en las secciones 8 y 9.
+
+### 10.4. Seguimiento
+
+- [ ] Pasar la tarjeta de S4-T18 a Done y registrar 2 h 40 min como horas reales en Trello.
+- [x] Registrar en este documento que la fecha real de S4-T18 es el 14/12/2026 y no la de su cierre en Trello.
+- [ ] Tener en cuenta esta fecha al reconstruir los gráficos del Sprint 4.
+- [ ] Incorporar la observación al documentar el Sprint 4.
