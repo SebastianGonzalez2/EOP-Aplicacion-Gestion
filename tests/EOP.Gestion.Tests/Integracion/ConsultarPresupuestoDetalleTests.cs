@@ -1,5 +1,4 @@
-﻿
-using EOP.Gestion.Core.Entidades.Clientes;
+﻿using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
@@ -11,8 +10,18 @@ namespace EOP.Gestion.Tests.Integracion
 {
     public class ConsultarPresupuestoDetalleTests
     {
-        [Fact]
-        public async Task EjecutarAsync_PresupuestoExistente_DevuelveDatosCorrectos()
+        [Theory]
+        [InlineData(null)]
+        [InlineData(MotivoRechazoPresupuesto.PrecioElevado)]
+        [InlineData(MotivoRechazoPresupuesto.FaltaDePresupuestoORecursos)]
+        [InlineData(MotivoRechazoPresupuesto.ProyectoPostergadoONoPrioritario)]
+        [InlineData(MotivoRechazoPresupuesto.SeleccionDeOtroProveedor)]
+        [InlineData(MotivoRechazoPresupuesto.PropuestaNoSeAjustaALaNecesidad)]
+        [InlineData(MotivoRechazoPresupuesto.FaltaDeAprobacionInterna)]
+        [InlineData(MotivoRechazoPresupuesto.ClienteCuentaConOtraSolucion)]
+        [InlineData(MotivoRechazoPresupuesto.Otro)]
+        public async Task EjecutarAsync_PresupuestoExistente_DevuelveDatosCorrectos(
+            MotivoRechazoPresupuesto? motivoRechazo)
         {
             // Creamos una base de datos temporal SQLite.
             using var conexion = new SqliteConnection("Data Source=:memory:");
@@ -68,6 +77,23 @@ namespace EOP.Gestion.Tests.Integracion
                 PlazoVigenciaDias = 30
             };
 
+            EstadoPresupuesto estadoEsperado =
+                EstadoPresupuesto.Borrador;
+
+            // S4-T21: preparamos un presupuesto rechazado
+            // cuando la prueba recibe un motivo de rechazo.
+            if (motivoRechazo.HasValue)
+            {
+                presupuesto.Estado =
+                    EstadoPresupuesto.EnviadoPendienteDeRespuestaDelCliente;
+
+                presupuesto.RegistrarRespuesta(
+                    RespuestaClientePresupuesto.Rechazar,
+                    motivoRechazo);
+
+                estadoEsperado = EstadoPresupuesto.Rechazado;
+            }
+
             contexto.Presupuestos.Add(presupuesto);
             await contexto.SaveChangesAsync();
 
@@ -89,9 +115,13 @@ namespace EOP.Gestion.Tests.Integracion
             Assert.Equal("Empresa Solar", resultado.NombreCliente);
             Assert.Equal("Obra", resultado.NombreTipoProyecto);
             Assert.Equal("Ana Pereira", resultado.NombreResponsable);
-            Assert.Equal(EstadoPresupuesto.Borrador, resultado.Estado);
+            Assert.Equal(estadoEsperado, resultado.Estado);
             Assert.Equal(30, resultado.PlazoVigenciaDias);
             Assert.Equal(new DateTime(2026, 11, 1), resultado.FechaCreacion);
+
+            // S4-T21: comprobamos que el motivo recuperado
+            // coincide con el registrado en la base de datos.
+            Assert.Equal(motivoRechazo, resultado.MotivoRechazo);
 
             // La consulta no debe dejar entidades rastreadas.
             Assert.Empty(contexto.ChangeTracker.Entries<Presupuesto>());

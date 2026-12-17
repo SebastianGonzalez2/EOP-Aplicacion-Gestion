@@ -46,7 +46,11 @@ namespace EOP.Gestion.Infrastructure.Consultas.Presupuestos
                                NombreResponsable = responsable.NombreCompleto,
                                FechaCreacion = presupuesto.FechaCreacion,
                                Estado = presupuesto.Estado,
-                               PlazoVigenciaDias = presupuesto.PlazoVigenciaDias
+                               PlazoVigenciaDias = presupuesto.PlazoVigenciaDias,
+
+                               // S4-T21: recuperamos el motivo de rechazo
+                               // registrado junto al presupuesto.
+                               MotivoRechazo = presupuesto.MotivoRechazo
                            };
 
             // Devolvemos el presupuesto encontrado.
