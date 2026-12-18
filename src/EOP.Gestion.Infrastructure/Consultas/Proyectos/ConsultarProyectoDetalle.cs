@@ -56,12 +56,12 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
                 .ToListAsync(cancellationToken);
 
             // El medio de envío no se guarda en el proyecto: sale de su presupuesto (RF-54).
-            // Un proyecto tiene como máximo un presupuesto. Si no tiene, o si nunca se registró
-            // el envío, esto queda en null.
-            MedioEnvioPresupuesto? medioEnvio = await _context.Presupuestos
+            // Un proyecto tiene como máximo un presupuesto. Si no tiene, esto queda en null, y si
+            // nunca se registró el envío, su medio también.
+            var presupuesto = await _context.Presupuestos
                 .AsNoTracking()
                 .Where(p => p.ProyectoId == proyectoId)
-                .Select(p => p.MedioEnvio)
+                .Select(p => new { p.Id, p.Codigo, p.MedioEnvio })
                 .SingleOrDefaultAsync(cancellationToken);
 
             return new ProyectoDetalleDto
@@ -77,7 +77,9 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
                 FechaInicio = proyecto.FechaInicio,
                 FechaEstimadaFinalizacion = proyecto.FechaEstimadaFinalizacion,
                 NombresParticipantes = nombresParticipantes,
-                MedioEnvio = medioEnvio
+                PresupuestoId = presupuesto?.Id,
+                CodigoPresupuesto = presupuesto?.Codigo,
+                MedioEnvio = presupuesto?.MedioEnvio
             };
         }
     }

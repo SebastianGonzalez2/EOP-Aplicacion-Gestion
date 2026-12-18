@@ -27,6 +27,12 @@ namespace EOP.Gestion.Core.DTOs.Proyectos
 
         public DateOnly FechaEstimadaFinalizacion { get; set; }
 
+        // Presupuesto asociado al proyecto, para poder abrirlo desde la ficha. Quedan en null si no
+        // tiene ninguno.
+        public int? PresupuestoId { get; set; }
+
+        public string? CodigoPresupuesto { get; set; }
+
         // Medio con el que se envió el presupuesto asociado. Queda en null si el proyecto no tiene
         // presupuesto o si nunca se registró su envío.
         public MedioEnvioPresupuesto? MedioEnvio { get; set; }

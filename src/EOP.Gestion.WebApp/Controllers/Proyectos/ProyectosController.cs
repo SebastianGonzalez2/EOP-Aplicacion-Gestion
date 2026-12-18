@@ -352,11 +352,12 @@ namespace EOP.Gestion.WebApp.Controllers
             modelo.Responsables = await ObtenerResponsablesActivos(cancellationToken);
         }
 
-        // GET: /Proyectos/Detalle/5
-        // Ficha básica de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
+        // GET: /Proyectos/Detalle/5?seccion=Participantes
+        // Ficha de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
+        // Sin sección, o con una que no existe, se muestra el resumen.
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
-        public async Task<IActionResult> Detalle(int id)
+        public async Task<IActionResult> Detalle(int id, SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
         {
             //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
@@ -370,6 +371,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
                 id, User.GetObjectId(), HttpContext.RequestAborted);
             //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
+            ViewData["Seccion"] = seccion;
 
             return View(proyecto); //Return View lo que hace es devolver la vista Detalle.cshtml
                                    //con el modelo proyecto, que contiene los datos del proyecto a mostrar en la ficha.

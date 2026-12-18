@@ -1,5 +1,6 @@
 @using EOP.Gestion.Core.Comun
 @using EOP.Gestion.Core.Entidades.Presupuestos
+@using EOP.Gestion.WebApp.ViewModels.Proyectos
 @model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
 
 @{
@@ -22,11 +23,28 @@
         nombreMedioEnvio = "WhatsApp";
         iconoMedioEnvio = "bi-whatsapp";
     }
+
+    SeccionFichaProyecto seccionActual = (SeccionFichaProyecto)ViewData["Seccion"]!;
+
+    // Las pestañas de la ficha, en el orden de US-028.
+    var pestanas = new[]
+    {
+        (Seccion: SeccionFichaProyecto.Resumen, Nombre: "Resumen", Icono: "bi-grid"),
+        (Seccion: SeccionFichaProyecto.Presupuesto, Nombre: "Presupuesto", Icono: "bi-file-earmark-text"),
+        (Seccion: SeccionFichaProyecto.Documentos, Nombre: "Documentos", Icono: "bi-folder2"),
+        (Seccion: SeccionFichaProyecto.FacturasDeVenta, Nombre: "Facturas de venta", Icono: "bi-receipt"),
+        (Seccion: SeccionFichaProyecto.FacturasDeCompra, Nombre: "Facturas de compra", Icono: "bi-cart"),
+        (Seccion: SeccionFichaProyecto.Cronograma, Nombre: "Cronograma", Icono: "bi-calendar3"),
+        (Seccion: SeccionFichaProyecto.Participantes, Nombre: "Participantes", Icono: "bi-people"),
+        (Seccion: SeccionFichaProyecto.ResumenEconomico, Nombre: "Resumen económico", Icono: "bi-cash-coin")
+    };
+
+    var pestanaActual = pestanas.First(pestana => pestana.Seccion == seccionActual);
 }
 
-@* Ficha de un proyecto (US-028), con el encabezado y los datos generales de la guía de diseño.
-   El resumen con las fechas y los contadores está en _ResumenGeneral; las pestañas de las
-   secciones todavía no están.
+@* Ficha de un proyecto (US-028), con el encabezado y los datos generales de la guía de diseño, que
+   se ven en todas las secciones. Debajo van las pestañas: cada una es un enlace a esta misma
+   pantalla y se muestra solo la sección elegida.
    El medio de comunicación sale del envío del presupuesto asociado y acá no se edita; si no
    hubo envío, el dato directamente se omite (sección 17.2 de la guía). *@
 
@@ -85,19 +103,45 @@
     </dl>
 </section>
 
-<partial name="_ResumenGeneral" model="Model" />
-
-@* Solo consulta: agregar y quitar participantes es US-031. *@
-<section class="panel" aria-labelledby="titulo-participantes">
-    <div class="panel-encabezado">
-        <h2 id="titulo-participantes">Participantes</h2>
-    </div>
-    <ul class="list-unstyled mb-0 panel-cuerpo d-grid gap-2" data-participantes>
-        @foreach (string nombreParticipante in Model.NombresParticipantes)
+<section class="panel">
+    <nav class="pestanas" aria-label="Secciones del proyecto">
+        @foreach (var pestana in pestanas)
         {
-            <li class="text-break">@nombreParticipante</li>
+            bool esLaActual = pestana.Seccion == seccionActual;
+
+            <a class="pestana @(esLaActual ? "activa" : null)" aria-current="@(esLaActual ? "page" : null)"
+               asp-action="Detalle" asp-route-id="@Model.Id" asp-route-seccion="@pestana.Seccion">
+                <i class="bi @pestana.Icono" aria-hidden="true"></i>@pestana.Nombre
+            </a>
         }
-    </ul>
+    </nav>
+
+    <div class="p-4" data-seccion="@seccionActual">
+        @switch (seccionActual)
+        {
+            case SeccionFichaProyecto.Resumen:
+                <partial name="_ResumenGeneral" model="Model" />
+                break;
+
+            case SeccionFichaProyecto.Presupuesto:
+                <partial name="_SeccionPresupuesto" model="Model" />
+                break;
+
+            case SeccionFichaProyecto.Participantes:
+                <partial name="_SeccionParticipantes" model="Model" />
+                break;
+
+            default:
+                @* Documentos, facturas, cronograma y resumen económico se hacen en tareas
+                   posteriores: por ahora la pestaña avisa y no ofrece ninguna acción. *@
+                <div class="sin-resultados">
+                    <i class="bi @pestanaActual.Icono" aria-hidden="true"></i>
+                    <h2>@pestanaActual.Nombre</h2>
+                    <p class="mb-0">Esta sección todavía no está disponible.</p>
+                </div>
+                break;
+        }
+    </div>
 </section>
 
 @if (puedeCambiarEstado)

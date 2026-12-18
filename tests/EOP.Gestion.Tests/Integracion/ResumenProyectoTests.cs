@@ -53,7 +53,7 @@ public sealed class ResumenProyectoTests : IDisposable
     // Devuelve lo que muestra un contador debajo de su etiqueta.
     private static string Contador(string ficha, string nombre) => Regex.Match(
         ficha,
-        $"data-contador=\"{nombre}\">\\s*<div class=\"contador-etiqueta\">.*?</div>\\s*<[^>]+>([^<]*)<",
+        $"data-contador=\"{nombre}\"[^>]*>\\s*<div class=\"contador-etiqueta\">.*?</div>\\s*<[^>]+>([^<]*)<",
         RegexOptions.Singleline).Groups[1].Value;
 
     private async Task<string> LeerFichaAsync(int proyectoId, string rol)

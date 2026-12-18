@@ -83,3 +83,21 @@ document.addEventListener("click", function (evento) {
         window.location.href = enlace.href;
     }
 });
+
+// US-028: en un celular las pestañas de la ficha no entran y la barra se desplaza de costado. Al
+// cargar la página vuelve al principio, así que la corremos para que se vea la pestaña elegida.
+// Esperamos a que carguen las tipografías porque cambian el ancho de las pestañas.
+document.fonts.ready.then(function () {
+    const pestanaActiva = document.querySelector(".pestanas .activa");
+
+    if (!pestanaActiva) {
+        return;
+    }
+
+    const barra = pestanaActiva.parentElement;
+    const sobrante = pestanaActiva.getBoundingClientRect().right - barra.getBoundingClientRect().right;
+
+    if (sobrante > 0) {
+        barra.scrollLeft += sobrante;
+    }
+});

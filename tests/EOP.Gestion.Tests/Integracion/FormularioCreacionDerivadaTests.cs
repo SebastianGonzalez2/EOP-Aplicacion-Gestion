@@ -319,6 +319,22 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Assert.DoesNotContain("Medio de comunicación", ficha);
     }
 
+    // S5-T03: la sección Presupuesto lleva al presupuesto de este proyecto y no al de otro.
+    [Fact]
+    public async Task Ficha_SeccionPresupuesto_EnlazaElPresupuestoDelProyecto()
+    {
+        int otroId = CrearPresupuesto();
+        AsociarProyecto(otroId);
+        int presupuestoId = CrearPresupuesto();
+        int proyectoId = AsociarProyecto(presupuestoId);
+
+        string ficha = await LeerHtmlAsync(await CrearCliente("Operador")
+            .GetAsync($"/Proyectos/Detalle/{proyectoId}?seccion=Presupuesto"));
+
+        Assert.Contains($"href=\"/ConceptosPresupuesto/Index/{presupuestoId}\"", ficha);
+        Assert.DoesNotContain($"href=\"/ConceptosPresupuesto/Index/{otroId}\"", ficha);
+    }
+
     private static string Ruta(int presupuestoId) => $"/Proyectos/CrearDesdePresupuesto/{presupuestoId}";
 
     private static string PatronDeError(string campo) =>
