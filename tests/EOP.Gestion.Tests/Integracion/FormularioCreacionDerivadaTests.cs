@@ -289,6 +289,36 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
     }
 
+    // S5-T01 (US-028, RF-54): la ficha muestra el medio del envío del presupuesto asociado.
+    [Theory]
+    [InlineData(MedioEnvioPresupuesto.CorreoElectronico, "Correo electrónico")]
+    [InlineData(MedioEnvioPresupuesto.WhatsApp, "WhatsApp")]
+    public async Task Ficha_ConElPresupuestoEnviado_MuestraElMedioDeComunicacion(
+        MedioEnvioPresupuesto medio, string nombreEsperado)
+    {
+        int presupuestoId = CrearPresupuesto();
+        RegistrarMedioDeEnvio(presupuestoId, medio);
+        int proyectoId = AsociarProyecto(presupuestoId);
+
+        string ficha = await LeerHtmlAsync(await CrearCliente("Operador").GetAsync($"/Proyectos/Detalle/{proyectoId}"));
+
+        Assert.Matches($"<dt>Medio de comunicación</dt>\\s*<dd><i [^>]*></i>{nombreEsperado}</dd>", ficha);
+    }
+
+    // Que otro proyecto tenga un envío registrado no alcanza: cada ficha mira solo su presupuesto.
+    [Fact]
+    public async Task Ficha_SinEnvioRegistrado_NoMuestraElMedioDeComunicacion()
+    {
+        int enviadoId = CrearPresupuesto();
+        RegistrarMedioDeEnvio(enviadoId, MedioEnvioPresupuesto.WhatsApp);
+        AsociarProyecto(enviadoId);
+        int proyectoId = AsociarProyecto(CrearPresupuesto());
+
+        string ficha = await LeerHtmlAsync(await CrearCliente("Operador").GetAsync($"/Proyectos/Detalle/{proyectoId}"));
+
+        Assert.DoesNotContain("Medio de comunicación", ficha);
+    }
+
     private static string Ruta(int presupuestoId) => $"/Proyectos/CrearDesdePresupuesto/{presupuestoId}";
 
     private static string PatronDeError(string campo) =>
@@ -411,7 +441,19 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         return alcance.ServiceProvider.GetRequiredService<EopDbContext>().Presupuestos.AsNoTracking().Single(p => p.Id == id);
     }
 
-    private void AsociarProyecto(int presupuestoId)
+    // Carga los datos del envío directo, sin recorrer la revisión interna ni subir un PDF.
+    private void RegistrarMedioDeEnvio(int presupuestoId, MedioEnvioPresupuesto medio)
+    {
+        using var alcance = fabrica.Services.CreateScope();
+        EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
+        Presupuesto presupuesto = contexto.Presupuestos.Single(p => p.Id == presupuestoId);
+        contexto.Entry(presupuesto).Property(p => p.MedioEnvio).CurrentValue = medio;
+        contexto.Entry(presupuesto).Property(p => p.FechaEnvio).CurrentValue = new DateOnly(2026, 12, 2);
+        contexto.Entry(presupuesto).Property(p => p.FechaVencimiento).CurrentValue = new DateOnly(2027, 1, 1);
+        contexto.SaveChanges();
+    }
+
+    private int AsociarProyecto(int presupuestoId)
     {
         using var alcance = fabrica.Services.CreateScope();
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
@@ -434,6 +476,8 @@ public class FormularioCreacionDerivadaTests(Formulario.FabricaDePrueba fabrica)
         Presupuesto presupuesto = contexto.Presupuestos.Single(p => p.Id == presupuestoId);
         contexto.Entry(presupuesto).Property(p => p.ProyectoId).CurrentValue = proyecto.Id;
         contexto.SaveChanges();
+
+        return proyecto.Id;
     }
 
     // Cada prueba que cambia un cliente usa uno propio, para no afectar a las demás.

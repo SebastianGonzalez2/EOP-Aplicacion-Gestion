@@ -261,6 +261,7 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await Expect(pagina.Locator(".encabezado")).ToContainTextAsync(creado.Codigo);
         await Expect(pagina.Locator(".encabezado .estado")).ToHaveTextAsync("Pendiente de inicio");
         await Expect(pagina.Locator("[data-participantes] li")).ToHaveTextAsync(["Ana Responsable"]);
+        await Expect(pagina.Locator(".datos-generales")).ToContainTextAsync("Correo electrónico");
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada-ficha");
         await contexto.Entry(presupuesto).ReloadAsync();
         Assert.Equal((EstadoPresupuesto.Aprobado, (int?)creado.Id), (presupuesto.Estado, presupuesto.ProyectoId));
@@ -285,6 +286,11 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
 
         using EopDbContext contexto = CrearContexto();
         contexto.Presupuestos.Add(presupuesto);
+
+        // Un presupuesto pendiente de respuesta ya tiene su envío registrado.
+        contexto.Entry(presupuesto).Property(p => p.MedioEnvio).CurrentValue = MedioEnvioPresupuesto.CorreoElectronico;
+        contexto.Entry(presupuesto).Property(p => p.FechaEnvio).CurrentValue = new DateOnly(2026, 12, 2);
+        contexto.Entry(presupuesto).Property(p => p.FechaVencimiento).CurrentValue = new DateOnly(2027, 1, 1);
         await contexto.SaveChangesAsync();
 
         return presupuesto.Id;

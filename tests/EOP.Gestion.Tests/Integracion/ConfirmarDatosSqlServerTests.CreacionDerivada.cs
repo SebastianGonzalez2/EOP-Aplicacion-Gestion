@@ -130,6 +130,10 @@ public partial class ConfirmarDatosSqlServerTests
 
         Assert.Contains(proyecto.Nombre, ficha);
         Assert.Contains(proyecto.Codigo, ficha);
+
+        // S5-T01 (RF-54): el medio del envío registrado sale del presupuesto.
+        Assert.Contains("Medio de comunicación", ficha);
+        Assert.Contains("bi-whatsapp", ficha);
     }
 
     [FactConSqlServer]
