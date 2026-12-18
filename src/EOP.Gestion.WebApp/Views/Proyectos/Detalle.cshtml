@@ -58,16 +58,10 @@
             <dt>Fecha de creación</dt>
             <dd class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(Model.FechaCreacion).ToString("dd/MM/yyyy")</dd>
         </div>
-        <div class="dato">
-            <dt>Fecha de inicio</dt>
-            <dd class="num">@Model.FechaInicio.ToString("dd/MM/yyyy")</dd>
-        </div>
-        <div class="dato">
-            <dt>Fecha estimada de finalización</dt>
-            <dd class="num">@Model.FechaEstimadaFinalizacion.ToString("dd/MM/yyyy")</dd>
-        </div>
     </dl>
 </section>
+
+<partial name="_ResumenGeneral" model="Model" />
 
 @* Solo consulta: agregar y quitar participantes es US-031. *@
 <section class="panel" aria-labelledby="titulo-participantes">
