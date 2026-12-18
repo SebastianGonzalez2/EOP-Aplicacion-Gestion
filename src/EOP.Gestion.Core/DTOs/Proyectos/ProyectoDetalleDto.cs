@@ -1,3 +1,4 @@
+using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 
 namespace EOP.Gestion.Core.DTOs.Proyectos
@@ -25,6 +26,10 @@ namespace EOP.Gestion.Core.DTOs.Proyectos
         public DateOnly FechaInicio { get; set; }
 
         public DateOnly FechaEstimadaFinalizacion { get; set; }
+
+        // Medio con el que se envió el presupuesto asociado. Queda en null si el proyecto no tiene
+        // presupuesto o si nunca se registró su envío.
+        public MedioEnvioPresupuesto? MedioEnvio { get; set; }
 
         public List<string> NombresParticipantes { get; set; } = new();
     }
