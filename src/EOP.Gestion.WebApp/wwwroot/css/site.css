@@ -195,6 +195,17 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .tabla-conceptos .col-acciones { position: relative; }
 .tabla .nombre { font-weight: 600; color: var(--eop-texto); text-decoration: none; }
 .tabla .nombre:hover { color: var(--eop-verde); text-decoration: underline; }
+/* US-001: filas que se abren con un clic en cualquier parte (listado de presupuestos).
+   El fondo al pasar el mouse ya lo pone .table-hover (#F6FAF8, sección 13.1). Le sumamos la
+   manito y que el enlace de la fila se ponga verde y subrayado, para que se note que la fila
+   entera es un enlace. Los botones de la fila conservan su propio estilo. */
+.tabla tr.fila-enlace { cursor: pointer; }
+.tabla tr.fila-enlace:hover .nombre { color: var(--eop-verde); text-decoration: underline; }
+/* Acciones de una fila apiladas en una columna. inline-flex + stretch hace que todos los botones
+   midan lo mismo que el más ancho, así quedan alineados como una lista. */
+.acciones-fila { display: inline-flex; flex-direction: column; align-items: stretch; gap: .3rem; }
+/* Botón de acción por fila: más chico que btn-sm para que tres botones no agranden la fila. */
+.btn-accion-fila { --bs-btn-padding-y: .15rem; --bs-btn-padding-x: .55rem; --bs-btn-font-size: .8rem; text-align: left; }
 .tabla .codigo { display: block; font-size: .78rem; color: var(--eop-texto-2); margin-top: .1rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
 .num { font-variant-numeric: tabular-nums; }
 .responsable { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }

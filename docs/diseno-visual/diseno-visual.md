@@ -545,6 +545,17 @@ El prototipo dejaba la última columna cortada a 1440 px. La regla aprobada es:
 
 Ver sección 17.1.
 
+### 13.5 Fila que se abre con un clic (listado de presupuestos)
+
+Desde el ajuste de diseño posterior a S4-T33 (US-001, RF-03), el listado de presupuestos ya no usa la flecha `bi-chevron-right` para abrir un presupuesto:
+
+- **Toda la fila abre el presupuesto** (`<tr class="fila-enlace">`). Al pasar el mouse, la fila toma el fondo de 13.1, el puntero cambia a la manito y el código se pone verde y subrayado.
+- **El código es un enlace de verdad** (`a.nombre[data-enlace-fila]` con `aria-label` «Abrir el presupuesto …»). Se llega a él con el teclado, un lector de pantalla lo anuncia y Ctrl + clic lo abre en otra pestaña. El clic en la fila (`site.js`) solo repite ese enlace.
+- **Los botones y enlaces de la fila hacen su propia acción**: un clic sobre ellos no abre el presupuesto. Tampoco se abre si el usuario está seleccionando texto.
+- **Acciones apiladas**: la columna usa `.col-acciones` (fija a la derecha, punto 13.2). Las acciones van una debajo de la otra en `.acciones-fila`, todas del mismo ancho, con el botón compacto `.btn-accion-fila`.
+
+Las demás tablas mantienen el patrón de 13.1 mientras no se decida extender este.
+
 ---
 
 ## 14. Formularios
