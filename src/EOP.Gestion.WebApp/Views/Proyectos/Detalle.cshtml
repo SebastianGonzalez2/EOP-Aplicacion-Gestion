@@ -1,4 +1,5 @@
 @using EOP.Gestion.Core.Comun
+@using EOP.Gestion.Core.Entidades.Presupuestos
 @model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
 
 @{
@@ -6,11 +7,27 @@
 
     // Lo calcula el Controller. Esconder el botón es comodidad: el permiso se controla en el POST.
     bool puedeCambiarEstado = ViewData["PuedeCambiarEstado"] is true;
+
+    // Si no hubo un envío registrado, quedan en null y el dato no se muestra.
+    string? nombreMedioEnvio = null;
+    string? iconoMedioEnvio = null;
+
+    if (Model.MedioEnvio == MedioEnvioPresupuesto.CorreoElectronico)
+    {
+        nombreMedioEnvio = "Correo electrónico";
+        iconoMedioEnvio = "bi-envelope";
+    }
+    else if (Model.MedioEnvio == MedioEnvioPresupuesto.WhatsApp)
+    {
+        nombreMedioEnvio = "WhatsApp";
+        iconoMedioEnvio = "bi-whatsapp";
+    }
 }
 
-@* Ficha básica de un proyecto (US-026), con el encabezado y los datos generales de la guía de
-   diseño. Las secciones de la ficha completa (resumen, documentos, facturas, etc.) son de US-028.
-   El medio de comunicación no se muestra: sale del envío de un presupuesto asociado y, si no
+@* Ficha de un proyecto (US-028), con el encabezado y los datos generales de la guía de diseño.
+   El resumen con las fechas y los contadores está en _ResumenGeneral; las pestañas de las
+   secciones todavía no están.
+   El medio de comunicación sale del envío del presupuesto asociado y acá no se edita; si no
    hubo envío, el dato directamente se omite (sección 17.2 de la guía). *@
 
 <nav aria-label="Ruta de navegación">
@@ -58,16 +75,17 @@
             <dt>Fecha de creación</dt>
             <dd class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(Model.FechaCreacion).ToString("dd/MM/yyyy")</dd>
         </div>
-        <div class="dato">
-            <dt>Fecha de inicio</dt>
-            <dd class="num">@Model.FechaInicio.ToString("dd/MM/yyyy")</dd>
-        </div>
-        <div class="dato">
-            <dt>Fecha estimada de finalización</dt>
-            <dd class="num">@Model.FechaEstimadaFinalizacion.ToString("dd/MM/yyyy")</dd>
-        </div>
+        @if (nombreMedioEnvio != null)
+        {
+            <div class="dato">
+                <dt>Medio de comunicación</dt>
+                <dd><i class="bi @iconoMedioEnvio me-1" aria-hidden="true"></i>@nombreMedioEnvio</dd>
+            </div>
+        }
     </dl>
 </section>
+
+<partial name="_ResumenGeneral" model="Model" />
 
 @* Solo consulta: agregar y quitar participantes es US-031. *@
 <section class="panel" aria-labelledby="titulo-participantes">
