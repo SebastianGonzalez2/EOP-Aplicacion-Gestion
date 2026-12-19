@@ -1,0 +1,23 @@
+@model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
+
+@* Desde acá se abre el presupuesto asociado en su pantalla de siempre, que ya controla en el
+   servidor qué puede hacer cada usuario. Los datos resumidos, los documentos y crear un
+   presupuesto desde el proyecto son de US-032. *@
+
+@if (Model.PresupuestoId == null)
+{
+    <div class="sin-resultados">
+        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+        <h2>Presupuesto</h2>
+        <p class="mb-0">Este proyecto no tiene un presupuesto asociado.</p>
+    </div>
+}
+else
+{
+    <h2 class="h6 fw-bold mb-2">Presupuesto asociado</h2>
+    <p class="text-break num">@Model.CodigoPresupuesto</p>
+    <a class="btn btn-outline-secondary" asp-controller="ConceptosPresupuesto" asp-action="Index"
+       asp-route-id="@Model.PresupuestoId">
+        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Abrir presupuesto
+    </a>
+}

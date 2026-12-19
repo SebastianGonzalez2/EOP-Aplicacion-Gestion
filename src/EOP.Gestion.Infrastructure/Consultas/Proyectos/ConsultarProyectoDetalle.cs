@@ -1,4 +1,5 @@
 using EOP.Gestion.Core.DTOs.Proyectos;
+using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,15 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
                 .Select(u => u.NombreCompleto)
                 .ToListAsync(cancellationToken);
 
+            // El medio de envío no se guarda en el proyecto: sale de su presupuesto (RF-54).
+            // Un proyecto tiene como máximo un presupuesto. Si no tiene, esto queda en null, y si
+            // nunca se registró el envío, su medio también.
+            var presupuesto = await _context.Presupuestos
+                .AsNoTracking()
+                .Where(p => p.ProyectoId == proyectoId)
+                .Select(p => new { p.Id, p.Codigo, p.MedioEnvio })
+                .SingleOrDefaultAsync(cancellationToken);
+
             return new ProyectoDetalleDto
             {
                 Id = proyecto.Id,
@@ -66,7 +76,10 @@ namespace EOP.Gestion.Infrastructure.Consultas.Proyectos
                 FechaCreacion = proyecto.FechaCreacion,
                 FechaInicio = proyecto.FechaInicio,
                 FechaEstimadaFinalizacion = proyecto.FechaEstimadaFinalizacion,
-                NombresParticipantes = nombresParticipantes
+                NombresParticipantes = nombresParticipantes,
+                PresupuestoId = presupuesto?.Id,
+                CodigoPresupuesto = presupuesto?.Codigo,
+                MedioEnvio = presupuesto?.MedioEnvio
             };
         }
     }
