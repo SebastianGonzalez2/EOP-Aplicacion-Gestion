@@ -200,6 +200,9 @@ builder.Services.AddScoped<VerificarImportesBorrador>();
 // de un presupuesto seleccionado.
 builder.Services.AddScoped<ConsultarPresupuestoDetalle>();
 
+// Quién puede cargar documentos en cada proyecto (US-033).
+builder.Services.AddScoped<AutorizarCargaDocumento>();
+
 // Los tipos fijos que ofrece el formulario de carga de documentos (US-033).
 builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 

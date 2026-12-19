@@ -17,6 +17,10 @@ namespace EOP.Gestion.Core.Interfaces.Proyectos
         // Devuelve el proyecto (sin sus participantes) solo para consultarlo, o null si no existe.
         Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default);
 
+        // Igual que el anterior, pero con sus participantes: hacen falta para saber si un Operador
+        // puede cargar documentos (RF-59).
+        Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default);
+
         // Cambia únicamente el estado (RF-51), siempre que el Responsable del proyecto siga siendo
         // responsableIdComprobado. Devuelve false si no se cambió nada.
         Task<bool> ActualizarEstadoAsync(

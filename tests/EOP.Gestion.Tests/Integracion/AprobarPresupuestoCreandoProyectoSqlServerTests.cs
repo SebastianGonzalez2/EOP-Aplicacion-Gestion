@@ -791,6 +791,13 @@ public sealed class AprobarPresupuestoCreandoProyectoSqlServerTests : IAsyncLife
                 proyectoId,
                 cancellationToken);
 
+        public Task<Proyecto?> ObtenerConParticipantesAsync(
+            int proyectoId,
+            CancellationToken cancellationToken = default) =>
+            _real.ObtenerConParticipantesAsync(
+                proyectoId,
+                cancellationToken);
+
         public Task<bool> ActualizarEstadoAsync(
             int proyectoId,
             int responsableIdComprobado,

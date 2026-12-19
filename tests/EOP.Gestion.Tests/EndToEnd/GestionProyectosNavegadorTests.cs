@@ -294,8 +294,34 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await Expect(pagina.Locator("#formulario-cargar-documento")).ToContainTextAsync("Seleccioná un tipo de documento.");
         await Expect(botonCargar).ToBeEnabledAsync();
         await pagina.GetByLabel("Tipo de documento").SelectOptionAsync(new SelectOptionValue { Label = "Plano" });
-        await pagina.GetByLabel("Archivo").SetInputFilesAsync(
+        // S5-T05: el navegador avisa apenas se elige un archivo que no sirve y no deja enviarlo.
+        ILocator campoArchivo = pagina.GetByLabel("Archivo");
+        ILocator errorDelArchivo = pagina.Locator("[data-valmsg-for='Archivo']");
+        await campoArchivo.SetInputFilesAsync(
+            new FilePayload { Name = "programa.exe", MimeType = "application/octet-stream", Buffer = [1, 2, 3] });
+        await Expect(errorDelArchivo).ToContainTextAsync("El formato del archivo no está admitido.");
+        string archivoEnorme = Path.Combine(Path.GetTempPath(), $"eop-{Guid.NewGuid():N}.pdf");
+        using (FileStream escritura = File.Create(archivoEnorme))
+        {
+            escritura.SetLength(100 * 1024 * 1024 + 1);
+        }
+
+        try
+        {
+            await campoArchivo.SetInputFilesAsync(archivoEnorme);
+            await Expect(errorDelArchivo).ToHaveTextAsync("El archivo supera el tamaño máximo de 100 MB.");
+            await botonCargar.ClickAsync();
+            await Expect(botonCargar).ToBeEnabledAsync();
+        }
+        finally
+        {
+            await campoArchivo.SetInputFilesAsync(Array.Empty<string>());
+            File.Delete(archivoEnorme);
+        }
+
+        await campoArchivo.SetInputFilesAsync(
             new FilePayload { Name = "plano.pdf", MimeType = "application/pdf", Buffer = [1, 2, 3] });
+        await Expect(errorDelArchivo).ToBeEmptyAsync();
         await ClicYEsperarPaginaAsync(botonCargar);
         await Expect(pagina.Locator(".avisos-flotantes")).ToContainTextAsync("El documento no se guardó.");
         await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Presupuesto"));

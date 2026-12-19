@@ -534,6 +534,9 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
         public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<bool> ActualizarEstadoAsync(
             int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

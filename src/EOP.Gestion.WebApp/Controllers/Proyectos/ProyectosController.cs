@@ -2,11 +2,13 @@ using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.DTOs.Clientes;
 using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.ServiciosDominio.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Usuarios;
+using EOP.Gestion.WebApp.Filtros;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +34,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly AprobarPresupuestoCreandoProyecto _aprobarPresupuestoCreandoProyecto;
         private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
         private readonly ConsultarTiposDocumentoParaSeleccion _consultarTiposDocumento;
+        private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -46,6 +49,7 @@ namespace EOP.Gestion.WebApp.Controllers
             AprobarPresupuestoCreandoProyecto aprobarPresupuestoCreandoProyecto,
             ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
             ConsultarTiposDocumentoParaSeleccion consultarTiposDocumento,
+            AutorizarCargaDocumento autorizarCargaDocumento,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -59,6 +63,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _aprobarPresupuestoCreandoProyecto = aprobarPresupuestoCreandoProyecto;
             _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
             _consultarTiposDocumento = consultarTiposDocumento;
+            _autorizarCargaDocumento = autorizarCargaDocumento;
             _logger = logger;
         }
 
@@ -377,9 +382,15 @@ namespace EOP.Gestion.WebApp.Controllers
         // POST: /Proyectos/CargarDocumento/5
         // Recibe el archivo y el tipo elegidos en la pestaña Documentos (US-033, RF-59). Por ahora NO
         // guarda el documento: el almacenamiento todavía no está implementado y lo avisamos en la pantalla.
+        // El atributo deja pasar a los tres roles porque el Operador también puede, pero solo en sus
+        // proyectos: eso lo controla el caso de uso.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [AvisarSiLaCargaEsDemasiadoGrande]
+        // El servidor corta por defecto en unos 28 MB; solo acá lo subimos para admitir 100 MB.
+        [RequestSizeLimit(AvisarSiLaCargaEsDemasiadoGrandeAttribute.TamanioMaximoDelEnvio)]
+        [RequestFormLimits(MultipartBodyLengthLimit = AvisarSiLaCargaEsDemasiadoGrandeAttribute.TamanioMaximoDelEnvio)]
         public async Task<IActionResult> CargarDocumento([FromRoute] int id, CargarDocumentoViewModel formulario)
         {
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
@@ -387,6 +398,26 @@ namespace EOP.Gestion.WebApp.Controllers
             if (proyecto == null)
             {
                 return NotFound();
+            }
+
+            // RNF-4: se controla acá aunque la pantalla no le muestre el formulario.
+            bool puedeCargar = await _autorizarCargaDocumento.PuedeCargarAsync(
+                id, User.GetObjectId(), HttpContext.RequestAborted);
+
+            if (!puedeCargar)
+            {
+                return Forbid();
+            }
+
+            if (formulario.Archivo != null)
+            {
+                string? errorDelArchivo = ValidadorArchivoDocumento.ObtenerError(
+                    formulario.Archivo.FileName, formulario.Archivo.Length);
+
+                if (errorDelArchivo != null)
+                {
+                    ModelState.AddModelError(nameof(formulario.Archivo), errorDelArchivo);
+                }
             }
 
             // RNF-10: el desplegable ofrece solo tipos existentes, pero el pedido se puede armar a mano.
@@ -440,6 +471,10 @@ namespace EOP.Gestion.WebApp.Controllers
             // Las opciones del formulario solo hacen falta en la pestaña Documentos.
             if (seccion == SeccionFichaProyecto.Documentos)
             {
+                // Es solo para la pantalla: CargarDocumento vuelve a controlar el permiso.
+                ViewData["PuedeCargarDocumentos"] = await _autorizarCargaDocumento.PuedeCargarAsync(
+                    proyecto.Id, User.GetObjectId(), HttpContext.RequestAborted);
+
                 formularioDocumento.ProyectoId = proyecto.Id;
 
                 var tiposDocumento = await _consultarTiposDocumento.EjecutarAsync(HttpContext.RequestAborted);

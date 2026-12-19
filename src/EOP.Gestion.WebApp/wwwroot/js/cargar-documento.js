@@ -3,6 +3,52 @@
 const formularioCargarDocumento = document.getElementById("formulario-cargar-documento");
 
 if (formularioCargarDocumento) {
+    // jQuery Validate arma su validador cuando la página termina de cargar, así que las reglas
+    // del archivo se agregan después. Es solo para avisar antes: el servidor las vuelve a aplicar.
+    jQuery(function () {
+        const campoArchivo = formularioCargarDocumento.querySelector("input[type=file]");
+        const extensionesAdmitidas = campoArchivo.accept.split(",");
+        const tamanioMaximo = Number(campoArchivo.dataset.tamanioMaximo);
+
+        function archivoElegido() {
+            return campoArchivo.files[0];
+        }
+
+        jQuery.validator.addMethod("formatoAdmitido", function () {
+            if (!archivoElegido()) {
+                return true;
+            }
+
+            const nombre = archivoElegido().name.toLowerCase();
+
+            return extensionesAdmitidas.some(extension => nombre.endsWith(extension));
+        });
+
+        jQuery.validator.addMethod("archivoConContenido", function () {
+            return !archivoElegido() || archivoElegido().size > 0;
+        });
+
+        jQuery.validator.addMethod("tamanioAdmitido", function () {
+            return !archivoElegido() || archivoElegido().size <= tamanioMaximo;
+        });
+
+        jQuery(campoArchivo).rules("add", {
+            formatoAdmitido: true,
+            archivoConContenido: true,
+            tamanioAdmitido: true,
+            messages: {
+                formatoAdmitido: campoArchivo.dataset.mensajeFormato,
+                archivoConContenido: campoArchivo.dataset.mensajeVacio,
+                tamanioAdmitido: campoArchivo.dataset.mensajeTamanio
+            }
+        });
+
+        // Avisamos apenas se elige el archivo, sin esperar a que apriete el botón.
+        campoArchivo.addEventListener("change", function () {
+            jQuery(campoArchivo).valid();
+        });
+    });
+
     const botonCargar = formularioCargarDocumento.querySelector("[data-boton-cargar]");
     const contenidoOriginalDelBoton = botonCargar.innerHTML;
 

@@ -29,5 +29,39 @@ namespace EOP.Gestion.Core.ServiciosDominio.Proyectos
 
             return false;
         }
+
+        // US-033 (RF-59): Supervisor y Administrador cargan documentos en cualquier proyecto. El
+        // Operador, solo en los proyectos donde es Responsable o participante.
+        // El proyecto tiene que venir con sus participantes cargados.
+        public static bool PuedeCargarDocumentos(Proyecto proyecto, Usuario usuario)
+        {
+            if (!usuario.Activo)
+            {
+                return false;
+            }
+
+            if (usuario.Rol == RolUsuario.Supervisor || usuario.Rol == RolUsuario.Administrador)
+            {
+                return true;
+            }
+
+            if (usuario.Rol == RolUsuario.Operador)
+            {
+                if (usuario.Id == proyecto.ResponsableId)
+                {
+                    return true;
+                }
+
+                foreach (ParticipanteProyecto participante in proyecto.Participantes)
+                {
+                    if (participante.UsuarioId == usuario.Id)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 }
