@@ -154,6 +154,57 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Documentos.TipoDocumento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("TiposDocumento", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TiposDocumento_NombreNoVacio", "TRIM([Nombre]) <> ''");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Nombre = "Plano"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Nombre = "Contrato"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Nombre = "Informe"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Nombre = "Fotografía"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Nombre = "Otro"
+                        });
+                });
+
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Presupuestos.ConceptoPresupuesto", b =>
                 {
                     b.Property<int>("Id")

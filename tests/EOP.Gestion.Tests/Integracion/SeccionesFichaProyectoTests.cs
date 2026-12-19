@@ -38,7 +38,6 @@ public sealed class SeccionesFichaProyectoTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Documentos", "Documentos")]
     [InlineData("FacturasDeVenta", "Facturas de venta")]
     [InlineData("FacturasDeCompra", "Facturas de compra")]
     [InlineData("Cronograma", "Cronograma")]

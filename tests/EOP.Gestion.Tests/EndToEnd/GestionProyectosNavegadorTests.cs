@@ -287,6 +287,17 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await ClicYEsperarPaginaAsync(pagina.Locator("[data-contador='documentos']"));
         await Expect(pagina.Locator(".pestana.activa")).ToHaveTextAsync("Documentos");
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-documentos");
+
+        // S5-T04: sin elegir nada el navegador frena el envío; con archivo y tipo llega al servidor.
+        ILocator botonCargar = pagina.Locator("[data-boton-cargar]");
+        await botonCargar.ClickAsync();
+        await Expect(pagina.Locator("#formulario-cargar-documento")).ToContainTextAsync("Seleccioná un tipo de documento.");
+        await Expect(botonCargar).ToBeEnabledAsync();
+        await pagina.GetByLabel("Tipo de documento").SelectOptionAsync(new SelectOptionValue { Label = "Plano" });
+        await pagina.GetByLabel("Archivo").SetInputFilesAsync(
+            new FilePayload { Name = "plano.pdf", MimeType = "application/pdf", Buffer = [1, 2, 3] });
+        await ClicYEsperarPaginaAsync(botonCargar);
+        await Expect(pagina.Locator(".avisos-flotantes")).ToContainTextAsync("El documento no se guardó.");
         await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Presupuesto"));
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-presupuesto");
         await ClicYEsperarPaginaAsync(pagina.GetByRole(AriaRole.Link, new() { Name = "Abrir presupuesto" }));

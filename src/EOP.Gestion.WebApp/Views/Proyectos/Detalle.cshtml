@@ -127,12 +127,16 @@
                 <partial name="_SeccionPresupuesto" model="Model" />
                 break;
 
+            case SeccionFichaProyecto.Documentos:
+                <partial name="_SeccionDocumentos" model='ViewData["FormularioDocumento"]' />
+                break;
+
             case SeccionFichaProyecto.Participantes:
                 <partial name="_SeccionParticipantes" model="Model" />
                 break;
 
             default:
-                @* Documentos, facturas, cronograma y resumen económico se hacen en tareas
+                @* Facturas, cronograma y resumen económico se hacen en tareas
                    posteriores: por ahora la pestaña avisa y no ofrece ninguna acción. *@
                 <div class="sin-resultados">
                     <i class="bi @pestanaActual.Icono" aria-hidden="true"></i>
@@ -151,4 +155,9 @@
 
 @section Scripts {
     <script src="~/js/cambiar-estado-proyecto.js" asp-append-version="true"></script>
+    @if (seccionActual == SeccionFichaProyecto.Documentos)
+    {
+        <partial name="_ValidationScriptsPartial" />
+        <script src="~/js/cargar-documento.js" asp-append-version="true"></script>
+    }
 }
