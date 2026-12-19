@@ -4,6 +4,7 @@
 **Actualización:** 26/11/2026, tarea S3-T01 (ampliar la integración continua).  
 **Actualización:** 07/12/2026, tarea S4-T01 (verificar migraciones pendientes, sección 12).  
 **Actualización:** 08/12/2026, incorporación de la rama `deploy` al flujo de integración continua (sección 13).  
+**Actualización:** 18/12/2026, ampliación de los límites de tiempo (sección 5).  
 **Objetivo:** explicar qué hace la integración continua, cómo la configuramos en EOP y cómo comprobar que funciona cuando trabajamos con ramas y Pull Requests.
 
 ## Estado actual: GitHub Actions operativo (26/11/2026)
@@ -183,12 +184,14 @@ Si subimos un commit nuevo a un PR mientras corre la ejecución anterior, esa se
 
 | Qué | Máximo |
 |---|---:|
-| Trabajo completo | 20 minutos |
-| Ejecutar pruebas | 12 minutos |
+| Trabajo completo | 30 minutos |
+| Ejecutar pruebas | 20 minutos |
 | Iniciar SQL Server (incluye descargar la imagen) | 5 minutos |
 | Esperar a SQL Server | 4 minutos (además de 40 intentos) |
 
 Si una ejecución llega a un límite figura como fallida o cancelada. Antes de aumentar el número, conviene averiguar qué se colgó.
+
+El 18/12/2026 subimos el límite de las pruebas de 12 a 20 minutos y el del trabajo de 20 a 30: la ejecución se estaba cortando sin que fallara ninguna prueba. Con unas 3070 pruebas, ese paso tarda entre 8 y 13 minutos. Casi todo ese tiempo se va en las pruebas de navegador y de SQL Server.
 
 ## 6. Seguridad en un repositorio público
 
