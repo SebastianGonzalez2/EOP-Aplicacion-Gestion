@@ -21,9 +21,9 @@ concurrency:
 jobs:
   compilar-y-probar:
     runs-on: ubuntu-24.04
-    # Una ejecución normal tarda unos pocos minutos. Si algo queda colgado, lo cortamos acá
-    # en vez de esperar las 6 horas que GitHub permite por defecto.
-    timeout-minutes: 20
+    # Una ejecución normal tarda entre 10 y 15 minutos (casi todo son las pruebas). Si algo queda
+    # colgado, lo cortamos acá en vez de esperar las 6 horas que GitHub permite por defecto.
+    timeout-minutes: 30
 
     steps:
       - name: Descargar el código
@@ -116,9 +116,11 @@ jobs:
           --no-build
 
       # Genera un informe TRX (resultado de cada prueba) y uno de cobertura en formato Cobertura.
+      # Las pruebas tardan entre 8 y 13 minutos según el runner y el orden en que xUnit reparte las
+      # clases (las de navegador y SQL Server son las más lentas). El límite deja margen sobre eso.
       - name: Ejecutar pruebas automatizadas
         id: pruebas
-        timeout-minutes: 12
+        timeout-minutes: 20
         env:
           EOP_PRUEBAS_SQLSERVER: "Server=127.0.0.1,1433;User ID=sa;Password=${{ env.EOP_CI_SQL_CONTRASENA }};Encrypt=True;TrustServerCertificate=True"
         run: >
