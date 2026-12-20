@@ -2,10 +2,13 @@ using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.DTOs.Clientes;
 using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.ServiciosDominio.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
+using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Usuarios;
+using EOP.Gestion.WebApp.Filtros;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +33,8 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly PrepararProyectoDerivado _prepararProyectoDerivado;
         private readonly AprobarPresupuestoCreandoProyecto _aprobarPresupuestoCreandoProyecto;
         private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
+        private readonly ConsultarTiposDocumentoParaSeleccion _consultarTiposDocumento;
+        private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -43,6 +48,8 @@ namespace EOP.Gestion.WebApp.Controllers
             PrepararProyectoDerivado prepararProyectoDerivado,
             AprobarPresupuestoCreandoProyecto aprobarPresupuestoCreandoProyecto,
             ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
+            ConsultarTiposDocumentoParaSeleccion consultarTiposDocumento,
+            AutorizarCargaDocumento autorizarCargaDocumento,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -55,6 +62,8 @@ namespace EOP.Gestion.WebApp.Controllers
             _prepararProyectoDerivado = prepararProyectoDerivado;
             _aprobarPresupuestoCreandoProyecto = aprobarPresupuestoCreandoProyecto;
             _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
+            _consultarTiposDocumento = consultarTiposDocumento;
+            _autorizarCargaDocumento = autorizarCargaDocumento;
             _logger = logger;
         }
 
@@ -352,11 +361,12 @@ namespace EOP.Gestion.WebApp.Controllers
             modelo.Responsables = await ObtenerResponsablesActivos(cancellationToken);
         }
 
-        // GET: /Proyectos/Detalle/5
-        // Ficha básica de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
+        // GET: /Proyectos/Detalle/5?seccion=Participantes
+        // Ficha de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
+        // Sin sección, o con una que no existe, se muestra el resumen.
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
-        public async Task<IActionResult> Detalle(int id)
+        public async Task<IActionResult> Detalle(int id, SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
         {
             //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
@@ -366,13 +376,120 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
+            return await MostrarFicha(proyecto, seccion, new CargarDocumentoViewModel());
+        }
+
+        // POST: /Proyectos/CargarDocumento/5
+        // Recibe el archivo y el tipo elegidos en la pestaña Documentos (US-033, RF-59). Por ahora NO
+        // guarda el documento: el almacenamiento todavía no está implementado y lo avisamos en la pantalla.
+        // El atributo deja pasar a los tres roles porque el Operador también puede, pero solo en sus
+        // proyectos: eso lo controla el caso de uso.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [AvisarSiLaCargaEsDemasiadoGrande]
+        // El servidor corta por defecto en unos 28 MB; solo acá lo subimos para admitir 100 MB.
+        [RequestSizeLimit(AvisarSiLaCargaEsDemasiadoGrandeAttribute.TamanioMaximoDelEnvio)]
+        [RequestFormLimits(MultipartBodyLengthLimit = AvisarSiLaCargaEsDemasiadoGrandeAttribute.TamanioMaximoDelEnvio)]
+        public async Task<IActionResult> CargarDocumento([FromRoute] int id, CargarDocumentoViewModel formulario)
+        {
+            ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
+
+            if (proyecto == null)
+            {
+                return NotFound();
+            }
+
+            // RNF-4: se controla acá aunque la pantalla no le muestre el formulario.
+            bool puedeCargar = await _autorizarCargaDocumento.PuedeCargarAsync(
+                id, User.GetObjectId(), HttpContext.RequestAborted);
+
+            if (!puedeCargar)
+            {
+                return Forbid();
+            }
+
+            if (formulario.Archivo != null)
+            {
+                string? errorDelArchivo = ValidadorArchivoDocumento.ObtenerError(
+                    formulario.Archivo.FileName, formulario.Archivo.Length);
+
+                if (errorDelArchivo != null)
+                {
+                    ModelState.AddModelError(nameof(formulario.Archivo), errorDelArchivo);
+                }
+            }
+
+            // RNF-10: el desplegable ofrece solo tipos existentes, pero el pedido se puede armar a mano.
+            if (formulario.TipoDocumentoId.HasValue)
+            {
+                bool existeElTipo = await ExisteTipoDocumento(formulario.TipoDocumentoId.Value);
+
+                if (!existeElTipo)
+                {
+                    ModelState.AddModelError(nameof(formulario.TipoDocumentoId), "El tipo de documento elegido no existe.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return await MostrarFicha(proyecto, SeccionFichaProyecto.Documentos, formulario);
+            }
+
+            TempData["MensajeAdvertencia"] =
+                "Los datos están completos, pero la carga de documentos todavía no está disponible. El documento no se guardó.";
+
+            // Redirigimos para que recargar la página no vuelva a enviar el archivo.
+            return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
+        }
+
+        private async Task<bool> ExisteTipoDocumento(int tipoDocumentoId)
+        {
+            var tiposDocumento = await _consultarTiposDocumento.EjecutarAsync(HttpContext.RequestAborted);
+
+            foreach (var tipo in tiposDocumento)
+            {
+                if (tipo.Id == tipoDocumentoId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Arma la ficha. La usan el GET y la carga de documentos cuando hay que mostrar errores.
+        private async Task<IActionResult> MostrarFicha(
+            ProyectoDetalleDto proyecto, SeccionFichaProyecto seccion, CargarDocumentoViewModel formularioDocumento)
+        {
             // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
-                id, User.GetObjectId(), HttpContext.RequestAborted);
+                proyecto.Id, User.GetObjectId(), HttpContext.RequestAborted);
             //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
+            ViewData["Seccion"] = seccion;
 
-            return View(proyecto); //Return View lo que hace es devolver la vista Detalle.cshtml
-                                   //con el modelo proyecto, que contiene los datos del proyecto a mostrar en la ficha.
+            // Las opciones del formulario solo hacen falta en la pestaña Documentos.
+            if (seccion == SeccionFichaProyecto.Documentos)
+            {
+                // Es solo para la pantalla: CargarDocumento vuelve a controlar el permiso.
+                ViewData["PuedeCargarDocumentos"] = await _autorizarCargaDocumento.PuedeCargarAsync(
+                    proyecto.Id, User.GetObjectId(), HttpContext.RequestAborted);
+
+                formularioDocumento.ProyectoId = proyecto.Id;
+
+                var tiposDocumento = await _consultarTiposDocumento.EjecutarAsync(HttpContext.RequestAborted);
+
+                foreach (var tipo in tiposDocumento)
+                {
+                    formularioDocumento.TiposDocumento.Add(new SelectListItem(tipo.Nombre, tipo.Id.ToString()));
+                }
+
+                ViewData["FormularioDocumento"] = formularioDocumento;
+            }
+
+            //Return View lo que hace es devolver la vista Detalle.cshtml con el modelo proyecto, que contiene
+            //los datos del proyecto a mostrar en la ficha. Va con nombre porque también se llega desde CargarDocumento.
+            return View(nameof(Detalle), proyecto);
         }
 
         // POST: /Proyectos/CambiarEstado/5

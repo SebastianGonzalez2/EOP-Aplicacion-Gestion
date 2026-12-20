@@ -1,3 +1,4 @@
+using EOP.Gestion.Core.Entidades.Documentos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using EOP.Gestion.Core.Entidades.Clientes;
@@ -50,6 +51,9 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     public DbSet<MargenBaseTipo> MargenesBaseTipo => Set<MargenBaseTipo>();
 
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
+
+    // Los tipos fijos con los que se clasifican los documentos de un proyecto (RF-59).
+    public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
 
     // Quiénes participan en cada proyecto (S4-T05).
     public DbSet<ParticipanteProyecto> ParticipantesProyecto => Set<ParticipanteProyecto>();

@@ -1,0 +1,11 @@
+@model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
+
+@* Solo consulta: agregar y quitar participantes es US-031. *@
+
+<h2 class="h6 fw-bold mb-3">Participantes</h2>
+<ul class="list-unstyled mb-0 d-grid gap-2" data-participantes>
+    @foreach (string nombreParticipante in Model.NombresParticipantes)
+    {
+        <li class="text-break">@nombreParticipante</li>
+    }
+</ul>

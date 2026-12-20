@@ -107,6 +107,7 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
 
         await Expect(pagina.Locator(".encabezado")).ToContainTextAsync(creado.Codigo);
         await Expect(pagina.Locator(".encabezado .estado")).ToHaveTextAsync("Pendiente de inicio");
+        await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Participantes"));
         await Expect(pagina.Locator("[data-participantes] li")).ToHaveTextAsync(["Ana Responsable"]);
 
         await pagina.GotoAsync("/Proyectos");
@@ -260,13 +261,80 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         Proyecto creado = Assert.Single(await LeerProyectosAsync());
         await Expect(pagina.Locator(".encabezado")).ToContainTextAsync(creado.Codigo);
         await Expect(pagina.Locator(".encabezado .estado")).ToHaveTextAsync("Pendiente de inicio");
+        await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Participantes"));
         await Expect(pagina.Locator("[data-participantes] li")).ToHaveTextAsync(["Ana Responsable"]);
+        await Expect(pagina.Locator(".datos-generales")).ToContainTextAsync("Correo electrónico");
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "creacion-derivada-ficha");
         await contexto.Entry(presupuesto).ReloadAsync();
         Assert.Equal((EstadoPresupuesto.Aprobado, (int?)creado.Id), (presupuesto.Estado, presupuesto.ProyectoId));
+
+        // S5-T03: en un celular la pestaña elegida queda a la vista aunque sea la última.
+        await pagina.SetViewportSizeAsync(375, 812);
+        await pagina.GotoAsync($"/Proyectos/Detalle/{creado.Id}?seccion=ResumenEconomico");
+        // Se mira contra la barra y no contra la pantalla: en el celular las pestañas quedan más abajo.
+        await pagina.WaitForFunctionAsync(@"() => {
+            const pestana = document.querySelector('.pestana.activa').getBoundingClientRect();
+            const barra = document.querySelector('.pestanas').getBoundingClientRect();
+            return pestana.left >= barra.left - 1 && pestana.right <= barra.right + 1;
+        }");
+        await pagina.Locator("[data-seccion]").ScrollIntoViewIfNeededAsync();
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-resumen-economico");
+
+        // Desde un contador del resumen se llega a su sección, y desde Presupuesto al presupuesto.
+        await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Resumen"));
+        await pagina.Locator("[data-seccion]").ScrollIntoViewIfNeededAsync();
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-resumen");
+        await ClicYEsperarPaginaAsync(pagina.Locator("[data-contador='documentos']"));
+        await Expect(pagina.Locator(".pestana.activa")).ToHaveTextAsync("Documentos");
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-documentos");
+
+        // S5-T04: sin elegir nada el navegador frena el envío; con archivo y tipo llega al servidor.
+        ILocator botonCargar = pagina.Locator("[data-boton-cargar]");
+        await botonCargar.ClickAsync();
+        await Expect(pagina.Locator("#formulario-cargar-documento")).ToContainTextAsync("Seleccioná un tipo de documento.");
+        await Expect(botonCargar).ToBeEnabledAsync();
+        await pagina.GetByLabel("Tipo de documento").SelectOptionAsync(new SelectOptionValue { Label = "Plano" });
+        // S5-T05: el navegador avisa apenas se elige un archivo que no sirve y no deja enviarlo.
+        ILocator campoArchivo = pagina.GetByLabel("Archivo");
+        ILocator errorDelArchivo = pagina.Locator("[data-valmsg-for='Archivo']");
+        await campoArchivo.SetInputFilesAsync(
+            new FilePayload { Name = "programa.exe", MimeType = "application/octet-stream", Buffer = [1, 2, 3] });
+        await Expect(errorDelArchivo).ToContainTextAsync("El formato del archivo no está admitido.");
+        string archivoEnorme = Path.Combine(Path.GetTempPath(), $"eop-{Guid.NewGuid():N}.pdf");
+        using (FileStream escritura = File.Create(archivoEnorme))
+        {
+            escritura.SetLength(100 * 1024 * 1024 + 1);
+        }
+
+        try
+        {
+            await campoArchivo.SetInputFilesAsync(archivoEnorme);
+            await Expect(errorDelArchivo).ToHaveTextAsync("El archivo supera el tamaño máximo de 100 MB.");
+            await botonCargar.ClickAsync();
+            await Expect(botonCargar).ToBeEnabledAsync();
+        }
+        finally
+        {
+            await campoArchivo.SetInputFilesAsync(Array.Empty<string>());
+            File.Delete(archivoEnorme);
+        }
+
+        await campoArchivo.SetInputFilesAsync(
+            new FilePayload { Name = "plano.pdf", MimeType = "application/pdf", Buffer = [1, 2, 3] });
+        await Expect(errorDelArchivo).ToBeEmptyAsync();
+        await ClicYEsperarPaginaAsync(botonCargar);
+        await Expect(pagina.Locator(".avisos-flotantes")).ToContainTextAsync("El documento no se guardó.");
+        await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Presupuesto"));
+        await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-presupuesto");
+        await ClicYEsperarPaginaAsync(pagina.GetByRole(AriaRole.Link, new() { Name = "Abrir presupuesto" }));
+        await Expect(pagina).ToHaveURLAsync(new Regex($"/ConceptosPresupuesto/Index/{presupuestoId}$"));
     }
 
     // ---------- Ayudas ----------
+
+    private static ILocator PestanaDeLaFicha(IPage pagina, string nombre) =>
+        pagina.GetByRole(AriaRole.Navigation, new() { Name = "Secciones del proyecto" })
+            .GetByRole(AriaRole.Link, new() { Name = nombre, Exact = true });
 
     private async Task<int> GuardarPresupuestoPendienteAsync(string nombre, int responsableId)
     {
@@ -285,6 +353,11 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
 
         using EopDbContext contexto = CrearContexto();
         contexto.Presupuestos.Add(presupuesto);
+
+        // Un presupuesto pendiente de respuesta ya tiene su envío registrado.
+        contexto.Entry(presupuesto).Property(p => p.MedioEnvio).CurrentValue = MedioEnvioPresupuesto.CorreoElectronico;
+        contexto.Entry(presupuesto).Property(p => p.FechaEnvio).CurrentValue = new DateOnly(2026, 12, 2);
+        contexto.Entry(presupuesto).Property(p => p.FechaVencimiento).CurrentValue = new DateOnly(2027, 1, 1);
         await contexto.SaveChangesAsync();
 
         return presupuesto.Id;

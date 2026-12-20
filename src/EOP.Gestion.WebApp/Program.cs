@@ -10,6 +10,7 @@ using EOP.Gestion.Core.CasosDeUso.Proveedores;
 using EOP.Gestion.Core.CasosDeUso.Usuarios;
 using System.Security.Claims;
 using EOP.Gestion.Core.CasosDeUso.Materiales;
+using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Proveedores;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.CasosDeUso.Proyectos;
@@ -198,6 +199,12 @@ builder.Services.AddScoped<VerificarImportesBorrador>();
 // Registramos la consulta que obtiene la información
 // de un presupuesto seleccionado.
 builder.Services.AddScoped<ConsultarPresupuestoDetalle>();
+
+// Quién puede cargar documentos en cada proyecto (US-033).
+builder.Services.AddScoped<AutorizarCargaDocumento>();
+
+// Los tipos fijos que ofrece el formulario de carga de documentos (US-033).
+builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 
 // ================================
 // AUTENTICACIÓN CON MICROSOFT ENTRA ID

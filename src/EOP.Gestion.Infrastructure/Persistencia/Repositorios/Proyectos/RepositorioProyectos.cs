@@ -40,6 +40,14 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos
                 .SingleOrDefaultAsync(proyecto => proyecto.Id == proyectoId, cancellationToken);
         }
 
+        public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default)
+        {
+            return _context.Proyectos
+                .AsNoTracking()
+                .Include(proyecto => proyecto.Participantes)
+                .SingleOrDefaultAsync(proyecto => proyecto.Id == proyectoId, cancellationToken);
+        }
+
         public async Task<bool> ActualizarEstadoAsync(
             int proyectoId,
             int responsableIdComprobado,

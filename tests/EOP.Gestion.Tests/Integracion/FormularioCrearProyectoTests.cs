@@ -206,7 +206,9 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
             Assert.Contains(dato, ficha);
         }
 
-        string participantes = Regex.Match(ficha, "<ul[^>]*data-participantes.*?</ul>", RegexOptions.Singleline).Value;
+        string seccion = WebUtility.HtmlDecode(await LeerHtmlAsync(
+            await cliente.GetAsync($"/Proyectos/Detalle/{guardado.Id}?seccion=Participantes")));
+        string participantes = Regex.Match(seccion, "<ul[^>]*data-participantes.*?</ul>", RegexOptions.Singleline).Value;
         Assert.Single(Regex.Matches(participantes, "<li"));
         Assert.Contains("Usuario activo", participantes);
         // Sin un presupuesto enviado no hay medio de comunicación, y no se inventa uno.
@@ -530,6 +532,9 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
             throw new DbUpdateException("detalle interno de la base");
 
         public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<bool> ActualizarEstadoAsync(

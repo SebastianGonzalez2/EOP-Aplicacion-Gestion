@@ -26,4 +26,25 @@ public class PermisosProyectoTests
 
         Assert.Equal(esperado, PermisosProyecto.PuedeCambiarEstado(proyecto, usuario));
     }
+
+    [Theory]
+    [InlineData(RolUsuario.Administrador, 9, true, true)]
+    [InlineData(RolUsuario.Supervisor, 9, true, true)]
+    [InlineData(RolUsuario.Operador, ResponsableId, true, true)]
+    [InlineData(RolUsuario.Operador, 8, true, true)]
+    [InlineData(RolUsuario.Operador, 9, true, false)]
+    [InlineData(RolUsuario.Administrador, 9, false, false)]
+    [InlineData(RolUsuario.Operador, ResponsableId, false, false)]
+    [InlineData(RolUsuario.Operador, 8, false, false)]
+    [InlineData((RolUsuario)0, ResponsableId, true, false)]
+    public void PuedeCargarDocumentos_ElOperadorSoloSiEsResponsableOParticipante(
+        RolUsuario rol, int usuarioId, bool activo, bool esperado)
+    {
+        // El Responsable no figura en la lista a propósito: alcanza con ser el Responsable.
+        var proyecto = new Proyecto { ResponsableId = ResponsableId };
+        proyecto.IncorporarParticipante(8);
+        var usuario = new Usuario { Id = usuarioId, Rol = rol, Activo = activo };
+
+        Assert.Equal(esperado, PermisosProyecto.PuedeCargarDocumentos(proyecto, usuario));
+    }
 }

@@ -340,6 +340,9 @@ public sealed class CambiarEstadoProyectoTests : IDisposable
         public Task<Proyecto?> ObtenerPorIdAsync(int proyectoId, CancellationToken cancellationToken = default) =>
             contexto.Proyectos.AsNoTracking().SingleOrDefaultAsync(p => p.Id == proyectoId, cancellationToken);
 
+        public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<bool> ActualizarEstadoAsync(
             int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
             throw new DbUpdateException("detalle interno de la base");

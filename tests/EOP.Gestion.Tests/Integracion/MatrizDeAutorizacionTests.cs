@@ -152,6 +152,10 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",
 
+        // US-033: los tres roles llegan a la carga de documentos. Que el Operador sea Responsable
+        // o participante del proyecto lo controla el caso de uso (CargaDocumentosTests).
+        ["POST Proyectos/CargarDocumento"] = "Administrador,Operador,Supervisor",
+
         // US-074: los tres roles pueden consultar proveedores.
         ["GET Proveedores/Index"] = "Administrador,Operador,Supervisor",
 
