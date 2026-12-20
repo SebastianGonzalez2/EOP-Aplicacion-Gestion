@@ -27,6 +27,9 @@ using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Excel;
+using EOP.Gestion.Core.Interfaces.Facturacion;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion;
+
 namespace EOP.Gestion.Infrastructure;
 
 /// <summary>
@@ -108,6 +111,8 @@ public static class InyeccionDeDependencias
         // Registramos el repositorio de proyectos, que guarda el proyecto
         // y le asigna su código interno.
         services.AddScoped<IRepositorioProyectos, RepositorioProyectos>();
+
+        services.AddScoped<IRepositorioFacturasVenta, RepositorioFacturasVenta>();
 
         // Consulta los datos que muestra la ficha de un proyecto.
         services.AddScoped<ConsultarProyectoDetalle>();

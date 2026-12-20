@@ -46,6 +46,10 @@ public static class IndicesUnicos
 
     public const string ConceptosPresupuestoMaterialProveedor = "IX_ConceptosPresupuesto_PresupuestoId_MaterialProveedorId";
 
+    // S5-T10: no pueden existir dos facturas de venta activas
+    // con la misma identificación fiscal.
+    public const string FacturasVentaComprobanteActivo = "IX_FacturasVenta_ComprobanteActivo";
+
     // Devuelve true solo si el guardado falló porque se repitió un valor en ese índice.
     //
     // El nombre del índice solo se puede sacar del texto del mensaje, porque SQL Server no lo da

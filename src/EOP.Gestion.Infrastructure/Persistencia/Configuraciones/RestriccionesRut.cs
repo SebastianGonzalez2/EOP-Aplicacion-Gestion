@@ -17,13 +17,13 @@ internal static class RestriccionesRut
     // El LIKE con 12 guiones bajos (cada uno es "un carácter cualquiera") exige el largo
     // exacto. Tiene que estar sí o sí: en un RUT más corto, mirar una posición que no existe
     // da NULL, y una restricción CHECK deja pasar lo desconocido.
-    internal static string CrearCondicionRutDeDoceDigitos()
+    internal static string CrearCondicionRutDeDoceDigitos(string nombreColumna = "Rut")
     {
-        string condicion = "[Rut] LIKE '____________'";
+        string condicion = $"[{nombreColumna}] LIKE '____________'";
 
         for (int posicion = 1; posicion <= 12; posicion++)
         {
-            condicion += $" AND UNICODE(SUBSTRING([Rut], {posicion}, 1)) BETWEEN 48 AND 57";
+            condicion += $" AND UNICODE(SUBSTRING([{nombreColumna}], {posicion}, 1)) BETWEEN 48 AND 57";
         }
 
         return condicion;

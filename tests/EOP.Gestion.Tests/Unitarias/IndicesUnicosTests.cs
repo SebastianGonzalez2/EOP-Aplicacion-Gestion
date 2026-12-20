@@ -1,6 +1,6 @@
-
 using EOP.Gestion.Core.Entidades.Catalogo;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proveedores;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -24,11 +24,13 @@ public class IndicesUnicosTests
         { typeof(Material), nameof(Material.NombreNormalizado), IndicesUnicos.MaterialesNombreNormalizado },
         { typeof(MaterialProveedor), nameof(MaterialProveedor.MaterialId), IndicesUnicos.MaterialProveedoresMaterialIdProveedorId },
         { typeof(Usuario), nameof(Usuario.CorreoCorporativo), IndicesUnicos.UsuariosCorreoCorporativo },
+        { typeof(FacturaVenta), nameof(FacturaVenta.RutEmisor), IndicesUnicos.FacturasVentaComprobanteActivo },
     };
 
     [Theory]
     [MemberData(nameof(IndicesQueUsanLosRepositorios))]
-    public void NombreDelIndice_CoincideConElQueGeneraEfCore(Type entidad, string propiedad, string nombreEsperado)
+    public void NombreDelIndice_CoincideConElQueGeneraEfCore(
+        Type entidad, string propiedad, string nombreEsperado)
     {
         using var contexto = new EopDbContext(new DbContextOptionsBuilder<EopDbContext>()
             .UseSqlServer("Server=.;Database=SinConexion")

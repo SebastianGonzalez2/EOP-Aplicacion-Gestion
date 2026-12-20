@@ -8,6 +8,9 @@ using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.ServiciosDominio.Proyectos;
+using EOP.Gestion.Core.Entidades.Facturacion;
+using EOP.Gestion.Core.ServiciosDominio.Facturacion;
+
 
 namespace EOP.Gestion.Infrastructure.Persistencia;
 
@@ -52,6 +55,8 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
 
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
 
+    public DbSet<FacturaVenta> FacturasVenta => Set<FacturaVenta>();
+
     // Los tipos fijos con los que se clasifican los documentos de un proyecto (RF-59).
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
 
@@ -66,6 +71,8 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     // Es otra distinta porque los dos correlativos son independientes (RF-48).
     public const string NombreSecuenciaProyectos = "SecuenciaProyectos";
 
+    // Correlativo global e independiente de las facturas de venta.
+    public const string NombreSecuenciaFacturasVenta = "SecuenciaFacturasVenta";
 
     // Se ejecuta cuando Entity Framework construye el modelo
     // de datos de la aplicación.
@@ -99,6 +106,13 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
                 .IncrementsBy(1)
                 .HasMin(GeneradorCodigoProyecto.CorrelativoMinimo)
                 .HasMax(GeneradorCodigoProyecto.CorrelativoMaximo);
+
+            // Las facturas de venta tienen su propio correlativo global.
+            // Pueden superar las cuatro cifras.
+            modelBuilder.HasSequence<int>(NombreSecuenciaFacturasVenta)
+                .StartsAt(GeneradorCodigoFacturaVenta.CorrelativoMinimo)
+                .IncrementsBy(1)
+                .HasMin(GeneradorCodigoFacturaVenta.CorrelativoMinimo);
         }
 
         /*

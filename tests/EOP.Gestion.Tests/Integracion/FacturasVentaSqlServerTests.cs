@@ -1,0 +1,336 @@
+﻿using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Facturacion;
+using EOP.Gestion.Core.Entidades.Presupuestos;
+using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion;
+using EOP.Gestion.Tests.Compartido;
+using Microsoft.EntityFrameworkCore;
+
+namespace EOP.Gestion.Tests.Integracion;
+
+public class FacturasVentaSqlServerTests : IAsyncLifetime
+{
+    private readonly string _cadenaConexion =
+        ServidorSqlDePrueba.CrearCadenaParaBaseNueva();
+
+    private int _clienteId;
+    private int _proyectoId;
+
+    public async Task InitializeAsync()
+    {
+        if (!ServidorSqlDePrueba.EstaDisponible)
+        {
+            return;
+        }
+
+        using EopDbContext contexto = CrearContexto();
+
+        await contexto.Database.MigrateAsync();
+
+        var cliente = new Cliente
+        {
+            Nombre = "Cliente de prueba",
+            Rut = "215521750017",
+            CorreoContacto = "cliente@ejemplo.com",
+            NumeroWhatsApp = "+59899123456"
+        };
+
+        var responsable = new Usuario
+        {
+            NombreCompleto = "Usuario de prueba",
+            CorreoCorporativo = "prueba@eop.com.uy",
+            Rol = RolUsuario.Supervisor,
+            Activo = true
+        };
+
+        var tipoProyecto = new TipoProyecto
+        {
+            Nombre = "Tipo de prueba"
+        };
+
+        contexto.AddRange(cliente, responsable, tipoProyecto);
+        await contexto.SaveChangesAsync();
+
+        var proyecto = new Proyecto
+        {
+            Codigo = "PRO-20261220-OBRA-0001",
+            NumeroCorrelativo = 1,
+            Nombre = "Obra de prueba",
+            ClienteId = cliente.Id,
+            ResponsableId = responsable.Id,
+            TipoProyectoId = tipoProyecto.Id,
+            FechaInicio = new DateOnly(2026, 12, 20),
+            FechaEstimadaFinalizacion = new DateOnly(2027, 2, 20),
+            FechaCreacion = new DateTime(2026, 12, 20, 15, 0, 0)
+        };
+
+        contexto.Proyectos.Add(proyecto);
+        await contexto.SaveChangesAsync();
+
+        _clienteId = cliente.Id;
+        _proyectoId = proyecto.Id;
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (!ServidorSqlDePrueba.EstaDisponible)
+        {
+            return;
+        }
+
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Database.EnsureDeletedAsync();
+    }
+
+    private EopDbContext CrearContexto()
+    {
+        return new EopDbContext(
+            new DbContextOptionsBuilder<EopDbContext>()
+                .UseSqlServer(_cadenaConexion)
+                .Options);
+    }
+
+    private FacturaVenta CrearFactura(
+        int correlativo = 1,
+        TipoComprobante tipo = TipoComprobante.EFactura,
+        decimal importe = 1500,
+        Moneda moneda = Moneda.UYU,
+        string numeroReal = "1234",
+        string referenciaPdf = "facturas/prueba.pdf",
+        int? proyectoId = null,
+        decimal? cotizacion = null,
+        DateOnly? fechaCotizacion = null)
+    {
+        return new FacturaVenta(
+            correlativo,
+            proyectoId ?? _proyectoId,
+            _clienteId,
+            tipo,
+            new DateOnly(2026, 12, 20),
+            "A",
+            numeroReal,
+            importe,
+            moneda,
+            "215521750025",
+            "215521750017",
+            cotizacion,
+            fechaCotizacion,
+            referenciaPdf,
+            "factura.pdf");
+    }
+
+    private async Task GuardarAsync(FacturaVenta factura)
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        contexto.FacturasVenta.Add(factura);
+        await contexto.SaveChangesAsync();
+    }
+
+    private async Task ComprobarRechazoAsync(
+        FacturaVenta factura,
+        string restriccionEsperada)
+    {
+        DbUpdateException excepcion =
+            await Assert.ThrowsAsync<DbUpdateException>(
+                () => GuardarAsync(factura));
+
+        Assert.Contains(
+            restriccionEsperada,
+            excepcion.GetBaseException().Message);
+    }
+
+    [FactConSqlServer]
+    public async Task FacturaValida_ConservaSusDatos()
+    {
+        FacturaVenta factura = CrearFactura();
+
+        await GuardarAsync(factura);
+
+        using EopDbContext contexto = CrearContexto();
+
+        FacturaVenta guardada =
+            await contexto.FacturasVenta.SingleAsync();
+
+        Assert.Equal("FV-0001", guardada.Codigo);
+        Assert.Equal(1, guardada.NumeroCorrelativo);
+        Assert.Equal(_proyectoId, guardada.ProyectoId);
+        Assert.Equal(_clienteId, guardada.ClienteId);
+        Assert.Equal("215521750017", guardada.RutReceptor);
+        Assert.Equal(1500m, guardada.Importe);
+        Assert.Equal(Moneda.UYU, guardada.Moneda);
+        Assert.Equal("facturas/prueba.pdf", guardada.ReferenciaPdf);
+        Assert.False(guardada.Eliminada);
+    }
+
+    [TheoryConSqlServer]
+    [InlineData(TipoComprobante.EFactura)]
+    [InlineData(TipoComprobante.ETicket)]
+    [InlineData(TipoComprobante.NotaCreditoEFactura)]
+    [InlineData(TipoComprobante.NotaCreditoETicket)]
+    [InlineData(TipoComprobante.NotaDebitoEFactura)]
+    [InlineData(TipoComprobante.NotaDebitoETicket)]
+    public async Task LosSeisTiposDeComprobante_SePuedenGuardar(
+        TipoComprobante tipo)
+    {
+        await GuardarAsync(CrearFactura(tipo: tipo));
+
+        using EopDbContext contexto = CrearContexto();
+
+        FacturaVenta factura =
+            await contexto.FacturasVenta.SingleAsync();
+
+        Assert.Equal(tipo, factura.TipoComprobante);
+    }
+
+    [FactConSqlServer]
+    public async Task TipoInvalido_LoRechazaLaBase()
+    {
+        FacturaVenta factura =
+            CrearFactura(tipo: (TipoComprobante)999);
+
+        await ComprobarRechazoAsync(
+            factura,
+            "CK_FacturasVenta_TipoComprobanteValido");
+    }
+
+    [TheoryConSqlServer]
+    [InlineData(0)]
+    [InlineData(-100)]
+    public async Task ImporteNoPositivo_LoRechazaLaBase(int importe)
+    {
+        await ComprobarRechazoAsync(
+            CrearFactura(importe: importe),
+            "CK_FacturasVenta_ImportePositivo");
+    }
+
+    [FactConSqlServer]
+    public async Task ComprobanteActivoDuplicado_LoRechazaLaBase()
+    {
+        await GuardarAsync(CrearFactura());
+
+        await ComprobarRechazoAsync(
+            CrearFactura(correlativo: 2),
+            "IX_FacturasVenta_ComprobanteActivo");
+    }
+
+    [FactConSqlServer]
+    public async Task ComprobanteEliminado_PermiteUnNuevoRegistro()
+    {
+        await GuardarAsync(CrearFactura());
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            FacturaVenta factura =
+                await contexto.FacturasVenta.SingleAsync();
+
+            // Simulamos la marca de eliminación lógica
+            // para probar el índice filtrado.
+            contexto.Entry(factura)
+                .Property(f => f.Eliminada)
+                .CurrentValue = true;
+
+            await contexto.SaveChangesAsync();
+        }
+
+        await GuardarAsync(CrearFactura(correlativo: 2));
+
+        using EopDbContext contextoLectura = CrearContexto();
+
+        Assert.Equal(
+            2,
+            await contextoLectura.FacturasVenta.CountAsync());
+
+        Assert.Equal(
+            1,
+            await contextoLectura.FacturasVenta.CountAsync(
+                f => !f.Eliminada));
+    }
+
+    [FactConSqlServer]
+    public async Task FacturaSinPdf_LoRechazaLaBase()
+    {
+        await ComprobarRechazoAsync(
+            CrearFactura(referenciaPdf: ""),
+            "CK_FacturasVenta_PdfObligatorio");
+    }
+
+    [FactConSqlServer]
+    public async Task ProyectoInexistente_LoRechazaLaClaveForanea()
+    {
+        await ComprobarRechazoAsync(
+            CrearFactura(proyectoId: 999999),
+            "FK_FacturasVenta_Proyectos_ProyectoId");
+    }
+
+    [FactConSqlServer]
+    public async Task FacturaEnUsdSinCotizacion_LoRechazaLaBase()
+    {
+        await ComprobarRechazoAsync(
+            CrearFactura(moneda: Moneda.USD),
+            "CK_FacturasVenta_CotizacionCompleta");
+    }
+
+    [FactConSqlServer]
+    public async Task FacturaEnUsd_ConservaCotizacionHistorica()
+    {
+        var fecha = new DateOnly(2026, 12, 18);
+
+        await GuardarAsync(CrearFactura(
+            moneda: Moneda.USD,
+            cotizacion: 40.123456m,
+            fechaCotizacion: fecha));
+
+        using EopDbContext contexto = CrearContexto();
+
+        FacturaVenta guardada =
+            await contexto.FacturasVenta.SingleAsync();
+
+        Assert.Equal(40.123456m, guardada.CotizacionAplicada);
+        Assert.Equal(fecha, guardada.FechaCotizacionAplicada);
+        Assert.Equal(Moneda.USD, guardada.Moneda);
+    }
+
+    [FactConSqlServer]
+    public async Task Secuencia_EntregaCorrelativosConsecutivos()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        int primero =
+            await repositorio.ObtenerSiguienteCorrelativoAsync();
+
+        int segundo =
+            await repositorio.ObtenerSiguienteCorrelativoAsync();
+
+        Assert.Equal(1, primero);
+        Assert.Equal(2, segundo);
+    }
+
+    [FactConSqlServer]
+    public async Task Secuencia_PermiteSuperarEl9999()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        await contexto.Database.ExecuteSqlRawAsync(
+            "ALTER SEQUENCE [SecuenciaFacturasVenta] RESTART WITH 9999");
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        int primero =
+            await repositorio.ObtenerSiguienteCorrelativoAsync();
+
+        int segundo =
+            await repositorio.ObtenerSiguienteCorrelativoAsync();
+
+        Assert.Equal(9999, primero);
+        Assert.Equal(10000, segundo);
+
+        Assert.Equal("FV-9999", CrearFactura(primero).Codigo);
+        Assert.Equal("FV-10000", CrearFactura(segundo).Codigo);
+    }
+}
