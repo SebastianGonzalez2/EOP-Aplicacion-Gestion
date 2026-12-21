@@ -5,7 +5,7 @@
 @* Listado de los documentos activos del proyecto (US-034, RF-60), con la búsqueda por nombre y los
    filtros por tipo y fecha de subida de la sección 12 de docs/diseno-visual/diseno-visual.md. Va dentro
    de la pestaña, que ya es un panel, así que no se anidan paneles: se separa con un borde interno.
-   La vista previa de cada documento llega con S5-T09. *@
+   Cada documento se puede descargar (S5-T08) y, si es PDF, JPG, JPEG o PNG, también ver (S5-T09). *@
 
 @{
     bool hayCriterios = Model.Filtros.HayCriterios || !Model.CriteriosValidos;
@@ -130,11 +130,25 @@
                             @* Los tres roles descargan (RF-73) y el servidor lo vuelve a controlar en cada pedido.
                                No lleva el atributo «download»: si algo falla, el servidor responde con la ficha y
                                su mensaje de error, y con ese atributo el navegador guardaría esa página como archivo. *@
+                            @* «Ver» solo aparece en los formatos con vista previa (PDF, JPG, JPEG y PNG); los demás
+                               solo se descargan. Igual que la descarga, se abre en otra pestaña y el servidor controla
+                               el permiso y el formato en cada pedido: esconder el botón no es el control de acceso. *@
                             <td class="col-acciones">
-                                <a asp-controller="Proyectos" asp-action="DescargarDocumento"
-                                   asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
-                                   class="btn btn-outline-secondary btn-sm px-2" title="Descargar"
-                                   aria-label="Descargar @documento.NombreArchivo"><i class="bi bi-download" aria-hidden="true"></i></a>
+                                <div class="d-inline-flex gap-1">
+                                    @if (documento.SePuedePrevisualizar)
+                                    {
+                                        <a asp-controller="Proyectos" asp-action="VerDocumento"
+                                           asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
+                                           target="_blank" rel="noopener"
+                                           class="btn btn-outline-secondary btn-sm px-2" title="Ver"
+                                           aria-label="Ver @documento.NombreArchivo (se abre en otra pestaña)"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                                    }
+
+                                    <a asp-controller="Proyectos" asp-action="DescargarDocumento"
+                                       asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
+                                       class="btn btn-outline-secondary btn-sm px-2" title="Descargar"
+                                       aria-label="Descargar @documento.NombreArchivo"><i class="bi bi-download" aria-hidden="true"></i></a>
+                                </div>
                             </td>
                         </tr>
                     }

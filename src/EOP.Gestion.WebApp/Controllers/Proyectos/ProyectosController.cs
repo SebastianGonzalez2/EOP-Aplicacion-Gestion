@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Identity.Web;
+using Microsoft.Net.Http.Headers;
 
 namespace EOP.Gestion.WebApp.Controllers
 {
@@ -28,6 +29,11 @@ namespace EOP.Gestion.WebApp.Controllers
         private const string MensajeErrorAlGuardar = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
 
         private const string MensajeErrorAlDescargar = "No se pudo descargar el documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeErrorAlVer = "No se pudo abrir la vista previa del documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeFormatoSinVistaPrevia =
+            "Este formato no tiene vista previa. Solo se pueden ver PDF, JPG, JPEG y PNG; los demás se descargan.";
 
         private readonly ConsultarProyectos _consultarProyectos;
         private readonly ConsultarClientes _consultarClientes;
@@ -498,14 +504,47 @@ namespace EOP.Gestion.WebApp.Controllers
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> DescargarDocumento([FromRoute] int id, [FromQuery] int documentoId)
+        public Task<IActionResult> DescargarDocumento([FromRoute] int id, [FromQuery] int documentoId)
+        {
+            return EntregarDocumentoAsync(id, documentoId, paraVistaPrevia: false);
+        }
+
+        // GET: /Proyectos/VerDocumento/5?documentoId=12
+        // Vista previa del documento 12 del proyecto 5 (US-034, RF-60): el PDF o la imagen se muestran en el
+        // navegador sin descargarlos antes. Pasa por el mismo camino que la descarga, así que tiene los mismos
+        // permisos (RF-73), no da ninguna dirección de Azure (RNF-5) y no deja copia en la caché.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public Task<IActionResult> VerDocumento([FromRoute] int id, [FromQuery] int documentoId)
+        {
+            return EntregarDocumentoAsync(id, documentoId, paraVistaPrevia: true);
+        }
+
+        // Lo que tienen en común la descarga y la vista previa: pedir el archivo al caso de uso y contestar
+        // según lo que haya pasado. Lo único que cambia es cómo se le entrega el archivo al navegador.
+        private async Task<IActionResult> EntregarDocumentoAsync(int id, int documentoId, bool paraVistaPrevia)
         {
             ResultadoDescargarDocumento resultado;
+            string mensajeDeError = MensajeErrorAlDescargar;
+
+            if (paraVistaPrevia)
+            {
+                mensajeDeError = MensajeErrorAlVer;
+            }
 
             try
             {
-                resultado = await _descargarDocumentoProyecto.EjecutarAsync(
-                    id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+                if (paraVistaPrevia)
+                {
+                    resultado = await _descargarDocumentoProyecto.EjecutarVistaPreviaAsync(
+                        id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+                }
+                else
+                {
+                    resultado = await _descargarDocumentoProyecto.EjecutarAsync(
+                        id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+                }
             }
             catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
             {
@@ -515,13 +554,14 @@ namespace EOP.Gestion.WebApp.Controllers
             {
                 // RNF-12: igual que en la carga, registramos solo el tipo de error.
                 _logger.LogError(
-                    "No se pudo descargar el documento {DocumentoId} del proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    "No se pudo entregar el documento {DocumentoId} del proyecto {ProyectoId}. Vista previa: {VistaPrevia}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
                     documentoId,
                     id,
+                    paraVistaPrevia,
                     excepcion.GetType().Name,
                     HttpContext.TraceIdentifier);
 
-                return VolverADocumentosConError(id, MensajeErrorAlDescargar);
+                return VolverADocumentosConError(id, mensajeDeError);
             }
 
             switch (resultado.Estado)
@@ -532,9 +572,29 @@ namespace EOP.Gestion.WebApp.Controllers
                 case EstadoDescargarDocumento.DocumentoNoEncontrado:
                     return NotFound();
 
+                case EstadoDescargarDocumento.FormatoSinVistaPrevia:
+                    // Alguien pidió ver un formato que solo se descarga (por ejemplo, escribiendo la dirección
+                    // a mano). No es una falla: lo devolvemos a la pestaña y le avisamos.
+                    TempData["MensajeAdvertencia"] = MensajeFormatoSinVistaPrevia;
+
+                    return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
+
                 case EstadoDescargarDocumento.Disponible:
                     // Que el navegador respete el tipo que le decimos y no intente adivinarlo.
                     Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    if (paraVistaPrevia)
+                    {
+                        // «inline» le pide al navegador que lo muestre en la pestaña en lugar de guardarlo. El
+                        // tipo viene de la extensión del documento, no del archivo guardado. El nombre va
+                        // en el encabezado para que la pestaña lo muestre y, si el usuario lo guarda desde
+                        // el visor, se llame igual que el original.
+                        ContentDispositionHeaderValue disposicion = new ContentDispositionHeaderValue("inline");
+                        disposicion.SetHttpFileName(resultado.NombreArchivo);
+                        Response.Headers.ContentDisposition = disposicion.ToString();
+
+                        return File(resultado.Archivo!.Contenido, resultado.TipoContenidoVistaPrevia!);
+                    }
 
                     // Al pasarle el nombre, el archivo se descarga en lugar de abrirse en la pestaña.
                     // MVC lo va mandando de a partes y lo cierra al terminar.
@@ -543,14 +603,15 @@ namespace EOP.Gestion.WebApp.Controllers
                 default:
                     // El archivo no está o falló el almacenamiento (RNF-13): la ficha sigue funcionando.
                     _logger.LogError(
-                        "No se pudo descargar el documento {DocumentoId} del proyecto {ProyectoId}. Estado: {Estado}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                        "No se pudo entregar el documento {DocumentoId} del proyecto {ProyectoId}. Vista previa: {VistaPrevia}. Estado: {Estado}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
                         documentoId,
                         id,
+                        paraVistaPrevia,
                         resultado.Estado,
                         resultado.TipoDeFalla,
                         HttpContext.TraceIdentifier);
 
-                    return VolverADocumentosConError(id, MensajeErrorAlDescargar);
+                    return VolverADocumentosConError(id, mensajeDeError);
             }
         }
 

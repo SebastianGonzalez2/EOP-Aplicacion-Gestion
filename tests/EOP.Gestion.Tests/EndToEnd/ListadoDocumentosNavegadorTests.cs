@@ -131,6 +131,62 @@ public sealed class ListadoDocumentosNavegadorTests : IAsyncLifetime
         Assert.Equal(pedidosAntes, App.Azure.Pedidos.Count);
     }
 
+    // S5-T09: «Ver» aparece solo en los formatos con vista previa, abre el archivo en otra pestaña sin descargarlo
+    // y deja la ficha como estaba. Sin sesión no hay archivo.
+    [FactEnNavegador]
+    public async Task Operador_VeUnPdfEnOtraPestania_YLosDemasFormatosSoloSeDescargan()
+    {
+        await PrepararDatosAsync();
+        byte[] contenido = [0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34];
+        App.Azure.Responder = _ => AzureBlobSimulado.RespuestaConArchivo(contenido, "application/pdf");
+
+        string direccionDeVer = string.Empty;
+
+        foreach (int ancho in new[] { 1366, 375 })
+        {
+            var (_, objectId) = await App.CrearUsuarioAsync(RolUsuario.Operador);
+            IPage pagina = await App.IniciarSesionAsync(await App.AbrirNavegadorAsync(objectId, ancho, 900));
+            await pagina.GotoAsync($"/Proyectos/Detalle/{_proyectoId}?seccion=Documentos");
+
+            // Los tres documentos se descargan; solo el PDF se puede ver.
+            await Expect(pagina.GetByRole(AriaRole.Link, new() { NameRegex = new("^Descargar ") })).ToHaveCountAsync(3);
+            ILocator ver = pagina.GetByRole(AriaRole.Link, new() { NameRegex = new("^Ver ") });
+            await Expect(ver).ToHaveCountAsync(1);
+            await Expect(ver).ToHaveAttributeAsync("target", "_blank");
+            await ComprobarSinDesplazamientoAsync(pagina, "con-ver");
+
+            // «Ver» abre una pestaña nueva con la vista previa y la ficha queda donde estaba.
+            IPage vistaPrevia = await pagina.Context.RunAndWaitForPageAsync(async () => await ver.ClickAsync());
+            Assert.Contains("/Proyectos/VerDocumento/", vistaPrevia.Url);
+            await vistaPrevia.CloseAsync();
+
+            // Lo que recibe esa pestaña, con la misma sesión: el archivo, para verse y no para guardarse.
+            IAPIResponse respuesta = await pagina.Context.APIRequest.GetAsync(App.UrlBase + await ver.GetAttributeAsync("href"));
+            Assert.Equal(200, respuesta.Status);
+            Assert.StartsWith("inline", respuesta.Headers["content-disposition"]);
+            Assert.Equal("application/pdf", respuesta.Headers["content-type"]);
+            Assert.Equal(contenido, await respuesta.BodyAsync());
+
+            // La ficha original sigue en la pestaña Documentos.
+            await Expect(pagina.Locator(".pestana.activa")).ToHaveTextAsync("Documentos");
+
+            direccionDeVer = App.UrlBase + await ver.GetAttributeAsync("href");
+        }
+
+        // La misma dirección, copiada y abierta sin sesión, manda a iniciar sesión y no lee el archivo.
+        int pedidosAntes = App.Azure.Pedidos.Count;
+        using var sinSesion = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+        });
+        HttpResponseMessage rechazada = await sinSesion.GetAsync(direccionDeVer);
+
+        Assert.Equal(HttpStatusCode.Redirect, rechazada.StatusCode);
+        Assert.Contains("/entra-simulado/authorize", rechazada.Headers.Location!.OriginalString);
+        Assert.Equal(pedidosAntes, App.Azure.Pedidos.Count);
+    }
+
     private async Task PrepararDatosAsync()
     {
         using EopDbContext contexto = CrearContexto();
