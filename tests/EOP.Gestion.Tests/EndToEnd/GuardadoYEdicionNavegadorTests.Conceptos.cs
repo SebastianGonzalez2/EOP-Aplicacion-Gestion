@@ -99,6 +99,7 @@ public partial class GuardadoYEdicionNavegadorTests
         await Expect(modal.Locator(".resumen-errores")).ToContainTextAsync("Ingresá un importe válido");
         await Expect(pagina.Locator("#Edicion_Importe")).ToHaveValueAsync("no es un número");
         await Expect(pagina.Locator("#modalAgregarConcepto")).ToBeHiddenAsync();
+        await EsperarQueElModalTermineDeAbrirseAsync(pagina, "#modalEditarConcepto");
 
         // Cerrar con datos escritos pregunta primero.
         await modal.Locator("[data-pie-modal=formulario] [data-bs-dismiss]").ClickAsync();
@@ -271,6 +272,22 @@ public partial class GuardadoYEdicionNavegadorTests
 
         // El primer campo recibe el foco cuando el modal terminó de abrirse.
         await Expect(pagina.Locator("#modalEditarConcepto [data-seccion-tipo]:not(.d-none) input").First).ToBeFocusedAsync();
+    }
+
+    // Cuando el servidor devuelve la página con el modal abierto (por ejemplo, tras un error), el
+    // modal se abre con animación. Mientras dura, Bootstrap ignora cualquier intento de cerrarlo:
+    // un clic en «Cancelar» justo ahí no dispara el aviso de cambios escritos. En una máquina
+    // lenta (la integración continua) pasaba. Por eso se espera a que termine de abrirse.
+    private static async Task EsperarQueElModalTermineDeAbrirseAsync(IPage pagina, string selectorModal)
+    {
+        await pagina.WaitForFunctionAsync(
+            @"selector => {
+                const modal = document.querySelector(selector);
+                return modal !== null
+                    && modal.classList.contains('show')
+                    && modal.getAnimations({ subtree: true }).length === 0;
+            }",
+            selectorModal);
     }
 
     private static async Task AplicarEdicionAsync(IPage pagina)
