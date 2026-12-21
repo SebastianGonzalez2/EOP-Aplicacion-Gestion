@@ -6,10 +6,13 @@ using EOP.Gestion.Core.Entidades.Documentos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Core.Interfaces.Almacenamiento;
 using EOP.Gestion.Core.Interfaces.Documentos;
+using EOP.Gestion.Core.ServiciosDominio.Documentos;
 
 namespace EOP.Gestion.Core.CasosDeUso.Documentos
 {
-    // US-034 (RF-60): trae el archivo de un documento del proyecto para descargarlo.
+    // US-034 (RF-60): trae el archivo de un documento del proyecto, ya sea para descargarlo o para verlo en
+    // el navegador (vista previa). Los dos caminos pasan por el mismo permiso y la misma lectura del
+    // almacenamiento privado: lo único que cambia es que la vista previa solo acepta PDF, JPG/JPEG y PNG.
     public class DescargarDocumentoProyecto
     {
         private readonly VerificarUsuarioHabilitado _verificarUsuarioHabilitado;
@@ -28,11 +31,32 @@ namespace EOP.Gestion.Core.CasosDeUso.Documentos
             _obtenerAlmacenamiento = obtenerAlmacenamiento;
         }
 
-        public async Task<ResultadoDescargarDocumento> EjecutarAsync(
+        // Descarga: sirve para cualquier formato admitido.
+        public Task<ResultadoDescargarDocumento> EjecutarAsync(
             int proyectoId,
             int documentoId,
             string? entraObjectId,
             CancellationToken cancellationToken = default)
+        {
+            return ObtenerArchivoAsync(proyectoId, documentoId, entraObjectId, paraVistaPrevia: false, cancellationToken);
+        }
+
+        // Vista previa (S5-T09): solo para los formatos que el navegador puede mostrar.
+        public Task<ResultadoDescargarDocumento> EjecutarVistaPreviaAsync(
+            int proyectoId,
+            int documentoId,
+            string? entraObjectId,
+            CancellationToken cancellationToken = default)
+        {
+            return ObtenerArchivoAsync(proyectoId, documentoId, entraObjectId, paraVistaPrevia: true, cancellationToken);
+        }
+
+        private async Task<ResultadoDescargarDocumento> ObtenerArchivoAsync(
+            int proyectoId,
+            int documentoId,
+            string? entraObjectId,
+            bool paraVistaPrevia,
+            CancellationToken cancellationToken)
         {
             // 1. RNF-4: primero el permiso. RF-73 deja descargar a los tres roles en cualquier proyecto que
             // puedan consultar, así que alcanza con ser un usuario activo de EOP. No pedimos participar en
@@ -55,7 +79,15 @@ namespace EOP.Gestion.Core.CasosDeUso.Documentos
                 return new ResultadoDescargarDocumento { Estado = EstadoDescargarDocumento.DocumentoNoEncontrado };
             }
 
-            // 3. Recién ahora pedimos el archivo.
+            // 3. Para la vista previa, el formato tiene que ser uno que se pueda mostrar. Lo comprobamos acá, con
+            // el nombre que tenemos en la base, y no solo en la pantalla: alguien podría pedir la dirección a mano.
+            // Si no se puede ver, ni siquiera tocamos el almacenamiento.
+            if (paraVistaPrevia && !VistaPreviaDocumento.SePuedePrevisualizar(documento.NombreArchivo))
+            {
+                return new ResultadoDescargarDocumento { Estado = EstadoDescargarDocumento.FormatoSinVistaPrevia };
+            }
+
+            // 4. Recién ahora pedimos el archivo.
             ArchivoDescargado? archivo;
 
             try
@@ -78,12 +110,19 @@ namespace EOP.Gestion.Core.CasosDeUso.Documentos
                 return new ResultadoDescargarDocumento { Estado = EstadoDescargarDocumento.ArchivoNoEncontrado };
             }
 
-            return new ResultadoDescargarDocumento
+            ResultadoDescargarDocumento resultado = new ResultadoDescargarDocumento
             {
                 Estado = EstadoDescargarDocumento.Disponible,
                 Archivo = archivo,
                 NombreArchivo = documento.NombreArchivo
             };
+
+            if (paraVistaPrevia)
+            {
+                resultado.TipoContenidoVistaPrevia = VistaPreviaDocumento.ObtenerTipoContenido(documento.NombreArchivo);
+            }
+
+            return resultado;
         }
     }
 }

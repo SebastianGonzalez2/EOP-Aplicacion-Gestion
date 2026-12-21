@@ -13,10 +13,14 @@ namespace EOP.Gestion.Core.DTOs.Documentos
 
         // Los datos del documento están en la base, pero su archivo no está en el almacenamiento.
         ArchivoNoEncontrado,
-        AlmacenamientoNoDisponible
+        AlmacenamientoNoDisponible,
+
+        // Solo en la vista previa: el documento existe, pero su formato no es PDF, JPG/JPEG ni PNG.
+        // Se puede descargar, pero no ver (RF-60).
+        FormatoSinVistaPrevia
     }
 
-    // Lo que pasó al pedir la descarga de un documento (US-034).
+    // Lo que pasó al pedir la descarga o la vista previa de un documento (US-034).
     // La referencia al archivo no está acá: es un dato interno que no sale del caso de uso (RNF-5).
     public class ResultadoDescargarDocumento
     {
@@ -27,6 +31,10 @@ namespace EOP.Gestion.Core.DTOs.Documentos
 
         // Solo con Disponible: el nombre que tenía el archivo cuando se subió.
         public string? NombreArchivo { get; set; }
+
+        // Solo con Disponible y en la vista previa: el tipo con el que se muestra el archivo, decidido
+        // por su extensión. En la descarga queda en null y se usa el del archivo guardado.
+        public string? TipoContenidoVistaPrevia { get; set; }
 
         // Para los logs cuando falla el almacenamiento. No se le muestra al usuario.
         public string? TipoDeFalla { get; set; }

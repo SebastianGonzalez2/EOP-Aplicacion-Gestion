@@ -1,3 +1,5 @@
+using EOP.Gestion.Core.ServiciosDominio.Documentos;
+
 namespace EOP.Gestion.Core.DTOs.Documentos
 {
     // Una fila del listado de documentos de un proyecto (US-034, RF-60).
@@ -17,5 +19,12 @@ namespace EOP.Gestion.Core.DTOs.Documentos
         public string NombreUsuarioQueSubio { get; set; } = string.Empty;
 
         public long TamanioEnBytes { get; set; }
+
+        // La pantalla ofrece «Ver» solo si el formato tiene vista previa (RF-60). Se calcula con el nombre,
+        // así que no hace falta guardarlo. El servidor lo vuelve a controlar al pedir la vista previa.
+        public bool SePuedePrevisualizar
+        {
+            get { return VistaPreviaDocumento.SePuedePrevisualizar(NombreArchivo); }
+        }
     }
 }
