@@ -9,5 +9,9 @@ namespace EOP.Gestion.Core.Interfaces.Documentos
 
         // Guarda los datos del documento. El archivo ya tiene que estar en el almacenamiento.
         Task AgregarAsync(DocumentoProyecto documento, CancellationToken cancellationToken = default);
+
+        // Trae el documento solo si pertenece a ese proyecto. Si no existe o es de otro, devuelve null.
+        Task<DocumentoProyecto?> ObtenerDelProyectoAsync(
+            int proyectoId, int documentoId, CancellationToken cancellationToken = default);
     }
 }

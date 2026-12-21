@@ -207,6 +207,9 @@ builder.Services.AddScoped<AutorizarCargaDocumento>();
 // Guarda los documentos de un proyecto en el almacenamiento privado (US-033).
 builder.Services.AddScoped<GuardarDocumentoProyecto>();
 
+// Trae del almacenamiento privado el documento que se quiere descargar (US-034).
+builder.Services.AddScoped<DescargarDocumentoProyecto>();
+
 // Los tipos fijos que ofrece el formulario de carga de documentos (US-033).
 builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 

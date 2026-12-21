@@ -23,5 +23,17 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Documentos
             _context.DocumentosProyecto.Add(documento);
             await _context.SaveChangesAsync(cancellationToken);
         }
+
+        public Task<DocumentoProyecto?> ObtenerDelProyectoAsync(
+            int proyectoId, int documentoId, CancellationToken cancellationToken = default)
+        {
+            // Pedimos que coincidan los dos: con el Id del documento solo, alcanzaría con cambiar el
+            // número en la URL para llegar a un documento de otro proyecto.
+            return _context.DocumentosProyecto
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    documento => documento.Id == documentoId && documento.ProyectoId == proyectoId,
+                    cancellationToken);
+        }
     }
 }
