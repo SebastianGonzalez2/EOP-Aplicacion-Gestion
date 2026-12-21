@@ -210,6 +210,9 @@ builder.Services.AddScoped<GuardarDocumentoProyecto>();
 // Los tipos fijos que ofrece el formulario de carga de documentos (US-033).
 builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 
+// Los documentos de un proyecto, con su búsqueda y filtros (US-034).
+builder.Services.AddScoped<ConsultarDocumentosProyecto>();
+
 // ================================
 // AUTENTICACIÓN CON MICROSOFT ENTRA ID
 // ================================

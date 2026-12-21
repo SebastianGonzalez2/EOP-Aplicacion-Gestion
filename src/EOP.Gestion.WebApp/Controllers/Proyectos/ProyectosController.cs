@@ -13,6 +13,7 @@ using EOP.Gestion.WebApp.Filtros;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Identity.Web;
 
@@ -37,6 +38,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarTiposDocumentoParaSeleccion _consultarTiposDocumento;
         private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
         private readonly GuardarDocumentoProyecto _guardarDocumentoProyecto;
+        private readonly ConsultarDocumentosProyecto _consultarDocumentosProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -53,6 +55,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarTiposDocumentoParaSeleccion consultarTiposDocumento,
             AutorizarCargaDocumento autorizarCargaDocumento,
             GuardarDocumentoProyecto guardarDocumentoProyecto,
+            ConsultarDocumentosProyecto consultarDocumentosProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -68,6 +71,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarTiposDocumento = consultarTiposDocumento;
             _autorizarCargaDocumento = autorizarCargaDocumento;
             _guardarDocumentoProyecto = guardarDocumentoProyecto;
+            _consultarDocumentosProyecto = consultarDocumentosProyecto;
             _logger = logger;
         }
 
@@ -368,9 +372,14 @@ namespace EOP.Gestion.WebApp.Controllers
         // GET: /Proyectos/Detalle/5?seccion=Participantes
         // Ficha de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
         // Sin sección, o con una que no existe, se muestra el resumen.
+        // En la sección Documentos, la búsqueda y los filtros (US-034, RF-60) llegan en la URL. RF-73:
+        // los tres roles consultan los documentos; consultar no modifica ningún dato.
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
-        public async Task<IActionResult> Detalle(int id, SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
+        public async Task<IActionResult> Detalle(
+            int id,
+            [FromQuery] FiltrosDocumentosViewModel filtrosDocumentos,
+            SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
         {
             //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
@@ -380,7 +389,7 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
-            return await MostrarFicha(proyecto, seccion, new CargarDocumentoViewModel());
+            return await MostrarFicha(proyecto, seccion, new CargarDocumentoViewModel(), filtrosDocumentos);
         }
 
         // POST: /Proyectos/CargarDocumento/5
@@ -450,7 +459,9 @@ namespace EOP.Gestion.WebApp.Controllers
                         ModelState.AddModelError(nameof(formulario.Archivo), resultado.ErrorArchivo);
                     }
 
-                    return await MostrarFicha(proyecto, SeccionFichaProyecto.Documentos, formulario);
+                    // Al corregir el formulario se muestra el listado completo, sin filtros.
+                    return await MostrarFicha(
+                        proyecto, SeccionFichaProyecto.Documentos, formulario, new FiltrosDocumentosViewModel());
 
                 case EstadoGuardarDocumento.Guardado:
                     TempData["MensajeExito"] = "El documento se cargó correctamente.";
@@ -483,7 +494,10 @@ namespace EOP.Gestion.WebApp.Controllers
 
         // Arma la ficha. La usan el GET y la carga de documentos cuando hay que mostrar errores.
         private async Task<IActionResult> MostrarFicha(
-            ProyectoDetalleDto proyecto, SeccionFichaProyecto seccion, CargarDocumentoViewModel formularioDocumento)
+            ProyectoDetalleDto proyecto,
+            SeccionFichaProyecto seccion,
+            CargarDocumentoViewModel formularioDocumento,
+            FiltrosDocumentosViewModel filtrosDocumentos)
         {
             // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
@@ -508,11 +522,85 @@ namespace EOP.Gestion.WebApp.Controllers
                 }
 
                 ViewData["FormularioDocumento"] = formularioDocumento;
+                ViewData["ListadoDocumentos"] = await ArmarListadoDocumentos(proyecto.Id, filtrosDocumentos, tiposDocumento);
             }
 
             //Return View lo que hace es devolver la vista Detalle.cshtml con el modelo proyecto, que contiene
             //los datos del proyecto a mostrar en la ficha. Va con nombre porque también se llega desde CargarDocumento.
             return View(nameof(Detalle), proyecto);
+        }
+
+        // Arma el listado de la pestaña Documentos: las opciones del filtro de tipo, los criterios
+        // elegidos y, si los criterios son válidos, los documentos del proyecto que los cumplen.
+        private async Task<ListadoDocumentosViewModel> ArmarListadoDocumentos(
+            int proyectoId, FiltrosDocumentosViewModel filtros, List<TipoDocumentoOpcionDto> tiposDocumento)
+        {
+            ListadoDocumentosViewModel listado = new ListadoDocumentosViewModel
+            {
+                ProyectoId = proyectoId,
+                Filtros = filtros
+            };
+
+            // Los tipos son fijos (RF-59 y RF-60): el filtro solo ofrece esos.
+            bool tipoElegidoExiste = false;
+
+            foreach (TipoDocumentoOpcionDto tipo in tiposDocumento)
+            {
+                SelectListItem opcion = new SelectListItem(tipo.Nombre, tipo.Id.ToString());
+                opcion.Selected = tipo.Id == filtros.TipoDocumento;
+                listado.TiposDocumento.Add(opcion);
+
+                if (opcion.Selected)
+                {
+                    tipoElegidoExiste = true;
+                }
+            }
+
+            // RNF-10: alguien puede escribir la URL a mano, así que comprobamos en el servidor cada
+            // criterio. Con uno inválido no consultamos: si lo ignoráramos, se verían documentos
+            // que no responden a lo que se pidió. La vista explica qué pasó.
+            if (HayErrorDeEnlace(nameof(filtros.Nombre))
+                || HayErrorDeEnlace(nameof(filtros.TipoDocumento))
+                || HayErrorDeEnlace(nameof(filtros.FechaSubida)))
+            {
+                listado.CriteriosValidos = false;
+            }
+
+            if (filtros.TipoDocumento.HasValue && !tipoElegidoExiste)
+            {
+                listado.CriteriosValidos = false;
+            }
+
+            // Un día imposible (año 1 o 9999) rompería el cálculo del intervalo en UTC.
+            if (filtros.FechaSubida.HasValue)
+            {
+                DateTime primerDiaAdmitido = new DateTime(2000, 1, 1);
+                DateTime ultimoDiaAdmitido = new DateTime(2100, 12, 31);
+
+                if (filtros.FechaSubida.Value < primerDiaAdmitido || filtros.FechaSubida.Value > ultimoDiaAdmitido)
+                {
+                    listado.CriteriosValidos = false;
+                }
+            }
+
+            if (listado.CriteriosValidos)
+            {
+                listado.Documentos = await _consultarDocumentosProyecto.EjecutarAsync(
+                    proyectoId,
+                    filtros.Nombre,
+                    filtros.TipoDocumento,
+                    filtros.FechaSubida,
+                    HttpContext.RequestAborted);
+            }
+
+            return listado;
+        }
+
+        // Dice si el framework no pudo leer ese criterio de la URL (un texto donde va un número, una
+        // fecha mal escrita) o si no cumple la validación de su ViewModel (un nombre demasiado largo).
+        private bool HayErrorDeEnlace(string campo)
+        {
+            return ModelState.GetFieldValidationState(campo) == ModelValidationState.Invalid;
         }
 
         // POST: /Proyectos/CambiarEstado/5
