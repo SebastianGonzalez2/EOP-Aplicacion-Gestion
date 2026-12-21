@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Azure;
 using Azure.Identity;
+using Azure.Storage;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using EOP.Gestion.Core.Comun;
@@ -17,6 +18,8 @@ public sealed class ServicioAlmacenamientoBlob : IServicioAlmacenamiento
 {
     //esto es un comentario de prueba para ver si se sube a git
     private const string TipoContenidoPorDefecto = "application/octet-stream";
+
+    private const long TamanioDelBloqueEnBytes = 8L * 1024 * 1024;
 
     private const string MensajeAlmacenamientoNoDisponible =
         "No se pudo acceder al almacenamiento de archivos. Intentá de nuevo más tarde.";
@@ -80,7 +83,16 @@ public sealed class ServicioAlmacenamientoBlob : IServicioAlmacenamiento
                 // "If-None-Match: *" significa "guardalo solo si todavía no existe". Con el nombre
                 // aleatorio ya es casi imposible pisar otro archivo, pero así queda garantizado:
                 // los archivos originales no se sobrescriben (las bajas son lógicas).
-                Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }
+                Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
+
+                // Los archivos de más de 8 MB van en bloques. Si no, uno de 100 MB viaja en un solo
+                // pedido y con una conexión lenta se corta por tiempo antes de terminar. El archivo
+                // recién aparece en Azure cuando llegaron todos los bloques, nunca a medias.
+                TransferOptions = new StorageTransferOptions
+                {
+                    InitialTransferSize = TamanioDelBloqueEnBytes,
+                    MaximumTransferSize = TamanioDelBloqueEnBytes
+                }
             };
 
             await blob.UploadAsync(archivo.Contenido, opcionesDeSubida, cancellationToken);

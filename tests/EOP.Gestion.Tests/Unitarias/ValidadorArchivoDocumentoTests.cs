@@ -45,6 +45,12 @@ public class ValidadorArchivoDocumentoTests
         Assert.Equal(ValidadorArchivoDocumento.MensajeFormatoNoAdmitido, ValidadorArchivoDocumento.ObtenerError(nombre, 1));
 
     [Theory]
+    [InlineData(255, null)]
+    [InlineData(256, ValidadorArchivoDocumento.MensajeNombreDemasiadoLargo)]
+    public void ObtenerError_SegunElLargoDelNombre(int largo, string? esperado) =>
+        Assert.Equal(esperado, ValidadorArchivoDocumento.ObtenerError(".pdf".PadLeft(largo, 'a'), 1));
+
+    [Theory]
     [InlineData(0, ValidadorArchivoDocumento.MensajeArchivoVacio)]
     [InlineData(1, null)]
     [InlineData(Maximo - 1, null)]

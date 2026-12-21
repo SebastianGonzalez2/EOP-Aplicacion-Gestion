@@ -1,8 +1,9 @@
+using EOP.Gestion.Core.CasosDeUso.Documentos;
 using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.DTOs.Clientes;
+using EOP.Gestion.Core.DTOs.Documentos;
 using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Proyectos;
-using EOP.Gestion.Core.ServiciosDominio.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
@@ -35,6 +36,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
         private readonly ConsultarTiposDocumentoParaSeleccion _consultarTiposDocumento;
         private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
+        private readonly GuardarDocumentoProyecto _guardarDocumentoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -50,6 +52,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
             ConsultarTiposDocumentoParaSeleccion consultarTiposDocumento,
             AutorizarCargaDocumento autorizarCargaDocumento,
+            GuardarDocumentoProyecto guardarDocumentoProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -64,6 +67,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
             _consultarTiposDocumento = consultarTiposDocumento;
             _autorizarCargaDocumento = autorizarCargaDocumento;
+            _guardarDocumentoProyecto = guardarDocumentoProyecto;
             _logger = logger;
         }
 
@@ -380,8 +384,7 @@ namespace EOP.Gestion.WebApp.Controllers
         }
 
         // POST: /Proyectos/CargarDocumento/5
-        // Recibe el archivo y el tipo elegidos en la pestaña Documentos (US-033, RF-59). Por ahora NO
-        // guarda el documento: el almacenamiento todavía no está implementado y lo avisamos en la pantalla.
+        // Recibe el archivo y el tipo elegidos en la pestaña Documentos y los guarda (US-033, RF-59).
         // El atributo deja pasar a los tres roles porque el Operador también puede, pero solo en sus
         // proyectos: eso lo controla el caso de uso.
         [HttpPost]
@@ -400,62 +403,82 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
-            // RNF-4: se controla acá aunque la pantalla no le muestre el formulario.
-            bool puedeCargar = await _autorizarCargaDocumento.PuedeCargarAsync(
-                id, User.GetObjectId(), HttpContext.RequestAborted);
+            ResultadoGuardarDocumento resultado;
 
-            if (!puedeCargar)
+            try
             {
-                return Forbid();
+                // Si no eligió ningún archivo queda en null, y el caso de uso avisa que falta.
+                using Stream? contenido = formulario.Archivo?.OpenReadStream();
+
+                resultado = await _guardarDocumentoProyecto.EjecutarAsync(
+                    id,
+                    User.GetObjectId(),
+                    formulario.TipoDocumentoId,
+                    formulario.Archivo?.FileName,
+                    contenido,
+                    HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en el alta, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo guardar un documento del proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                return VolverADocumentosConError(id);
             }
 
-            if (formulario.Archivo != null)
+            switch (resultado.Estado)
             {
-                string? errorDelArchivo = ValidadorArchivoDocumento.ObtenerError(
-                    formulario.Archivo.FileName, formulario.Archivo.Length);
+                case EstadoGuardarDocumento.SinAutorizacion:
+                    return Forbid();
 
-                if (errorDelArchivo != null)
-                {
-                    ModelState.AddModelError(nameof(formulario.Archivo), errorDelArchivo);
-                }
+                case EstadoGuardarDocumento.DatosInvalidos:
+                    if (resultado.ErrorTipoDocumento != null)
+                    {
+                        ModelState.AddModelError(nameof(formulario.TipoDocumentoId), resultado.ErrorTipoDocumento);
+                    }
+
+                    if (resultado.ErrorArchivo != null)
+                    {
+                        ModelState.AddModelError(nameof(formulario.Archivo), resultado.ErrorArchivo);
+                    }
+
+                    return await MostrarFicha(proyecto, SeccionFichaProyecto.Documentos, formulario);
+
+                case EstadoGuardarDocumento.Guardado:
+                    TempData["MensajeExito"] = "El documento se cargó correctamente.";
+
+                    // Redirigimos para que recargar la página no vuelva a enviar el archivo.
+                    return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
+
+                default:
+                    // Falló el almacenamiento o la base (RNF-13). La referencia queda en el log para
+                    // poder encontrar el archivo si llegó a guardarse sin su documento.
+                    _logger.LogError(
+                        "No se pudo guardar un documento del proyecto {ProyectoId}. Estado: {Estado}. Tipo de error: {TipoError}. Referencia sin asociar: {Referencia}. Id de solicitud: {IdSolicitud}",
+                        id,
+                        resultado.Estado,
+                        resultado.TipoDeFalla,
+                        resultado.ReferenciaSinAsociar,
+                        HttpContext.TraceIdentifier);
+
+                    return VolverADocumentosConError(id);
             }
-
-            // RNF-10: el desplegable ofrece solo tipos existentes, pero el pedido se puede armar a mano.
-            if (formulario.TipoDocumentoId.HasValue)
-            {
-                bool existeElTipo = await ExisteTipoDocumento(formulario.TipoDocumentoId.Value);
-
-                if (!existeElTipo)
-                {
-                    ModelState.AddModelError(nameof(formulario.TipoDocumentoId), "El tipo de documento elegido no existe.");
-                }
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return await MostrarFicha(proyecto, SeccionFichaProyecto.Documentos, formulario);
-            }
-
-            TempData["MensajeAdvertencia"] =
-                "Los datos están completos, pero la carga de documentos todavía no está disponible. El documento no se guardó.";
-
-            // Redirigimos para que recargar la página no vuelva a enviar el archivo.
-            return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
         }
 
-        private async Task<bool> ExisteTipoDocumento(int tipoDocumentoId)
+        // El mensaje no da detalles técnicos: esos quedan en los logs.
+        private IActionResult VolverADocumentosConError(int proyectoId)
         {
-            var tiposDocumento = await _consultarTiposDocumento.EjecutarAsync(HttpContext.RequestAborted);
+            TempData["MensajeError"] = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
 
-            foreach (var tipo in tiposDocumento)
-            {
-                if (tipo.Id == tipoDocumentoId)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return RedirectToAction(nameof(Detalle), new { id = proyectoId, seccion = SeccionFichaProyecto.Documentos });
         }
 
         // Arma la ficha. La usan el GET y la carga de documentos cuando hay que mostrar errores.

@@ -60,6 +60,9 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     // Los tipos fijos con los que se clasifican los documentos de un proyecto (RF-59).
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
 
+    // Los documentos cargados en cada proyecto. El archivo está en Blob Storage (RNF-6).
+    public DbSet<DocumentoProyecto> DocumentosProyecto => Set<DocumentoProyecto>();
+
     // Quiénes participan en cada proyecto (S4-T05).
     public DbSet<ParticipanteProyecto> ParticipantesProyecto => Set<ParticipanteProyecto>();
 

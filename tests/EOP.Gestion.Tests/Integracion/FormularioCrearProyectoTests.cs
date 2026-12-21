@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
 using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
 using EOP.Gestion.Tests.Compartido;
@@ -431,6 +432,13 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
             ClienteInactivoId = AgregarCliente("Cliente inactivo", "215521750025", "+59899234567", activo: false);
         }
 
+        internal AzureBlobSimulado Azure { get; } = new();
+
+        internal RegistroDeLogsDePrueba Logs { get; } = new();
+
+        // Se puede cambiar antes del primer uso, para probar otro almacenamiento o uno mal configurado.
+        internal Func<IServicioAlmacenamiento>? CrearAlmacenamiento { get; set; }
+
         public int ClienteActivoId { get; }
         public int ClienteInactivoId { get; }
         public int UsuarioActivoId { get; }
@@ -501,6 +509,8 @@ public class FormularioCrearProyectoTests : IClassFixture<FormularioCrearProyect
                 servicios.RemoveAll<IDbContextOptionsConfiguration<EopDbContext>>();
                 servicios.AddDbContext<EopDbContext>(opciones => opciones.UseSqlite(_conexion));
                 servicios.AddScoped<IRepositorioProyectos, RepositorioProyectosSinSecuencia>();
+                servicios.AddSingleton<ILoggerProvider>(Logs);
+                servicios.AddSingleton<IServicioAlmacenamiento>(_ => CrearAlmacenamiento?.Invoke() ?? Azure.CrearServicio());
 
                 servicios.AddAuthentication()
                     .AddScheme<AuthenticationSchemeOptions, EsquemaDePrueba>(EsquemaDePrueba.Nombre, null);

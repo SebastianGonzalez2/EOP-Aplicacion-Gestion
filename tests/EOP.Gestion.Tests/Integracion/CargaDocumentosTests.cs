@@ -1,17 +1,28 @@
 ﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
+using EOP.Gestion.Core.CasosDeUso.Documentos;
+using EOP.Gestion.Core.DTOs.Almacenamiento;
+using EOP.Gestion.Core.DTOs.Documentos;
+using EOP.Gestion.Core.Entidades.Documentos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
 using EOP.Gestion.Core.ServiciosDominio.Documentos;
 using EOP.Gestion.Infrastructure.Persistencia;
+using EOP.Gestion.Tests.Compartido;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace EOP.Gestion.Tests.Integracion;
 
-// S5-T04 y S5-T05: formulario de carga documental de la ficha (US-033, RF-59), por HTTP a la app entera.
+// S5-T04 a S5-T06: carga documental de la ficha (US-033, RF-59), por HTTP a la app entera. El servicio de
+// almacenamiento es el real; lo simulado es Azure, así que se ve exactamente qué se le mandaría.
 public sealed class CargaDocumentosTests : IDisposable
 {
-    private const string AvisoSinGuardado = "la carga de documentos todavía no está disponible";
+    private const string MensajeExito = "El documento se cargó correctamente.";
+    private const string MensajeFalla = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
 
     private const string Responsable = "operador-responsable";
     private const string Participante = "operador-participante";
@@ -87,7 +98,7 @@ public sealed class CargaDocumentosTests : IDisposable
         // Vuelve a la misma sección, con el formulario listo para corregir.
         Assert.Contains("data-seccion=\"Documentos\"", ficha);
         Assert.Contains(">Plano</option>", ficha);
-        Assert.DoesNotContain(AvisoSinGuardado, ficha);
+        AssertNadaGuardado();
     }
 
     [Theory]
@@ -101,7 +112,7 @@ public sealed class CargaDocumentosTests : IDisposable
         string ficha = await LeerHtmlAsync(await EnviarAsync(id, tipo, conArchivo: true));
 
         Assert.Matches("data-valmsg-for=\"TipoDocumentoId\"[^>]*>[^<]+<", ficha);
-        Assert.DoesNotContain(AvisoSinGuardado, ficha);
+        AssertNadaGuardado();
     }
 
     [Theory]
@@ -109,18 +120,117 @@ public sealed class CargaDocumentosTests : IDisposable
     [InlineData(Participante)]
     [InlineData(Supervisor)]
     [InlineData(Administrador)]
-    public async Task Cargar_Completo_AvisaQueTodaviaNoSeGuarda(string identidad)
+    public async Task Cargar_Completo_GuardaElArchivoPrivadoYLoAsocia(string identidad)
     {
         int id = CrearProyecto();
         using HttpClient cliente = CrearCliente(identidad);
+        DateTime antes = DateTime.UtcNow;
 
-        HttpResponseMessage respuesta = await EnviarAsync(cliente, id, tipo: "1", conArchivo: true);
+        // El navegador podría mentir sobre el tipo de contenido: se guarda el que corresponde a la extensión.
+        HttpResponseMessage respuesta = await EnviarAsync(cliente, id, "2", [1, 2, 3], "Contrato año 1.PDF", tipoContenido: "text/html");
 
         // Redirige, para que recargar la página no vuelva a enviar el archivo.
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
         Assert.Equal(RutaDocumentos(id), respuesta.Headers.Location!.OriginalString);
         string ficha = await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location));
-        Assert.Contains(AvisoSinGuardado, ficha);
+        Assert.Contains(MensajeExito, ficha);
+
+        DocumentoProyecto documento = Assert.Single(LeerDocumentos());
+        Assert.Equal(
+            (id, 2, "Contrato año 1.PDF", 3L, _usuarios[identidad].Id),
+            (documento.ProyectoId, documento.TipoDocumentoId, documento.NombreArchivo, documento.TamanioEnBytes, documento.SubidoPorId));
+        Assert.InRange(documento.FechaSubida, antes, DateTime.UtcNow);
+        Assert.Matches("^documentos-proyecto/[0-9a-f]{32}\\.pdf$", documento.ReferenciaArchivo);
+
+        AzureBlobSimulado.PedidoRecibido pedido = Assert.Single(_fabrica.Azure.Pedidos);
+        Assert.Equal("/documentos-eop/" + documento.ReferenciaArchivo, pedido.Direccion.AbsolutePath);
+        Assert.Equal("application/pdf", pedido.Encabezados["x-ms-blob-content-type"]);
+        Assert.Equal([1, 2, 3], pedido.Cuerpo);
+
+        // RNF-5: a la pantalla no llega nada que permita encontrar el archivo en Azure.
+        Assert.DoesNotContain(documento.ReferenciaArchivo, ficha);
+        Assert.DoesNotContain("blob.core.windows.net", ficha);
+    }
+
+    [Fact]
+    public async Task Cargar_ElMismoArchivoEnDosProyectos_CadaUnoTieneElSuyo()
+    {
+        int primero = CrearProyecto();
+        int segundo = CrearProyecto(numero: 2);
+
+        await EnviarAsync(primero, tipo: "1", conArchivo: true);
+        await EnviarAsync(segundo, tipo: "3", conArchivo: true);
+
+        List<DocumentoProyecto> documentos = LeerDocumentos();
+        Assert.Equal([(primero, 1), (segundo, 3)], documentos.Select(d => (d.ProyectoId, d.TipoDocumentoId)));
+        Assert.NotEqual(documentos[0].ReferenciaArchivo, documentos[1].ReferenciaArchivo);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "AuthorizationPermissionMismatch")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "ServerBusy")]
+    public async Task Cargar_SiAzureFalla_LoInformaYNoQuedaNadaAsociado(HttpStatusCode estado, string codigo)
+    {
+        int id = CrearProyecto();
+        using HttpClient cliente = CrearCliente(Supervisor);
+        _fabrica.Azure.Responder = _ => AzureBlobSimulado.Respuesta(estado, codigo);
+
+        await AssertInformaLaFallaAsync(cliente, id, await EnviarAsync(cliente, id, "1", conArchivo: true));
+
+        Assert.Empty(LeerDocumentos());
+        Assert.Contains(_fabrica.Logs.Entradas, e => e.Nivel == LogLevel.Error && e.Valores.Contains("Estado=AlmacenamientoNoDisponible"));
+
+        // Cuando Azure vuelve, la carga funciona sin hacer nada más.
+        _fabrica.Azure.Responder = _ => AzureBlobSimulado.Respuesta(HttpStatusCode.Created);
+        await EnviarAsync(cliente, id, "1", conArchivo: true);
+        Assert.Single(LeerDocumentos());
+    }
+
+    [Fact]
+    public async Task Cargar_SinElAlmacenamientoConfigurado_LoInformaYLaFichaSigueFuncionando()
+    {
+        int id = CrearProyecto();
+        using HttpClient cliente = CrearCliente(Supervisor);
+        _fabrica.CrearAlmacenamiento = () => throw new InvalidOperationException("Falta 'AlmacenamientoBlob:NombreCuenta'");
+
+        await AssertInformaLaFallaAsync(cliente, id, await EnviarAsync(cliente, id, "1", conArchivo: true));
+
+        AssertNadaGuardado();
+    }
+
+    [Fact]
+    public async Task Cargar_SiFallaLaBaseDespuesDeSubirElArchivo_LoInformaYRegistraLaReferencia()
+    {
+        int id = CrearProyecto();
+        using HttpClient cliente = CrearCliente(Supervisor);
+        // El tipo desaparece mientras se sube el archivo, así que la base rechaza el documento.
+        _fabrica.Azure.Responder = _ =>
+        {
+            ConContexto(contexto => contexto.TiposDocumento.Where(t => t.Id == 1).ExecuteDelete());
+            return AzureBlobSimulado.Respuesta(HttpStatusCode.Created);
+        };
+
+        await AssertInformaLaFallaAsync(cliente, id, await EnviarAsync(cliente, id, "1", conArchivo: true));
+
+        Assert.Empty(LeerDocumentos());
+        string referencia = Assert.Single(_fabrica.Azure.Pedidos).Direccion.AbsolutePath.Replace("/documentos-eop/", "");
+        Assert.Contains(_fabrica.Logs.Entradas, e =>
+            e.Nivel == LogLevel.Error && e.Valores.Contains("Estado=AsociacionNoCompletada") && e.Valores.Contains(referencia));
+    }
+
+    [Fact]
+    public async Task Guardar_SiSeCancelaConElArchivoYaSubido_IgualLoAsociaYQuitaLasCarpetasDelNombre()
+    {
+        int id = CrearProyecto();
+        using var cancelacion = new CancellationTokenSource();
+        _fabrica.CrearAlmacenamiento = () => new AlmacenamientoQueCancelaAlTerminar(cancelacion);
+        using IServiceScope alcance = _fabrica.Services.CreateScope();
+
+        ResultadoGuardarDocumento resultado = await alcance.ServiceProvider.GetRequiredService<GuardarDocumentoProyecto>()
+            .EjecutarAsync(id, Responsable, 1, @"C:\Obras\plano.pdf", new MemoryStream([1, 2, 3]), cancelacion.Token);
+
+        Assert.Equal(EstadoGuardarDocumento.Guardado, resultado.Estado);
+        Assert.Equal("plano.pdf", Assert.Single(LeerDocumentos()).NombreArchivo);
     }
 
     [Fact]
@@ -131,6 +241,7 @@ public sealed class CargaDocumentosTests : IDisposable
         HttpResponseMessage respuesta = await EnviarAsync(id, tipo: "1", conArchivo: true, idDelEnvio: 999);
 
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+        AssertNadaGuardado();
     }
 
     [Fact]
@@ -173,6 +284,7 @@ public sealed class CargaDocumentosTests : IDisposable
         HttpResponseMessage respuesta = await cliente.PostAsync($"/Proyectos/CargarDocumento/{id}", formulario);
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        AssertNadaGuardado();
     }
 
     [Theory]
@@ -202,7 +314,13 @@ public sealed class CargaDocumentosTests : IDisposable
         if (tamanio <= Maximo)
         {
             Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
-            Assert.Contains(AvisoSinGuardado, await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location)));
+            Assert.Contains(MensajeExito, await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location)));
+            Assert.Equal(Maximo, Assert.Single(LeerDocumentos()).TamanioEnBytes);
+            Assert.Equal(Maximo, _fabrica.Azure.Pedidos.Where(EsUnBloque).Sum(pedido => (long)pedido.Cuerpo.Length));
+            // La condición de no pisar otro archivo viaja en el pedido final, que es el que lo crea.
+            AzureBlobSimulado.PedidoRecibido final = Assert.Single(_fabrica.Azure.Pedidos, pedido => !EsUnBloque(pedido));
+            Assert.Equal("*", final.Encabezados["If-None-Match"]);
+            Assert.Equal("image/vnd.dwg", final.Encabezados["x-ms-blob-content-type"]);
         }
         else
         {
@@ -224,12 +342,45 @@ public sealed class CargaDocumentosTests : IDisposable
         Assert.Equal(RutaDocumentos(id), respuesta.Headers.Location!.OriginalString);
         string ficha = await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location));
         Assert.Contains(ValidadorArchivoDocumento.MensajeTamanioExcedido, ficha);
+        AssertNadaGuardado();
     }
 
-    private static void AssertErrorDelArchivo(string mensaje, string ficha)
+    // Azure recibe los archivos grandes en bloques y al final un pedido que los une.
+    private static bool EsUnBloque(AzureBlobSimulado.PedidoRecibido pedido) =>
+        pedido.Direccion.Query.Contains("comp=block") && !pedido.Direccion.Query.Contains("comp=blocklist");
+
+    private void AssertNadaGuardado()
+    {
+        Assert.Empty(LeerDocumentos());
+        Assert.Empty(_fabrica.Azure.Pedidos);
+    }
+
+    private static async Task AssertInformaLaFallaAsync(HttpClient cliente, int id, HttpResponseMessage respuesta)
+    {
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Equal(RutaDocumentos(id), respuesta.Headers.Location!.OriginalString);
+        string ficha = await LeerHtmlAsync(await cliente.GetAsync(respuesta.Headers.Location));
+        Assert.Contains(MensajeFalla, ficha);
+        Assert.DoesNotContain(MensajeExito, ficha);
+    }
+
+    private List<DocumentoProyecto> LeerDocumentos()
+    {
+        List<DocumentoProyecto> documentos = [];
+        ConContexto(contexto => documentos = contexto.DocumentosProyecto.AsNoTracking().OrderBy(d => d.Id).ToList());
+        return documentos;
+    }
+
+    private void ConContexto(Action<EopDbContext> accion)
+    {
+        using IServiceScope alcance = _fabrica.Services.CreateScope();
+        accion(alcance.ServiceProvider.GetRequiredService<EopDbContext>());
+    }
+
+    private void AssertErrorDelArchivo(string mensaje, string ficha)
     {
         Assert.Matches($"data-valmsg-for=\"Archivo\"[^>]*>{Regex.Escape(mensaje)}<", ficha);
-        Assert.DoesNotContain(AvisoSinGuardado, ficha);
+        AssertNadaGuardado();
     }
 
     private static string RutaDocumentos(int id) => $"/Proyectos/Detalle/{id}?seccion=Documentos";
@@ -247,16 +398,17 @@ public sealed class CargaDocumentosTests : IDisposable
 
     // Lee el formulario de la ficha para obtener el token y después lo envía como lo haría el navegador.
     private static async Task<HttpResponseMessage> EnviarAsync(
-        HttpClient cliente, int id, string tipo, byte[]? contenido, string nombre, int? idDelEnvio = null)
+        HttpClient cliente, int id, string tipo, byte[]? contenido, string nombre, int? idDelEnvio = null, string? tipoContenido = null)
     {
         string ficha = await LeerHtmlAsync(await cliente.GetAsync(RutaDocumentos(id)));
 
-        using MultipartFormDataContent formulario = ArmarFormulario(LeerToken(ficha), tipo, contenido, nombre);
+        using MultipartFormDataContent formulario = ArmarFormulario(LeerToken(ficha), tipo, contenido, nombre, tipoContenido);
 
         return await cliente.PostAsync($"/Proyectos/CargarDocumento/{idDelEnvio ?? id}", formulario);
     }
 
-    private static MultipartFormDataContent ArmarFormulario(string token, string tipo, byte[]? contenido, string nombre)
+    private static MultipartFormDataContent ArmarFormulario(
+        string token, string tipo, byte[]? contenido, string nombre, string? tipoContenido = null)
     {
         var formulario = new MultipartFormDataContent
         {
@@ -265,7 +417,13 @@ public sealed class CargaDocumentosTests : IDisposable
         };
         if (contenido != null)
         {
-            formulario.Add(new ByteArrayContent(contenido), "Archivo", nombre);
+            var archivo = new ByteArrayContent(contenido);
+            if (tipoContenido != null)
+            {
+                archivo.Headers.ContentType = new MediaTypeHeaderValue(tipoContenido);
+            }
+
+            formulario.Add(archivo, "Archivo", nombre);
         }
 
         return formulario;
@@ -295,15 +453,15 @@ public sealed class CargaDocumentosTests : IDisposable
         return cliente;
     }
 
-    private int CrearProyecto()
+    private int CrearProyecto(int numero = 1)
     {
         using IServiceScope alcance = _fabrica.Services.CreateScope();
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
 
         var proyecto = new Proyecto
         {
-            Codigo = "PRO-20261219-DOCUMENTOS-0001",
-            NumeroCorrelativo = 1,
+            Codigo = $"PRO-20261219-DOCUMENTOS-{numero:0000}",
+            NumeroCorrelativo = numero,
             Nombre = "Obra",
             ClienteId = _fabrica.ClienteActivoId,
             TipoProyectoId = _fabrica.TipoProyectoId,
@@ -318,5 +476,17 @@ public sealed class CargaDocumentosTests : IDisposable
         contexto.SaveChanges();
 
         return proyecto.Id;
+    }
+
+    private sealed class AlmacenamientoQueCancelaAlTerminar(CancellationTokenSource cancelacion) : IServicioAlmacenamiento
+    {
+        public Task<string> GuardarAsync(ArchivoParaGuardar archivo, CancellationToken cancellationToken = default)
+        {
+            cancelacion.Cancel();
+            return Task.FromResult($"{archivo.Carpeta}/{Guid.NewGuid():N}.pdf");
+        }
+
+        public Task<ArchivoDescargado?> ObtenerAsync(string referencia, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }
