@@ -22,6 +22,9 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("SecuenciaFacturasVenta")
+                .HasMin(1L);
+
             modelBuilder.HasSequence<int>("SecuenciaPresupuestos")
                 .HasMin(1L)
                 .HasMax(9999L);
@@ -202,6 +205,122 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         {
                             Id = 5,
                             Nombre = "Otro"
+                        });
+                });
+
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Facturacion.FacturaVenta", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("CotizacionAplicada")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
+                    b.Property<bool>("Eliminada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly?>("FechaCotizacionAplicada")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("FechaEmision")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
+                    b.Property<int>("Moneda")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NombrePdf")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("NumeroCorrelativo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NumeroReal")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReferenciaPdf")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("RutEmisor")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("RutReceptor")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("Serie")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TipoComprobante")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("NumeroCorrelativo")
+                        .IsUnique();
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("RutEmisor", "TipoComprobante", "Serie", "NumeroReal")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FacturasVenta_ComprobanteActivo")
+                        .HasFilter("[Eliminada] = 0");
+
+                    b.ToTable("FacturasVenta", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FacturasVenta_CorrelativoPositivo", "[NumeroCorrelativo] > 0");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_CotizacionCompleta", "([Moneda] = 1 AND [CotizacionAplicada] IS NULL AND [FechaCotizacionAplicada] IS NULL) OR ([CotizacionAplicada] IS NOT NULL AND [FechaCotizacionAplicada] IS NOT NULL AND [CotizacionAplicada] > 0 AND [FechaCotizacionAplicada] <= [FechaEmision])");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_DatosNoVacios", "TRIM([Codigo]) <> '' AND TRIM([Serie]) <> '' AND TRIM([NumeroReal]) <> ''");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_ImportePositivo", "[Importe] > 0");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_MonedaValida", "[Moneda] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_PdfObligatorio", "TRIM([ReferenciaPdf]) <> '' AND TRIM([NombrePdf]) <> ''");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_RutEmisorFormato", "[RutEmisor] LIKE '____________' AND UNICODE(SUBSTRING([RutEmisor], 1, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 2, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 3, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 4, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 5, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 6, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 7, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 8, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 9, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 10, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 11, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutEmisor], 12, 1)) BETWEEN 48 AND 57");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_RutReceptorFormato", "[RutReceptor] LIKE '____________' AND UNICODE(SUBSTRING([RutReceptor], 1, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 2, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 3, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 4, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 5, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 6, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 7, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 8, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 9, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 10, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 11, 1)) BETWEEN 48 AND 57 AND UNICODE(SUBSTRING([RutReceptor], 12, 1)) BETWEEN 48 AND 57");
+
+                            t.HasCheckConstraint("CK_FacturasVenta_TipoComprobanteValido", "[TipoComprobante] IN (101, 102, 103, 111, 112, 113)");
                         });
                 });
 
@@ -791,6 +910,21 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.HasOne("EOP.Gestion.Core.Entidades.Proveedores.Proveedor", null)
                         .WithMany()
                         .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Facturacion.FacturaVenta", b =>
+                {
+                    b.HasOne("EOP.Gestion.Core.Entidades.Clientes.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", null)
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
