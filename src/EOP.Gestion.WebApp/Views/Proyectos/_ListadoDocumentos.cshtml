@@ -5,7 +5,7 @@
 @* Listado de los documentos activos del proyecto (US-034, RF-60), con la búsqueda por nombre y los
    filtros por tipo y fecha de subida de la sección 12 de docs/diseno-visual/diseno-visual.md. Va dentro
    de la pestaña, que ya es un panel, así que no se anidan paneles: se separa con un borde interno.
-   Las acciones de cada documento (descargar y vista previa) llegan con S5-T08 y S5-T09. *@
+   La vista previa de cada documento llega con S5-T09. *@
 
 @{
     bool hayCriterios = Model.Filtros.HayCriterios || !Model.CriteriosValidos;
@@ -102,6 +102,7 @@
                         <th scope="col">Fecha de subida</th>
                         <th scope="col">Subido por</th>
                         <th scope="col">Tamaño</th>
+                        <th scope="col" class="col-acciones"><span class="visually-hidden">Acciones</span></th>
                     </tr>
                 </thead>
 
@@ -125,6 +126,16 @@
                             </td>
 
                             <td class="num">@TamanioDeArchivo.Formatear(documento.TamanioEnBytes)</td>
+
+                            @* Los tres roles descargan (RF-73) y el servidor lo vuelve a controlar en cada pedido.
+                               No lleva el atributo «download»: si algo falla, el servidor responde con la ficha y
+                               su mensaje de error, y con ese atributo el navegador guardaría esa página como archivo. *@
+                            <td class="col-acciones">
+                                <a asp-controller="Proyectos" asp-action="DescargarDocumento"
+                                   asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
+                                   class="btn btn-outline-secondary btn-sm px-2" title="Descargar"
+                                   aria-label="Descargar @documento.NombreArchivo"><i class="bi bi-download" aria-hidden="true"></i></a>
+                            </td>
                         </tr>
                     }
                 </tbody>

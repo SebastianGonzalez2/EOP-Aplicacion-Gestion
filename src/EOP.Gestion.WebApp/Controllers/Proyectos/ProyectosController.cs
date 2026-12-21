@@ -25,6 +25,10 @@ namespace EOP.Gestion.WebApp.Controllers
     [Authorize]
     public class ProyectosController : Controller
     {
+        private const string MensajeErrorAlGuardar = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeErrorAlDescargar = "No se pudo descargar el documento. Intentá de nuevo más tarde.";
+
         private readonly ConsultarProyectos _consultarProyectos;
         private readonly ConsultarClientes _consultarClientes;
         private readonly ConsultarTiposProyectoParaSeleccion _consultarTiposProyecto;
@@ -39,6 +43,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
         private readonly GuardarDocumentoProyecto _guardarDocumentoProyecto;
         private readonly ConsultarDocumentosProyecto _consultarDocumentosProyecto;
+        private readonly DescargarDocumentoProyecto _descargarDocumentoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -56,6 +61,7 @@ namespace EOP.Gestion.WebApp.Controllers
             AutorizarCargaDocumento autorizarCargaDocumento,
             GuardarDocumentoProyecto guardarDocumentoProyecto,
             ConsultarDocumentosProyecto consultarDocumentosProyecto,
+            DescargarDocumentoProyecto descargarDocumentoProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -72,6 +78,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _autorizarCargaDocumento = autorizarCargaDocumento;
             _guardarDocumentoProyecto = guardarDocumentoProyecto;
             _consultarDocumentosProyecto = consultarDocumentosProyecto;
+            _descargarDocumentoProyecto = descargarDocumentoProyecto;
             _logger = logger;
         }
 
@@ -440,7 +447,7 @@ namespace EOP.Gestion.WebApp.Controllers
                     excepcion.GetType().Name,
                     HttpContext.TraceIdentifier);
 
-                return VolverADocumentosConError(id);
+                return VolverADocumentosConError(id, MensajeErrorAlGuardar);
             }
 
             switch (resultado.Estado)
@@ -480,14 +487,77 @@ namespace EOP.Gestion.WebApp.Controllers
                         resultado.ReferenciaSinAsociar,
                         HttpContext.TraceIdentifier);
 
-                    return VolverADocumentosConError(id);
+                    return VolverADocumentosConError(id, MensajeErrorAlGuardar);
+            }
+        }
+
+        // GET: /Proyectos/DescargarDocumento/5?documentoId=12
+        // Descarga el documento 12 del proyecto 5 (US-034, RF-60). RF-73: pueden los tres roles.
+        // El archivo es privado (RNF-5): no damos ninguna dirección de Azure, lo lee la aplicación y se
+        // lo va pasando al navegador. NoStore le pide que no se quede con una copia en la caché.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> DescargarDocumento([FromRoute] int id, [FromQuery] int documentoId)
+        {
+            ResultadoDescargarDocumento resultado;
+
+            try
+            {
+                resultado = await _descargarDocumentoProyecto.EjecutarAsync(
+                    id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en la carga, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo descargar el documento {DocumentoId} del proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    documentoId,
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                return VolverADocumentosConError(id, MensajeErrorAlDescargar);
+            }
+
+            switch (resultado.Estado)
+            {
+                case EstadoDescargarDocumento.SinAutorizacion:
+                    return Forbid();
+
+                case EstadoDescargarDocumento.DocumentoNoEncontrado:
+                    return NotFound();
+
+                case EstadoDescargarDocumento.Disponible:
+                    // Que el navegador respete el tipo que le decimos y no intente adivinarlo.
+                    Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    // Al pasarle el nombre, el archivo se descarga en lugar de abrirse en la pestaña.
+                    // MVC lo va mandando de a partes y lo cierra al terminar.
+                    return File(resultado.Archivo!.Contenido, resultado.Archivo.TipoContenido, resultado.NombreArchivo);
+
+                default:
+                    // El archivo no está o falló el almacenamiento (RNF-13): la ficha sigue funcionando.
+                    _logger.LogError(
+                        "No se pudo descargar el documento {DocumentoId} del proyecto {ProyectoId}. Estado: {Estado}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                        documentoId,
+                        id,
+                        resultado.Estado,
+                        resultado.TipoDeFalla,
+                        HttpContext.TraceIdentifier);
+
+                    return VolverADocumentosConError(id, MensajeErrorAlDescargar);
             }
         }
 
         // El mensaje no da detalles técnicos: esos quedan en los logs.
-        private IActionResult VolverADocumentosConError(int proyectoId)
+        private IActionResult VolverADocumentosConError(int proyectoId, string mensaje)
         {
-            TempData["MensajeError"] = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
+            TempData["MensajeError"] = mensaje;
 
             return RedirectToAction(nameof(Detalle), new { id = proyectoId, seccion = SeccionFichaProyecto.Documentos });
         }

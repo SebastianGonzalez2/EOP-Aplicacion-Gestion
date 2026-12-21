@@ -1,3 +1,4 @@
+using System.Net;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Documentos;
 using EOP.Gestion.Core.Entidades.Proyectos;
@@ -89,6 +90,45 @@ public sealed class ListadoDocumentosNavegadorTests : IAsyncLifetime
                 .ToContainTextAsync("No hay documentos que cumplan estos filtros");
             await ComprobarSinDesplazamientoAsync(pagina, "sin-resultados");
         }
+    }
+
+    // S5-T08: descargar deja al usuario en la pestaña, y si falla le avisa ahí mismo. Sin sesión no hay archivo.
+    [FactEnNavegador]
+    public async Task Operador_DescargaUnDocumento_YSiFallaLoVeEnLaMismaPestania()
+    {
+        await PrepararDatosAsync();
+        byte[] contenido = [1, 2, 3, 0, 255];
+        App.Azure.Responder = _ => AzureBlobSimulado.RespuestaConArchivo(contenido, "image/vnd.dwg");
+
+        var (_, objectId) = await App.CrearUsuarioAsync(RolUsuario.Operador);
+        IPage pagina = await App.IniciarSesionAsync(await App.AbrirNavegadorAsync(objectId, 375, 900));
+        await pagina.GotoAsync($"/Proyectos/Detalle/{_proyectoId}?seccion=Documentos");
+
+        ILocator descargar = pagina.GetByRole(AriaRole.Link, new() { Name = "Descargar Plano planta baja.dwg" });
+        IDownload descarga = await pagina.RunAndWaitForDownloadAsync(() => descargar.ClickAsync());
+
+        Assert.Equal("Plano planta baja.dwg", descarga.SuggestedFilename);
+        Assert.Equal(contenido, await File.ReadAllBytesAsync(await descarga.PathAsync()));
+        await Expect(pagina.Locator(".pestana.activa")).ToHaveTextAsync("Documentos");
+
+        App.Azure.Responder = _ => AzureBlobSimulado.Respuesta(HttpStatusCode.ServiceUnavailable, "ServerBusy");
+        await ClicYEsperarPaginaAsync(descargar);
+        await Expect(pagina.GetByText("No se pudo descargar el documento. Intentá de nuevo más tarde.")).ToBeVisibleAsync();
+        await Expect(pagina.Locator("[data-listado-documentos] tbody tr")).ToHaveCountAsync(3);
+
+        // La misma dirección, copiada y abierta sin sesión, manda a iniciar sesión.
+        string direccion = App.UrlBase + await descargar.GetAttributeAsync("href");
+        int pedidosAntes = App.Azure.Pedidos.Count;
+        using var sinSesion = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+        });
+        HttpResponseMessage respuesta = await sinSesion.GetAsync(direccion);
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Contains("/entra-simulado/authorize", respuesta.Headers.Location!.OriginalString);
+        Assert.Equal(pedidosAntes, App.Azure.Pedidos.Count);
     }
 
     private async Task PrepararDatosAsync()
