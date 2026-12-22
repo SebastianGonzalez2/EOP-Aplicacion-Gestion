@@ -38,7 +38,6 @@ public sealed class SeccionesFichaProyectoTests : IDisposable
     }
 
     [Theory]
-    [InlineData("FacturasDeCompra", "Facturas de compra")]
     [InlineData("Cronograma", "Cronograma")]
     [InlineData("ResumenEconomico", "Resumen económico")]
     public async Task SeccionPendiente_AvisaQueNoEstaDisponibleYNoOfreceAcciones(string seccion, string nombre)
@@ -124,6 +123,20 @@ public sealed class SeccionesFichaProyectoTests : IDisposable
         {
             Assert.DoesNotContain("Registrar factura de venta", contenido);
         }
+    }
+
+    // S5-T14: lo mismo para el registro de una factura de compra.
+    [Theory]
+    [InlineData("Administrador", true)]
+    [InlineData("Supervisor", true)]
+    [InlineData("Operador", false)]
+    public async Task FacturasDeCompra_MuestraRegistroSegunRol(string rol, bool puedeRegistrar)
+    {
+        int id = CrearProyecto();
+
+        string contenido = Contenido(await LeerFichaAsync($"/Proyectos/Detalle/{id}?seccion=FacturasDeCompra", rol));
+
+        Assert.Equal(puedeRegistrar, contenido.Contains($"href=\"/FacturasCompra/Registrar/{id}\""));
     }
 
     private static void ComprobarPestanaActiva(string ficha, string nombre)

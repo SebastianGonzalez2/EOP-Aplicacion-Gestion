@@ -153,6 +153,10 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["GET FacturasVenta/Registrar"] = AdministradorOSupervisor,
         ["POST FacturasVenta/Registrar"] = AdministradorOSupervisor,
 
+        // S5-T14 (US-068): lo mismo para las facturas de compra.
+        ["GET FacturasCompra/Registrar"] = AdministradorOSupervisor,
+        ["POST FacturasCompra/Registrar"] = AdministradorOSupervisor,
+
         // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",
