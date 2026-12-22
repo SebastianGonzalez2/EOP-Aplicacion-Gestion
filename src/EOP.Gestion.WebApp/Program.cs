@@ -216,6 +216,8 @@ builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 // Los documentos de un proyecto, con su búsqueda y filtros (US-034).
 builder.Services.AddScoped<ConsultarDocumentosProyecto>();
 
+builder.Services.AddScoped<DatosFiscalesEop>();
+
 // ================================
 // AUTENTICACIÓN CON MICROSOFT ENTRA ID
 // ================================
