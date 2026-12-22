@@ -1,0 +1,314 @@
+﻿@using EOP.Gestion.Core.Comun
+@model EOP.Gestion.WebApp.ViewModels.Facturacion.RegistrarFacturaVentaViewModel
+
+@{
+    ViewData["Title"] = "Registrar factura de venta";
+
+    bool rutConfigurado = !string.IsNullOrWhiteSpace(Model.RutEmisor);
+}
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Proyectos"
+               asp-action="Index">Proyectos</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Proyectos"
+               asp-action="Detalle"
+               asp-route-id="@Model.ProyectoId"
+               asp-route-seccion="FacturasDeVenta">
+                @Model.NombreProyecto
+            </a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">
+            Registrar factura de venta
+        </li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div>
+        <h1>Registrar factura de venta</h1>
+        <p>Adjuntá el PDF original e ingresá los datos del comprobante.</p>
+    </div>
+</div>
+
+<partial name="_Mensajes" />
+
+@if (!rutConfigurado)
+{
+    <div class="alert mensaje mensaje-error" role="alert">
+        <i class="bi bi-x-octagon" aria-hidden="true"></i>
+        <div class="mensaje-cuerpo">
+            El RUT de EOP todavía no está configurado.
+            No se puede guardar la factura.
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-8">
+
+        <form asp-controller="FacturasVenta"
+              asp-action="Registrar"
+              asp-route-id="@Model.ProyectoId"
+              method="post"
+              enctype="multipart/form-data"
+              class="panel"
+              id="formulario-registrar-factura">
+
+            <div class="seccion-form">
+
+                <div asp-validation-summary="ModelOnly"
+                     class="resumen-errores"
+                     role="alert"></div>
+
+                <h2>Datos del proyecto y las partes</h2>
+                <p class="descripcion">
+                    Estos datos se obtienen automáticamente.
+                </p>
+
+                <div class="row g-3">
+
+                    <div class="col-12">
+                        <label for="nombre-proyecto" class="form-label">
+                            Proyecto
+                        </label>
+                        <input id="nombre-proyecto"
+                               class="form-control"
+                               value="@Model.NombreProyecto"
+                               readonly />
+                    </div>
+
+                    <div class="col-md-7">
+                        <label for="nombre-cliente" class="form-label">
+                            Cliente
+                        </label>
+                        <input id="nombre-cliente"
+                               class="form-control"
+                               value="@Model.NombreCliente"
+                               readonly />
+                    </div>
+
+                    <div class="col-md-5">
+                        <label for="rut-receptor" class="form-label">
+                            RUT receptor
+                        </label>
+                        <input id="rut-receptor"
+                               class="form-control"
+                               value="@Model.RutReceptor"
+                               readonly />
+                    </div>
+
+                    <div class="col-md-7">
+                        <label for="nombre-emisor" class="form-label">
+                            Emisor
+                        </label>
+                        <input id="nombre-emisor"
+                               class="form-control"
+                               value="@Model.NombreEmisor"
+                               readonly />
+                    </div>
+
+                    <div class="col-md-5">
+                        <label for="rut-emisor" class="form-label">
+                            RUT emisor
+                        </label>
+                        <input id="rut-emisor"
+                               class="form-control"
+                               value="@Model.RutEmisor"
+                               readonly />
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="seccion-form">
+                <h2>Comprobante</h2>
+                <p class="descripcion">
+                    Seleccioná el tipo y adjuntá el PDF correspondiente.
+                </p>
+
+                <div class="row g-3">
+
+                    <div class="col-12">
+                        <label asp-for="TipoComprobante" class="form-label">
+                            Tipo de comprobante<span class="obligatorio"
+                                                     aria-hidden="true">*</span>
+                        </label>
+
+                        <select asp-for="TipoComprobante"
+                                asp-items="Model.TiposComprobante"
+                                class="form-select"
+                                required>
+                            <option value="">Seleccioná un tipo</option>
+                        </select>
+
+                        <span asp-validation-for="TipoComprobante"
+                              class="error-campo"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="PdfOriginal" class="form-label">
+                            PDF original<span class="obligatorio"
+                                              aria-hidden="true">*</span>
+                        </label>
+
+                        <div id="zona-pdf-factura" class="border rounded p-3">
+                            <input asp-for="PdfOriginal"
+                                   type="file"
+                                   class="form-control"
+                                   accept=".pdf,application/pdf"
+                                   required
+                                   aria-describedby="ayuda-pdf" />
+
+                            <div class="form-text" id="ayuda-pdf">
+                                Seleccioná o arrastrá el PDF original.
+                            </div>
+                        </div>
+
+                        <span asp-validation-for="PdfOriginal"
+                              class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaEmision" class="form-label">
+                            Fecha de emisión<span class="obligatorio"
+                                                  aria-hidden="true">*</span>
+                        </label>
+
+                        <input asp-for="FechaEmision"
+                               type="date"
+                               class="form-control"
+                               required />
+
+                        <span asp-validation-for="FechaEmision"
+                              class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Serie" class="form-label">
+                            Serie<span class="obligatorio"
+                                       aria-hidden="true">*</span>
+                        </label>
+
+                        <input asp-for="Serie"
+                               class="form-control"
+                               maxlength="200"
+                               required />
+
+                        <span asp-validation-for="Serie"
+                              class="error-campo"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="NumeroReal" class="form-label">
+                            Número real del comprobante<span class="obligatorio"
+                                                             aria-hidden="true">*</span>
+                        </label>
+
+                        <input asp-for="NumeroReal"
+                               class="form-control"
+                               maxlength="200"
+                               required />
+
+                        <span asp-validation-for="NumeroReal"
+                              class="error-campo"></span>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="seccion-form">
+                <h2>Datos económicos</h2>
+
+                <div class="row g-3">
+
+                    <div class="col-md-7">
+                        <label asp-for="Importe" class="form-label">
+                            Importe<span class="obligatorio"
+                                         aria-hidden="true">*</span>
+                        </label>
+
+                        <input asp-for="Importe"
+                               inputmode="decimal"
+                               class="form-control"
+                               required
+                               aria-describedby="ayuda-importe" />
+
+                        <div id="ayuda-importe" class="form-text">
+                            Importe total del comprobante, incluidos los impuestos.
+                        </div>
+
+                        <span asp-validation-for="Importe"
+                              class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-5">
+                        <label asp-for="Moneda" class="form-label">
+                            Moneda<span class="obligatorio"
+                                        aria-hidden="true">*</span>
+                        </label>
+
+                        <select asp-for="Moneda"
+                                asp-items="Html.GetEnumSelectList<Moneda>()"
+                                class="form-select"
+                                required>
+                            <option value="">Seleccioná una moneda</option>
+                        </select>
+
+                        <span asp-validation-for="Moneda"
+                              class="error-campo"></span>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="panel-pie d-flex flex-wrap justify-content-between
+                align-items-center gap-2">
+
+                <span class="small text-body-secondary">
+                    <span class="obligatorio" aria-hidden="true">*</span>
+                    Obligatorio
+                </span>
+
+                <div class="d-flex gap-2">
+                    <a asp-controller="Proyectos"
+                       asp-action="Detalle"
+                       asp-route-id="@Model.ProyectoId"
+                       asp-route-seccion="FacturasDeVenta"
+                       class="btn btn-outline-secondary">
+                        Cancelar
+                    </a>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@(!rutConfigurado)">
+                        Guardar factura
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <aside class="col-xl-4">
+        <div class="panel panel-cuerpo">
+            <h2 class="h6 fw-bold">Antes de registrar</h2>
+
+            <ul class="small text-body-secondary ps-3 mb-0 d-grid gap-2">
+                <li>El PDF original es obligatorio.</li>
+                <li>Ingresá manualmente los datos del comprobante.</li>
+                <li>El código interno se genera automáticamente.</li>
+                <li>Una factura registrada no podrá editarse.</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script src="~/js/registrar-factura-venta.js"
+            asp-append-version="true"></script>
+}

@@ -38,7 +38,6 @@ public sealed class SeccionesFichaProyectoTests : IDisposable
     }
 
     [Theory]
-    [InlineData("FacturasDeVenta", "Facturas de venta")]
     [InlineData("FacturasDeCompra", "Facturas de compra")]
     [InlineData("Cronograma", "Cronograma")]
     [InlineData("ResumenEconomico", "Resumen económico")]
@@ -98,6 +97,33 @@ public sealed class SeccionesFichaProyectoTests : IDisposable
         HttpResponseMessage respuesta = await cliente.GetAsync("/Proyectos/Detalle/999?seccion=Participantes");
 
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    // S5-T11: solo los roles autorizados pueden iniciar
+    // el registro manual de una factura de venta.
+    [Theory]
+    [InlineData("Administrador", true)]
+    [InlineData("Supervisor", true)]
+    [InlineData("Operador", false)]
+    public async Task FacturasDeVenta_MuestraRegistroSegunRol(
+        string rol, bool puedeRegistrar)
+    {
+        int id = CrearProyecto();
+
+        string ficha = await LeerFichaAsync(
+            $"/Proyectos/Detalle/{id}?seccion=FacturasDeVenta",
+            rol);
+
+        string contenido = Contenido(ficha);
+
+        if (puedeRegistrar)
+        {
+            Assert.Contains("Registrar factura de venta", contenido);
+        }
+        else
+        {
+            Assert.DoesNotContain("Registrar factura de venta", contenido);
+        }
     }
 
     private static void ComprobarPestanaActiva(string ficha, string nombre)

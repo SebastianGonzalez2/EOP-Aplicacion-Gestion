@@ -148,6 +148,11 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // RF-54 y RF-73: los tres roles consultan la ficha de un proyecto.
         ["GET Proyectos/Detalle"] = "Administrador,Operador,Supervisor",
 
+        // S5-T11 (US-048): solamente Supervisor y Administrador
+        // pueden acceder al registro manual de facturas de venta.
+        ["GET FacturasVenta/Registrar"] = AdministradorOSupervisor,
+        ["POST FacturasVenta/Registrar"] = AdministradorOSupervisor,
+
         // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",
