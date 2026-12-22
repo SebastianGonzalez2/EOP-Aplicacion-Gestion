@@ -13,6 +13,7 @@ using EOP.Gestion.Core.CasosDeUso.Materiales;
 using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Proveedores;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
+using EOP.Gestion.Core.CasosDeUso.Documentos;
 using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
@@ -203,8 +204,17 @@ builder.Services.AddScoped<ConsultarPresupuestoDetalle>();
 // Quién puede cargar documentos en cada proyecto (US-033).
 builder.Services.AddScoped<AutorizarCargaDocumento>();
 
+// Guarda los documentos de un proyecto en el almacenamiento privado (US-033).
+builder.Services.AddScoped<GuardarDocumentoProyecto>();
+
+// Trae del almacenamiento privado el documento que se quiere descargar (US-034).
+builder.Services.AddScoped<DescargarDocumentoProyecto>();
+
 // Los tipos fijos que ofrece el formulario de carga de documentos (US-033).
 builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
+
+// Los documentos de un proyecto, con su búsqueda y filtros (US-034).
+builder.Services.AddScoped<ConsultarDocumentosProyecto>();
 
 // ================================
 // AUTENTICACIÓN CON MICROSOFT ENTRA ID

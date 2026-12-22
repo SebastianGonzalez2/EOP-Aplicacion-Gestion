@@ -156,6 +156,14 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         // o participante del proyecto lo controla el caso de uso (CargaDocumentosTests).
         ["POST Proyectos/CargarDocumento"] = "Administrador,Operador,Supervisor",
 
+        // US-034: los tres roles descargan documentos. Que el usuario esté activo y que el documento sea
+        // de ese proyecto lo controla el caso de uso (DescargaDocumentosTests).
+        ["GET Proyectos/DescargarDocumento"] = "Administrador,Operador,Supervisor",
+
+        // US-034: la vista previa tiene los mismos permisos que la descarga. Que el formato se pueda ver lo controla
+        // el caso de uso (VistaPreviaDocumentosTests).
+        ["GET Proyectos/VerDocumento"] = "Administrador,Operador,Supervisor",
+
         // US-074: los tres roles pueden consultar proveedores.
         ["GET Proveedores/Index"] = "Administrador,Operador,Supervisor",
 

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Documentos;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -323,7 +324,11 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
             new FilePayload { Name = "plano.pdf", MimeType = "application/pdf", Buffer = [1, 2, 3] });
         await Expect(errorDelArchivo).ToBeEmptyAsync();
         await ClicYEsperarPaginaAsync(botonCargar);
-        await Expect(pagina.Locator(".avisos-flotantes")).ToContainTextAsync("El documento no se guardó.");
+        await Expect(pagina.Locator(".avisos-flotantes")).ToContainTextAsync("El documento se cargó correctamente.");
+        // S5-T06: quedó en el almacenamiento y asociado a este proyecto.
+        DocumentoProyecto documento = await contexto.DocumentosProyecto.AsNoTracking().SingleAsync();
+        Assert.Equal((creado.Id, "plano.pdf", 3L), (documento.ProyectoId, documento.NombreArchivo, documento.TamanioEnBytes));
+        Assert.EndsWith("/documentos-eop/" + documento.ReferenciaArchivo, Assert.Single(App.Azure.Pedidos).Direccion.AbsolutePath);
         await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Presupuesto"));
         await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-presupuesto");
         await ClicYEsperarPaginaAsync(pagina.GetByRole(AriaRole.Link, new() { Name = "Abrir presupuesto" }));

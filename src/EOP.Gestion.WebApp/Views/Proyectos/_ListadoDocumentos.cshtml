@@ -1,0 +1,170 @@
+@using EOP.Gestion.Core.Comun
+@using EOP.Gestion.WebApp.ViewModels.Proyectos
+@model EOP.Gestion.WebApp.ViewModels.Proyectos.ListadoDocumentosViewModel
+
+@* Listado de los documentos activos del proyecto (US-034, RF-60), con la búsqueda por nombre y los
+   filtros por tipo y fecha de subida de la sección 12 de docs/diseno-visual/diseno-visual.md. Va dentro
+   de la pestaña, que ya es un panel, así que no se anidan paneles: se separa con un borde interno.
+   Cada documento se puede descargar (S5-T08) y, si es PDF, JPG, JPEG o PNG, también ver (S5-T09). *@
+
+@{
+    bool hayCriterios = Model.Filtros.HayCriterios || !Model.CriteriosValidos;
+}
+
+<div class="border-top mt-4 pt-4" data-listado-documentos>
+    <h2 class="h6 fw-bold mb-3">Documentos del proyecto</h2>
+
+    @if (!Model.CriteriosValidos)
+    {
+        <div class="alert mensaje mensaje-error" role="alert">
+            <i class="bi bi-x-octagon" aria-hidden="true"></i>
+            <div class="mensaje-cuerpo">
+                Alguno de los criterios no es válido. Elegí un tipo de la lista, indicá una fecha correcta,
+                buscá con hasta 255 caracteres o limpiá los filtros.
+            </div>
+        </div>
+    }
+
+    @* Formulario GET: los criterios quedan en la URL y buscar no modifica ningún documento. El campo
+       oculto mantiene la pestaña Documentos al enviar. *@
+    <form asp-controller="Proyectos" asp-action="Detalle" asp-route-id="@Model.ProyectoId"
+          method="get" class="mb-3" role="search" aria-label="Filtros de documentos">
+        <input type="hidden" name="seccion" value="Documentos" />
+
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-xl-5">
+                <label class="form-label" for="f-nombre-documento">Buscar por nombre</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <input id="f-nombre-documento" name="nombre" type="search" class="form-control border-start-0"
+                           maxlength="255" placeholder="Ej.: plano planta baja" value="@Model.Filtros.Nombre" />
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <label class="form-label" for="f-tipo-documento">Filtrar por tipo</label>
+                <select id="f-tipo-documento" name="tipoDocumento" class="form-select" asp-items="Model.TiposDocumento">
+                    <option value="">Todos</option>
+                </select>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-2">
+                <label class="form-label" for="f-fecha-subida">Fecha de subida</label>
+                <input id="f-fecha-subida" name="fechaSubida" type="date" class="form-control"
+                       value="@(Model.Filtros.FechaSubida?.ToString("yyyy-MM-dd"))" />
+            </div>
+
+            @* Secundario, porque el botón principal de la pestaña es «Cargar documento». *@
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-search me-1" aria-hidden="true"></i>Buscar
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-3">
+            <span class="text-body-secondary small">La búsqueda y los filtros se combinan: se muestran los documentos que cumplen todos.</span>
+            @* Limpiar es volver a la pestaña sin criterios en la URL. *@
+            <a asp-controller="Proyectos" asp-action="Detalle" asp-route-id="@Model.ProyectoId"
+               asp-route-seccion="@SeccionFichaProyecto.Documentos"
+               class="btn btn-link btn-sm text-decoration-none p-0">
+                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar filtros
+            </a>
+        </div>
+    </form>
+
+    @if (Model.Documentos.Count == 0)
+    {
+        <div class="sin-resultados" role="status">
+            @* No es lo mismo que nada coincida a que todavía no haya documentos (sección 17.1). *@
+            @if (hayCriterios)
+            {
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h3>No hay documentos que cumplan estos filtros</h3>
+                <p>Probá quitar alguno de los filtros o buscar con otro nombre.</p>
+            }
+            else
+            {
+                <i class="bi bi-folder2" aria-hidden="true"></i>
+                <h3>Este proyecto todavía no tiene documentos</h3>
+                <p>Cuando se suba un documento, va a aparecer en este listado.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Nombre del archivo</th>
+                        <th scope="col">Tipo de documento</th>
+                        <th scope="col">Fecha de subida</th>
+                        <th scope="col">Subido por</th>
+                        <th scope="col">Tamaño</th>
+                        <th scope="col" class="col-acciones"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var documento in Model.Documentos)
+                    {
+                        <tr>
+                            @* Los nombres de archivo pueden ser largos: la columna se parte en lugar de ensanchar la tabla. *@
+                            <td class="col-principal text-break fw-semibold">@documento.NombreArchivo</td>
+
+                            <td class="col-texto">@documento.NombreTipoDocumento</td>
+
+                            @* Se guarda en UTC y se muestra en hora de Uruguay. *@
+                            <td class="num">@ZonaHorariaUruguay.ConvertirUtcALocal(documento.FechaSubida).ToString("dd/MM/yyyy HH:mm")</td>
+
+                            <td>
+                                <span class="responsable">
+                                    <span class="avatar avatar-sm" aria-hidden="true">@InicialesDeNombre.Obtener(documento.NombreUsuarioQueSubio)</span>
+                                    @documento.NombreUsuarioQueSubio
+                                </span>
+                            </td>
+
+                            <td class="num">@TamanioDeArchivo.Formatear(documento.TamanioEnBytes)</td>
+
+                            @* Los tres roles descargan (RF-73) y el servidor lo vuelve a controlar en cada pedido.
+                               No lleva el atributo «download»: si algo falla, el servidor responde con la ficha y
+                               su mensaje de error, y con ese atributo el navegador guardaría esa página como archivo. *@
+                            @* «Ver» solo aparece en los formatos con vista previa (PDF, JPG, JPEG y PNG); los demás
+                               solo se descargan. Igual que la descarga, se abre en otra pestaña y el servidor controla
+                               el permiso y el formato en cada pedido: esconder el botón no es el control de acceso. *@
+                            <td class="col-acciones">
+                                <div class="d-inline-flex gap-1">
+                                    @if (documento.SePuedePrevisualizar)
+                                    {
+                                        <a asp-controller="Proyectos" asp-action="VerDocumento"
+                                           asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
+                                           target="_blank" rel="noopener"
+                                           class="btn btn-outline-secondary btn-sm px-2" title="Ver"
+                                           aria-label="Ver @documento.NombreArchivo (se abre en otra pestaña)"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                                    }
+
+                                    <a asp-controller="Proyectos" asp-action="DescargarDocumento"
+                                       asp-route-id="@Model.ProyectoId" asp-route-documentoId="@documento.Id"
+                                       class="btn btn-outline-secondary btn-sm px-2" title="Descargar"
+                                       aria-label="Descargar @documento.NombreArchivo"><i class="bi bi-download" aria-hidden="true"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <p class="text-body-secondary small mt-2 mb-0">
+            @if (Model.Documentos.Count == 1)
+            {
+                @:Se muestra 1 documento.
+            }
+            else
+            {
+                @:Se muestran @Model.Documentos.Count documentos.
+            }
+        </p>
+    }
+</div>

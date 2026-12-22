@@ -157,6 +157,58 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Documentos.DocumentoProyecto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("FechaSubida")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NombreArchivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReferenciaArchivo")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("SubidoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TamanioEnBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TipoDocumentoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId");
+
+                    b.HasIndex("ReferenciaArchivo")
+                        .IsUnique();
+
+                    b.HasIndex("SubidoPorId");
+
+                    b.HasIndex("TipoDocumentoId");
+
+                    b.ToTable("DocumentosProyecto", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentosProyecto_ArchivoNoVacio", "TRIM([NombreArchivo]) <> '' AND TRIM([ReferenciaArchivo]) <> ''");
+
+                            t.HasCheckConstraint("CK_DocumentosProyecto_TamanioPositivo", "[TamanioEnBytes] > 0");
+                        });
+                });
+
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Documentos.TipoDocumento", b =>
                 {
                     b.Property<int>("Id")
@@ -910,6 +962,27 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.HasOne("EOP.Gestion.Core.Entidades.Proveedores.Proveedor", null)
                         .WithMany()
                         .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Documentos.DocumentoProyecto", b =>
+                {
+                    b.HasOne("EOP.Gestion.Core.Entidades.Proyectos.Proyecto", null)
+                        .WithMany()
+                        .HasForeignKey("ProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EOP.Gestion.Core.Entidades.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("SubidoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EOP.Gestion.Core.Entidades.Documentos.TipoDocumento", null)
+                        .WithMany()
+                        .HasForeignKey("TipoDocumentoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

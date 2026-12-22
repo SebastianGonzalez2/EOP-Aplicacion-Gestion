@@ -1,8 +1,9 @@
+using EOP.Gestion.Core.CasosDeUso.Documentos;
 using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.DTOs.Clientes;
+using EOP.Gestion.Core.DTOs.Documentos;
 using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Proyectos;
-using EOP.Gestion.Core.ServiciosDominio.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
@@ -12,8 +13,10 @@ using EOP.Gestion.WebApp.Filtros;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Identity.Web;
+using Microsoft.Net.Http.Headers;
 
 namespace EOP.Gestion.WebApp.Controllers
 {
@@ -23,6 +26,15 @@ namespace EOP.Gestion.WebApp.Controllers
     [Authorize]
     public class ProyectosController : Controller
     {
+        private const string MensajeErrorAlGuardar = "No se pudo guardar el documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeErrorAlDescargar = "No se pudo descargar el documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeErrorAlVer = "No se pudo abrir la vista previa del documento. Intentá de nuevo más tarde.";
+
+        private const string MensajeFormatoSinVistaPrevia =
+            "Este formato no tiene vista previa. Solo se pueden ver PDF, JPG, JPEG y PNG; los demás se descargan.";
+
         private readonly ConsultarProyectos _consultarProyectos;
         private readonly ConsultarClientes _consultarClientes;
         private readonly ConsultarTiposProyectoParaSeleccion _consultarTiposProyecto;
@@ -35,6 +47,9 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarPresupuestoDetalle _consultarPresupuestoDetalle;
         private readonly ConsultarTiposDocumentoParaSeleccion _consultarTiposDocumento;
         private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
+        private readonly GuardarDocumentoProyecto _guardarDocumentoProyecto;
+        private readonly ConsultarDocumentosProyecto _consultarDocumentosProyecto;
+        private readonly DescargarDocumentoProyecto _descargarDocumentoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
         public ProyectosController(
@@ -50,6 +65,9 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarPresupuestoDetalle consultarPresupuestoDetalle,
             ConsultarTiposDocumentoParaSeleccion consultarTiposDocumento,
             AutorizarCargaDocumento autorizarCargaDocumento,
+            GuardarDocumentoProyecto guardarDocumentoProyecto,
+            ConsultarDocumentosProyecto consultarDocumentosProyecto,
+            DescargarDocumentoProyecto descargarDocumentoProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -64,6 +82,9 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarPresupuestoDetalle = consultarPresupuestoDetalle;
             _consultarTiposDocumento = consultarTiposDocumento;
             _autorizarCargaDocumento = autorizarCargaDocumento;
+            _guardarDocumentoProyecto = guardarDocumentoProyecto;
+            _consultarDocumentosProyecto = consultarDocumentosProyecto;
+            _descargarDocumentoProyecto = descargarDocumentoProyecto;
             _logger = logger;
         }
 
@@ -364,9 +385,14 @@ namespace EOP.Gestion.WebApp.Controllers
         // GET: /Proyectos/Detalle/5?seccion=Participantes
         // Ficha de un proyecto. RF-54 y RF-73: la pueden consultar los tres roles.
         // Sin sección, o con una que no existe, se muestra el resumen.
+        // En la sección Documentos, la búsqueda y los filtros (US-034, RF-60) llegan en la URL. RF-73:
+        // los tres roles consultan los documentos; consultar no modifica ningún dato.
         [HttpGet]
         [Authorize(Roles = "Operador,Supervisor,Administrador")]
-        public async Task<IActionResult> Detalle(int id, SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
+        public async Task<IActionResult> Detalle(
+            int id,
+            [FromQuery] FiltrosDocumentosViewModel filtrosDocumentos,
+            SeccionFichaProyecto seccion = SeccionFichaProyecto.Resumen)
         {
             //HttpContext.RequestAborted hace que si el usuario cierra la pestaña, se cancele la consulta y no se siga cargando la ficha.
             ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle.EjecutarAsync(id, HttpContext.RequestAborted);
@@ -376,12 +402,11 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
-            return await MostrarFicha(proyecto, seccion, new CargarDocumentoViewModel());
+            return await MostrarFicha(proyecto, seccion, new CargarDocumentoViewModel(), filtrosDocumentos);
         }
 
         // POST: /Proyectos/CargarDocumento/5
-        // Recibe el archivo y el tipo elegidos en la pestaña Documentos (US-033, RF-59). Por ahora NO
-        // guarda el documento: el almacenamiento todavía no está implementado y lo avisamos en la pantalla.
+        // Recibe el archivo y el tipo elegidos en la pestaña Documentos y los guarda (US-033, RF-59).
         // El atributo deja pasar a los tres roles porque el Operador también puede, pero solo en sus
         // proyectos: eso lo controla el caso de uso.
         [HttpPost]
@@ -400,67 +425,210 @@ namespace EOP.Gestion.WebApp.Controllers
                 return NotFound();
             }
 
-            // RNF-4: se controla acá aunque la pantalla no le muestre el formulario.
-            bool puedeCargar = await _autorizarCargaDocumento.PuedeCargarAsync(
-                id, User.GetObjectId(), HttpContext.RequestAborted);
+            ResultadoGuardarDocumento resultado;
 
-            if (!puedeCargar)
+            try
             {
-                return Forbid();
+                // Si no eligió ningún archivo queda en null, y el caso de uso avisa que falta.
+                using Stream? contenido = formulario.Archivo?.OpenReadStream();
+
+                resultado = await _guardarDocumentoProyecto.EjecutarAsync(
+                    id,
+                    User.GetObjectId(),
+                    formulario.TipoDocumentoId,
+                    formulario.Archivo?.FileName,
+                    contenido,
+                    HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en el alta, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo guardar un documento del proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                return VolverADocumentosConError(id, MensajeErrorAlGuardar);
             }
 
-            if (formulario.Archivo != null)
+            switch (resultado.Estado)
             {
-                string? errorDelArchivo = ValidadorArchivoDocumento.ObtenerError(
-                    formulario.Archivo.FileName, formulario.Archivo.Length);
+                case EstadoGuardarDocumento.SinAutorizacion:
+                    return Forbid();
 
-                if (errorDelArchivo != null)
-                {
-                    ModelState.AddModelError(nameof(formulario.Archivo), errorDelArchivo);
-                }
+                case EstadoGuardarDocumento.DatosInvalidos:
+                    if (resultado.ErrorTipoDocumento != null)
+                    {
+                        ModelState.AddModelError(nameof(formulario.TipoDocumentoId), resultado.ErrorTipoDocumento);
+                    }
+
+                    if (resultado.ErrorArchivo != null)
+                    {
+                        ModelState.AddModelError(nameof(formulario.Archivo), resultado.ErrorArchivo);
+                    }
+
+                    // Al corregir el formulario se muestra el listado completo, sin filtros.
+                    return await MostrarFicha(
+                        proyecto, SeccionFichaProyecto.Documentos, formulario, new FiltrosDocumentosViewModel());
+
+                case EstadoGuardarDocumento.Guardado:
+                    TempData["MensajeExito"] = "El documento se cargó correctamente.";
+
+                    // Redirigimos para que recargar la página no vuelva a enviar el archivo.
+                    return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
+
+                default:
+                    // Falló el almacenamiento o la base (RNF-13). La referencia queda en el log para
+                    // poder encontrar el archivo si llegó a guardarse sin su documento.
+                    _logger.LogError(
+                        "No se pudo guardar un documento del proyecto {ProyectoId}. Estado: {Estado}. Tipo de error: {TipoError}. Referencia sin asociar: {Referencia}. Id de solicitud: {IdSolicitud}",
+                        id,
+                        resultado.Estado,
+                        resultado.TipoDeFalla,
+                        resultado.ReferenciaSinAsociar,
+                        HttpContext.TraceIdentifier);
+
+                    return VolverADocumentosConError(id, MensajeErrorAlGuardar);
             }
-
-            // RNF-10: el desplegable ofrece solo tipos existentes, pero el pedido se puede armar a mano.
-            if (formulario.TipoDocumentoId.HasValue)
-            {
-                bool existeElTipo = await ExisteTipoDocumento(formulario.TipoDocumentoId.Value);
-
-                if (!existeElTipo)
-                {
-                    ModelState.AddModelError(nameof(formulario.TipoDocumentoId), "El tipo de documento elegido no existe.");
-                }
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return await MostrarFicha(proyecto, SeccionFichaProyecto.Documentos, formulario);
-            }
-
-            TempData["MensajeAdvertencia"] =
-                "Los datos están completos, pero la carga de documentos todavía no está disponible. El documento no se guardó.";
-
-            // Redirigimos para que recargar la página no vuelva a enviar el archivo.
-            return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
         }
 
-        private async Task<bool> ExisteTipoDocumento(int tipoDocumentoId)
+        // GET: /Proyectos/DescargarDocumento/5?documentoId=12
+        // Descarga el documento 12 del proyecto 5 (US-034, RF-60). RF-73: pueden los tres roles.
+        // El archivo es privado (RNF-5): no damos ninguna dirección de Azure, lo lee la aplicación y se
+        // lo va pasando al navegador. NoStore le pide que no se quede con una copia en la caché.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public Task<IActionResult> DescargarDocumento([FromRoute] int id, [FromQuery] int documentoId)
         {
-            var tiposDocumento = await _consultarTiposDocumento.EjecutarAsync(HttpContext.RequestAborted);
+            return EntregarDocumentoAsync(id, documentoId, paraVistaPrevia: false);
+        }
 
-            foreach (var tipo in tiposDocumento)
+        // GET: /Proyectos/VerDocumento/5?documentoId=12
+        // Vista previa del documento 12 del proyecto 5 (US-034, RF-60): el PDF o la imagen se muestran en el
+        // navegador sin descargarlos antes. Pasa por el mismo camino que la descarga, así que tiene los mismos
+        // permisos (RF-73), no da ninguna dirección de Azure (RNF-5) y no deja copia en la caché.
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public Task<IActionResult> VerDocumento([FromRoute] int id, [FromQuery] int documentoId)
+        {
+            return EntregarDocumentoAsync(id, documentoId, paraVistaPrevia: true);
+        }
+
+        // Lo que tienen en común la descarga y la vista previa: pedir el archivo al caso de uso y contestar
+        // según lo que haya pasado. Lo único que cambia es cómo se le entrega el archivo al navegador.
+        private async Task<IActionResult> EntregarDocumentoAsync(int id, int documentoId, bool paraVistaPrevia)
+        {
+            ResultadoDescargarDocumento resultado;
+            string mensajeDeError = MensajeErrorAlDescargar;
+
+            if (paraVistaPrevia)
             {
-                if (tipo.Id == tipoDocumentoId)
-                {
-                    return true;
-                }
+                mensajeDeError = MensajeErrorAlVer;
             }
 
-            return false;
+            try
+            {
+                if (paraVistaPrevia)
+                {
+                    resultado = await _descargarDocumentoProyecto.EjecutarVistaPreviaAsync(
+                        id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+                }
+                else
+                {
+                    resultado = await _descargarDocumentoProyecto.EjecutarAsync(
+                        id, documentoId, User.GetObjectId(), HttpContext.RequestAborted);
+                }
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // RNF-12: igual que en la carga, registramos solo el tipo de error.
+                _logger.LogError(
+                    "No se pudo entregar el documento {DocumentoId} del proyecto {ProyectoId}. Vista previa: {VistaPrevia}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    documentoId,
+                    id,
+                    paraVistaPrevia,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                return VolverADocumentosConError(id, mensajeDeError);
+            }
+
+            switch (resultado.Estado)
+            {
+                case EstadoDescargarDocumento.SinAutorizacion:
+                    return Forbid();
+
+                case EstadoDescargarDocumento.DocumentoNoEncontrado:
+                    return NotFound();
+
+                case EstadoDescargarDocumento.FormatoSinVistaPrevia:
+                    // Alguien pidió ver un formato que solo se descarga (por ejemplo, escribiendo la dirección
+                    // a mano). No es una falla: lo devolvemos a la pestaña y le avisamos.
+                    TempData["MensajeAdvertencia"] = MensajeFormatoSinVistaPrevia;
+
+                    return RedirectToAction(nameof(Detalle), new { id, seccion = SeccionFichaProyecto.Documentos });
+
+                case EstadoDescargarDocumento.Disponible:
+                    // Que el navegador respete el tipo que le decimos y no intente adivinarlo.
+                    Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    if (paraVistaPrevia)
+                    {
+                        // «inline» le pide al navegador que lo muestre en la pestaña en lugar de guardarlo. El
+                        // tipo viene de la extensión del documento, no del archivo guardado. El nombre va
+                        // en el encabezado para que la pestaña lo muestre y, si el usuario lo guarda desde
+                        // el visor, se llame igual que el original.
+                        ContentDispositionHeaderValue disposicion = new ContentDispositionHeaderValue("inline");
+                        disposicion.SetHttpFileName(resultado.NombreArchivo);
+                        Response.Headers.ContentDisposition = disposicion.ToString();
+
+                        return File(resultado.Archivo!.Contenido, resultado.TipoContenidoVistaPrevia!);
+                    }
+
+                    // Al pasarle el nombre, el archivo se descarga en lugar de abrirse en la pestaña.
+                    // MVC lo va mandando de a partes y lo cierra al terminar.
+                    return File(resultado.Archivo!.Contenido, resultado.Archivo.TipoContenido, resultado.NombreArchivo);
+
+                default:
+                    // El archivo no está o falló el almacenamiento (RNF-13): la ficha sigue funcionando.
+                    _logger.LogError(
+                        "No se pudo entregar el documento {DocumentoId} del proyecto {ProyectoId}. Vista previa: {VistaPrevia}. Estado: {Estado}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                        documentoId,
+                        id,
+                        paraVistaPrevia,
+                        resultado.Estado,
+                        resultado.TipoDeFalla,
+                        HttpContext.TraceIdentifier);
+
+                    return VolverADocumentosConError(id, mensajeDeError);
+            }
+        }
+
+        // El mensaje no da detalles técnicos: esos quedan en los logs.
+        private IActionResult VolverADocumentosConError(int proyectoId, string mensaje)
+        {
+            TempData["MensajeError"] = mensaje;
+
+            return RedirectToAction(nameof(Detalle), new { id = proyectoId, seccion = SeccionFichaProyecto.Documentos });
         }
 
         // Arma la ficha. La usan el GET y la carga de documentos cuando hay que mostrar errores.
         private async Task<IActionResult> MostrarFicha(
-            ProyectoDetalleDto proyecto, SeccionFichaProyecto seccion, CargarDocumentoViewModel formularioDocumento)
+            ProyectoDetalleDto proyecto,
+            SeccionFichaProyecto seccion,
+            CargarDocumentoViewModel formularioDocumento,
+            FiltrosDocumentosViewModel filtrosDocumentos)
         {
             // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
@@ -485,11 +653,85 @@ namespace EOP.Gestion.WebApp.Controllers
                 }
 
                 ViewData["FormularioDocumento"] = formularioDocumento;
+                ViewData["ListadoDocumentos"] = await ArmarListadoDocumentos(proyecto.Id, filtrosDocumentos, tiposDocumento);
             }
 
             //Return View lo que hace es devolver la vista Detalle.cshtml con el modelo proyecto, que contiene
             //los datos del proyecto a mostrar en la ficha. Va con nombre porque también se llega desde CargarDocumento.
             return View(nameof(Detalle), proyecto);
+        }
+
+        // Arma el listado de la pestaña Documentos: las opciones del filtro de tipo, los criterios
+        // elegidos y, si los criterios son válidos, los documentos del proyecto que los cumplen.
+        private async Task<ListadoDocumentosViewModel> ArmarListadoDocumentos(
+            int proyectoId, FiltrosDocumentosViewModel filtros, List<TipoDocumentoOpcionDto> tiposDocumento)
+        {
+            ListadoDocumentosViewModel listado = new ListadoDocumentosViewModel
+            {
+                ProyectoId = proyectoId,
+                Filtros = filtros
+            };
+
+            // Los tipos son fijos (RF-59 y RF-60): el filtro solo ofrece esos.
+            bool tipoElegidoExiste = false;
+
+            foreach (TipoDocumentoOpcionDto tipo in tiposDocumento)
+            {
+                SelectListItem opcion = new SelectListItem(tipo.Nombre, tipo.Id.ToString());
+                opcion.Selected = tipo.Id == filtros.TipoDocumento;
+                listado.TiposDocumento.Add(opcion);
+
+                if (opcion.Selected)
+                {
+                    tipoElegidoExiste = true;
+                }
+            }
+
+            // RNF-10: alguien puede escribir la URL a mano, así que comprobamos en el servidor cada
+            // criterio. Con uno inválido no consultamos: si lo ignoráramos, se verían documentos
+            // que no responden a lo que se pidió. La vista explica qué pasó.
+            if (HayErrorDeEnlace(nameof(filtros.Nombre))
+                || HayErrorDeEnlace(nameof(filtros.TipoDocumento))
+                || HayErrorDeEnlace(nameof(filtros.FechaSubida)))
+            {
+                listado.CriteriosValidos = false;
+            }
+
+            if (filtros.TipoDocumento.HasValue && !tipoElegidoExiste)
+            {
+                listado.CriteriosValidos = false;
+            }
+
+            // Un día imposible (año 1 o 9999) rompería el cálculo del intervalo en UTC.
+            if (filtros.FechaSubida.HasValue)
+            {
+                DateTime primerDiaAdmitido = new DateTime(2000, 1, 1);
+                DateTime ultimoDiaAdmitido = new DateTime(2100, 12, 31);
+
+                if (filtros.FechaSubida.Value < primerDiaAdmitido || filtros.FechaSubida.Value > ultimoDiaAdmitido)
+                {
+                    listado.CriteriosValidos = false;
+                }
+            }
+
+            if (listado.CriteriosValidos)
+            {
+                listado.Documentos = await _consultarDocumentosProyecto.EjecutarAsync(
+                    proyectoId,
+                    filtros.Nombre,
+                    filtros.TipoDocumento,
+                    filtros.FechaSubida,
+                    HttpContext.RequestAborted);
+            }
+
+            return listado;
+        }
+
+        // Dice si el framework no pudo leer ese criterio de la URL (un texto donde va un número, una
+        // fecha mal escrita) o si no cumple la validación de su ViewModel (un nombre demasiado largo).
+        private bool HayErrorDeEnlace(string campo)
+        {
+            return ModelState.GetFieldValidationState(campo) == ModelValidationState.Invalid;
         }
 
         // POST: /Proyectos/CambiarEstado/5

@@ -6,6 +6,11 @@ public static class ValidadorArchivoDocumento
 {
     public const long TamanioMaximoEnBytes = 100L * 1024 * 1024;
 
+    // El nombre más largo que permite Windows, y lo que entra en la columna de la base.
+    public const int LargoMaximoDelNombre = 255;
+
+    public const string MensajeNombreDemasiadoLargo = "El nombre del archivo es demasiado largo. Usá hasta 255 caracteres.";
+
     public const string MensajeArchivoVacio = "El archivo seleccionado está vacío.";
 
     public const string MensajeTamanioExcedido = "El archivo supera el tamaño máximo de 100 MB.";
@@ -30,6 +35,11 @@ public static class ValidadorArchivoDocumento
         if (!ExtensionesAdmitidas.Contains(extension, StringComparer.OrdinalIgnoreCase))
         {
             return MensajeFormatoNoAdmitido;
+        }
+
+        if (nombreArchivo.Length > LargoMaximoDelNombre)
+        {
+            return MensajeNombreDemasiadoLargo;
         }
 
         if (tamanioEnBytes == 0)

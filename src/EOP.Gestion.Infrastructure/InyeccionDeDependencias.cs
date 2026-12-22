@@ -27,6 +27,8 @@ using EOP.Gestion.Core.Interfaces.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Excel;
+using EOP.Gestion.Core.Interfaces.Documentos;
+using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Documentos;
 using EOP.Gestion.Core.Interfaces.Facturacion;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion;
 
@@ -111,6 +113,9 @@ public static class InyeccionDeDependencias
         // Registramos el repositorio de proyectos, que guarda el proyecto
         // y le asigna su código interno.
         services.AddScoped<IRepositorioProyectos, RepositorioProyectos>();
+
+        // Guarda los datos de los documentos de cada proyecto (el archivo va a Blob Storage).
+        services.AddScoped<IRepositorioDocumentos, RepositorioDocumentos>();
 
         services.AddScoped<IRepositorioFacturasVenta, RepositorioFacturasVenta>();
 

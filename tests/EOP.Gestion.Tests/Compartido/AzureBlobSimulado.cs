@@ -88,7 +88,11 @@ internal sealed class AzureBlobSimulado
 
             byte[] cuerpo = solicitud.Content == null ? [] : await solicitud.Content.ReadAsByteArrayAsync(cancellationToken);
             var pedido = new PedidoRecibido(solicitud.Method, solicitud.RequestUri!, encabezados, cuerpo);
-            simulado.Pedidos.Add(pedido);
+            // Un archivo grande se sube en bloques paralelos.
+            lock (simulado.Pedidos)
+            {
+                simulado.Pedidos.Add(pedido);
+            }
 
             return simulado.Responder(pedido);
         }

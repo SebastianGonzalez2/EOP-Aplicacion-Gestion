@@ -1,61 +1,23 @@
-@using EOP.Gestion.Core.ServiciosDominio.Documentos
 @model EOP.Gestion.WebApp.ViewModels.Proyectos.CargarDocumentoViewModel
 
-@* Formulario de carga documental de la ficha (US-033, RF-59). El listado, la búsqueda y la descarga
-   de documentos son de US-034. *@
+@* Pestaña Documentos de la ficha: arriba el formulario de carga (US-033, RF-59) y debajo el listado con
+   su búsqueda, filtros, descarga y vista previa (US-034, RF-60). *@
 
 @{
     // Lo calcula el Controller. Esconder el formulario es comodidad: el permiso se controla en el POST.
     bool puedeCargar = ViewData["PuedeCargarDocumentos"] is true;
 }
 
-@if (!puedeCargar)
+@if (puedeCargar)
 {
-    <div class="sin-resultados">
-        <i class="bi bi-folder2" aria-hidden="true"></i>
-        <h2>Documentos</h2>
-        <p class="mb-0">Solo podés subir documentos en los proyectos donde sos Responsable o participante.</p>
-    </div>
-    return;
+    <partial name="_FormularioCargarDocumento" model="Model" />
+}
+else
+{
+    @* Consultar los documentos es para los tres roles; subirlos, solo para quien participa en el proyecto. *@
+    <p class="small text-body-secondary mb-0">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Solo podés subir documentos en los proyectos donde sos Responsable o participante.
+    </p>
 }
 
-<h2 class="h6 fw-bold mb-1">Subir documento</h2>
-<p class="small text-body-secondary mb-3">Elegí el archivo y el tipo de documento que corresponde.</p>
-
-<form asp-controller="Proyectos" asp-action="CargarDocumento" asp-route-id="@Model.ProyectoId"
-      method="post" enctype="multipart/form-data" id="formulario-cargar-documento">
-
-    <div asp-validation-summary="ModelOnly" class="resumen-errores" role="alert"></div>
-
-    <div class="row g-3">
-        <div class="col-md-5">
-            <label asp-for="TipoDocumentoId" class="form-label">Tipo de documento<span class="obligatorio" aria-hidden="true">*</span></label>
-            <select asp-for="TipoDocumentoId" asp-items="Model.TiposDocumento" class="form-select" required aria-required="true">
-                <option value="">Seleccioná un tipo</option>
-            </select>
-            <span asp-validation-for="TipoDocumentoId" class="error-campo"></span>
-        </div>
-
-        <div class="col-md-7">
-            <label asp-for="Archivo" class="form-label">Archivo<span class="obligatorio" aria-hidden="true">*</span></label>
-            @* accept y los data-* son para que el navegador avise antes de subir el archivo. Salen de
-               las mismas reglas que aplica el servidor, que es el que decide. *@
-            <input asp-for="Archivo" type="file" class="form-control" required aria-required="true"
-                   accept="@string.Join(",", ValidadorArchivoDocumento.ExtensionesAdmitidas)"
-                   aria-describedby="ayuda-archivo-documento"
-                   data-tamanio-maximo="@ValidadorArchivoDocumento.TamanioMaximoEnBytes"
-                   data-mensaje-formato="@ValidadorArchivoDocumento.MensajeFormatoNoAdmitido"
-                   data-mensaje-vacio="@ValidadorArchivoDocumento.MensajeArchivoVacio"
-                   data-mensaje-tamanio="@ValidadorArchivoDocumento.MensajeTamanioExcedido" />
-            <div class="form-text" id="ayuda-archivo-documento">PDF, Office, CSV, TXT, imágenes, DWG o DXF. Máximo 100 MB.</div>
-            <span asp-validation-for="Archivo" class="error-campo"></span>
-        </div>
-    </div>
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
-        <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
-        <button type="submit" class="btn btn-primary" data-boton-cargar>
-            <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Cargar documento
-        </button>
-    </div>
-</form>
+<partial name="_ListadoDocumentos" model='ViewData["ListadoDocumentos"]' />

@@ -1,0 +1,46 @@
+@using EOP.Gestion.Core.ServiciosDominio.Documentos
+@model EOP.Gestion.WebApp.ViewModels.Proyectos.CargarDocumentoViewModel
+
+@* Formulario de carga documental de la ficha (US-033, RF-59). Solo se muestra a quien puede subir
+   documentos al proyecto; el permiso igual se vuelve a controlar en el POST. *@
+
+<h2 class="h6 fw-bold mb-1">Subir documento</h2>
+<p class="small text-body-secondary mb-3">Elegí el archivo y el tipo de documento que corresponde.</p>
+
+<form asp-controller="Proyectos" asp-action="CargarDocumento" asp-route-id="@Model.ProyectoId"
+      method="post" enctype="multipart/form-data" id="formulario-cargar-documento">
+
+    <div asp-validation-summary="ModelOnly" class="resumen-errores" role="alert"></div>
+
+    <div class="row g-3">
+        <div class="col-md-5">
+            <label asp-for="TipoDocumentoId" class="form-label">Tipo de documento<span class="obligatorio" aria-hidden="true">*</span></label>
+            <select asp-for="TipoDocumentoId" asp-items="Model.TiposDocumento" class="form-select" required aria-required="true">
+                <option value="">Seleccioná un tipo</option>
+            </select>
+            <span asp-validation-for="TipoDocumentoId" class="error-campo"></span>
+        </div>
+
+        <div class="col-md-7">
+            <label asp-for="Archivo" class="form-label">Archivo<span class="obligatorio" aria-hidden="true">*</span></label>
+            @* accept y los data-* son para que el navegador avise antes de subir el archivo. Salen de
+               las mismas reglas que aplica el servidor, que es el que decide. *@
+            <input asp-for="Archivo" type="file" class="form-control" required aria-required="true"
+                   accept="@string.Join(",", ValidadorArchivoDocumento.ExtensionesAdmitidas)"
+                   aria-describedby="ayuda-archivo-documento"
+                   data-tamanio-maximo="@ValidadorArchivoDocumento.TamanioMaximoEnBytes"
+                   data-mensaje-formato="@ValidadorArchivoDocumento.MensajeFormatoNoAdmitido"
+                   data-mensaje-vacio="@ValidadorArchivoDocumento.MensajeArchivoVacio"
+                   data-mensaje-tamanio="@ValidadorArchivoDocumento.MensajeTamanioExcedido" />
+            <div class="form-text" id="ayuda-archivo-documento">PDF, Office, CSV, TXT, imágenes, DWG o DXF. Máximo 100 MB.</div>
+            <span asp-validation-for="Archivo" class="error-campo"></span>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <span class="small text-body-secondary"><span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio</span>
+        <button type="submit" class="btn btn-primary" data-boton-cargar>
+            <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Cargar documento
+        </button>
+    </div>
+</form>

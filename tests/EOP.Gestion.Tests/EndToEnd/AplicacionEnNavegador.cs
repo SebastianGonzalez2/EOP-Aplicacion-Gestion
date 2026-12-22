@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using EOP.Gestion.Core.Entidades.Usuarios;
+using EOP.Gestion.Core.Interfaces.Almacenamiento;
 using EOP.Gestion.Infrastructure.Integraciones.DatosUruguay;
 using EOP.Gestion.Tests.Compartido;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -17,7 +18,7 @@ namespace EOP.Gestion.Tests.EndToEnd;
 
 // La app real escuchando por HTTPS en un puerto local, manejada por un navegador real (Playwright).
 // Solo se sustituye lo externo: Microsoft Entra ID (ProveedorEntraSimulado, atendido en la misma
-// dirección), datosUruguay y la base (SQL Server de prueba). El navegador no puede salir de localhost.
+// dirección), datosUruguay, Azure Blob Storage y la base (SQL Server de prueba). El navegador no puede salir de localhost.
 internal sealed class AplicacionEnNavegador : IAsyncDisposable
 {
     private const string RutaAutorizacion = "/entra-simulado/authorize";
@@ -36,6 +37,8 @@ internal sealed class AplicacionEnNavegador : IAsyncDisposable
 
     public ProveedorDatosUruguaySimulado DatosUruguay { get; } = new();
 
+    public AzureBlobSimulado Azure { get; } = new();
+
     // Excepciones de JavaScript de cualquier página: ninguna prueba debería producir una.
     public ConcurrentQueue<string> ErroresDeScript { get; } = new();
 
@@ -47,6 +50,7 @@ internal sealed class AplicacionEnNavegador : IAsyncDisposable
         app._fabrica = new FabricaConEntraSimulado(cadenaSqlServer, servicios =>
         {
             servicios.AddHttpClient<ClienteDatosUruguay>().ConfigurePrimaryHttpMessageHandler(() => app.DatosUruguay);
+            servicios.AddSingleton<IServicioAlmacenamiento>(_ => app.Azure.CrearServicio());
             servicios.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, opciones =>
             {
                 opciones.Configuration!.AuthorizationEndpoint = app.UrlBase + RutaAutorizacion;
