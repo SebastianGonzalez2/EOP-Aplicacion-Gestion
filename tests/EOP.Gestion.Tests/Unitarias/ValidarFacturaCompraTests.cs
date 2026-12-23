@@ -14,7 +14,7 @@ namespace EOP.Gestion.Tests.Unitarias;
 // las mismas que en la venta, están en ValidadorDatosFacturaVentaTests.
 public class ValidarFacturaCompraTests
 {
-    private const int ProveedorId = 7;
+    internal const int ProveedorId = 7;
     private const string RutEop = "214873040018";
     private const string RutProveedor = "215521750017";
 
@@ -103,9 +103,12 @@ public class ValidarFacturaCompraTests
         Assert.Equal(!valido, (await ValidarAsync(nombrePdf: nombre)).ContainsKey("PdfOriginal"));
     }
 
-    private sealed class FacturasFalsas : IRepositorioFacturasCompra
+    internal sealed class FacturasFalsas : IRepositorioFacturasCompra
     {
         public bool Existe { get; set; }
+        public int SiguienteCorrelativo { get; set; } = 1;
+        public bool OtroLlegoPrimero { get; set; }
+        public List<FacturaCompra> Agregadas { get; } = [];
         public (string, TipoComprobante, string, string)? ClaveConsultada { get; private set; }
 
         public Task<bool> ExisteComprobanteActivoAsync(
@@ -115,9 +118,27 @@ public class ValidarFacturaCompraTests
             ClaveConsultada = (rutEmisor, tipoComprobante, serie, numeroReal);
             return Task.FromResult(Existe);
         }
+
+        public Task<int> ObtenerSiguienteCorrelativoAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(SiguienteCorrelativo++);
+        }
+
+        public Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!OtroLlegoPrimero)
+            {
+                Agregadas.Add(factura);
+            }
+
+            return Task.FromResult(!OtroLlegoPrimero);
+        }
     }
 
-    private sealed class ProveedoresFalsos : IRepositorioProveedores
+    internal sealed class ProveedoresFalsos : IRepositorioProveedores
     {
         public string? Rut { get; set; }
 
@@ -137,7 +158,7 @@ public class ValidarFacturaCompraTests
             throw new NotSupportedException();
     }
 
-    private sealed class EstructuraFalsa : IValidadorEstructuraPdf
+    internal sealed class EstructuraFalsa : IValidadorEstructuraPdf
     {
         public string? Error { get; set; }
 
