@@ -32,4 +32,9 @@ public interface IRepositorioProveedores
     Task<bool> ExistePorIdAsync(
         int proveedorId,
         CancellationToken cancellationToken = default);
+
+    // Devuelve el RUT del proveedor, o null si el proveedor no existe.
+    Task<string?> ObtenerRutPorIdAsync(
+        int proveedorId,
+        CancellationToken cancellationToken = default);
 }

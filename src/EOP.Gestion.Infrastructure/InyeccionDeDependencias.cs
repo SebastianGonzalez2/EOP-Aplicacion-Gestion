@@ -123,6 +123,10 @@ public static class InyeccionDeDependencias
 
         services.AddScoped<ValidarFacturaVenta>();
 
+        services.AddScoped<IRepositorioFacturasCompra, RepositorioFacturasCompra>();
+
+        services.AddScoped<ValidarFacturaCompra>();
+
         // Consulta los datos que muestra la ficha de un proyecto.
         services.AddScoped<ConsultarProyectoDetalle>();
 

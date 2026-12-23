@@ -43,6 +43,9 @@ public class RegistrarProveedorTests
             return Task.FromResult(existe);
         }
 
+        public Task<string?> ObtenerRutPorIdAsync(int proveedorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<ResultadoAgregarProveedor> AgregarAsync(Proveedor proveedor, CancellationToken cancellationToken = default)
         {
             if (FallaAlAgregar != null)

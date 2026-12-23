@@ -285,6 +285,9 @@ public class RegistrarProveedorSqlServerTests : IAsyncLifetime
             return _repositorioReal.ExistePorIdAsync(proveedorId, cancellationToken);
         }
 
+        public Task<string?> ObtenerRutPorIdAsync(int proveedorId, CancellationToken cancellationToken = default) =>
+            _repositorioReal.ObtenerRutPorIdAsync(proveedorId, cancellationToken);
+
         public async Task<ResultadoAgregarProveedor> AgregarAsync(Proveedor proveedor, CancellationToken cancellationToken = default)
         {
             await _otroUsuarioGuarda();

@@ -37,6 +37,14 @@ public class RepositorioProveedores : IRepositorioProveedores
         return await _context.Proveedores.AnyAsync(proveedor => proveedor.Id == proveedorId,cancellationToken);
     }
 
+    public async Task<string?> ObtenerRutPorIdAsync(int proveedorId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Proveedores
+            .Where(proveedor => proveedor.Id == proveedorId)
+            .Select(proveedor => proveedor.Rut)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<ResultadoAgregarProveedor> AgregarAsync(Proveedor proveedor,CancellationToken cancellationToken = default)
     {
         // Add no marca solo al Proveedor: también marca las cuentas de Proveedor.CuentasBancarias.
