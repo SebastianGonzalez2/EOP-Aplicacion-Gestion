@@ -26,14 +26,15 @@ internal sealed class AzureBlobSimulado
 
     public TokenCredential Credencial { get; set; } = new CredencialDePrueba();
 
-    public ServicioAlmacenamientoBlob CrearServicio()
+    // Sin reintentos por defecto: si el simulado devuelve un error, el test lo ve enseguida y sin esperas.
+    public ServicioAlmacenamientoBlob CrearServicio(int reintentos = 0)
     {
         var opciones = new BlobClientOptions
         {
             Transport = new Azure.Core.Pipeline.HttpClientTransport(new HttpClient(new Manejador(this))),
         };
-        // Sin reintentos: si el simulado devuelve un error, el test lo ve enseguida y sin esperas.
-        opciones.Retry.MaxRetries = 0;
+        opciones.Retry.MaxRetries = reintentos;
+        opciones.Retry.Delay = TimeSpan.FromMilliseconds(1);
 
         var contenedor = new BlobContainerClient(
             new Uri("https://cuentadeprueba.blob.core.windows.net/documentos-eop"),

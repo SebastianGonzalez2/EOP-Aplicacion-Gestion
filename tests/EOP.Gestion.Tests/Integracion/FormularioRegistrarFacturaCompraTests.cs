@@ -14,10 +14,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace EOP.Gestion.Tests.Integracion;
 
-// S5-T14 a S5-T16: registro manual de facturas de compra (US-068), por HTTP a la app entera.
+// S5-T14 a S5-T17: registro manual de facturas de compra (US-068), por HTTP a la app entera.
 public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
 {
     // Distinto del RUT del cliente del proyecto, para comprobar que el receptor es EOP.
@@ -25,6 +26,7 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
 
     private readonly FormularioCrearProyectoTests.FabricaDePrueba _fabrica = new();
     private readonly CotizacionesHistoricasFalsas _cotizaciones = new();
+    private readonly FallasDeLaBase _fallas = new();
     private readonly WebApplicationFactory<Program> _app;
 
     public FormularioRegistrarFacturaCompraTests() => _app = CrearApp(RutEop);
@@ -248,6 +250,84 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         Assert.Empty(_fabrica.Azure.Pedidos);
     }
 
+    // ---------- Fallas técnicas (S5-T17) ----------
+
+    [Fact]
+    public async Task Post_AzureNoDisponible_LoInformaConservaLosDatosYPermiteReintentar()
+    {
+        Dictionary<string, string> campos = DatosValidos(CrearProveedor("Proveedor de prueba"));
+        int proyectoId = CrearProyecto();
+        using HttpClient cliente = CrearCliente("Supervisor");
+        _fabrica.Azure.Responder = _ => AzureBlobSimulado.Respuesta(HttpStatusCode.ServiceUnavailable, "ServerBusy");
+
+        HttpResponseMessage rechazo = await PublicarAsync(cliente, proyectoId, campos, "factura.pdf");
+
+        Assert.Equal(HttpStatusCode.OK, rechazo.StatusCode);
+        string html = WebUtility.HtmlDecode(await rechazo.Content.ReadAsStringAsync());
+        Assert.Contains(GuardarFacturaCompra.MensajeAlmacenamientoNoDisponible, html);
+        Assert.Contains("value=\"12.345\"", html);
+        Assert.Empty(ObtenerCompras());
+        ComprobarErrorRegistrado("TipoError=AlmacenamientoNoDisponibleException");
+
+        _fabrica.Azure.Responder = _ => AzureBlobSimulado.Respuesta(HttpStatusCode.Created);
+
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            (await PublicarAsync(cliente, proyectoId, campos, "factura.pdf")).StatusCode);
+        Assert.Single(ObtenerCompras());
+    }
+
+    [Fact]
+    public async Task Post_AlmacenamientoSinConfigurar_LoInforma()
+    {
+        _fabrica.CrearAlmacenamiento = () => throw new InvalidOperationException("Falta AlmacenamientoBlob:NombreCuenta");
+
+        string html = await EnviarAsync(DatosValidos(CrearProveedor("Proveedor de prueba")), "factura.pdf");
+
+        Assert.Contains(GuardarFacturaCompra.MensajeAlmacenamientoNoDisponible, html);
+        Assert.DoesNotContain("NombreCuenta", html);
+        Assert.Empty(ObtenerCompras());
+    }
+
+    [Fact]
+    public async Task Post_FallaLaBaseAlGuardar_LoInformaYBorraElPdfSubido()
+    {
+        _fallas.AlAgregar = new TimeoutException("detalle interno");
+        _fabrica.Azure.Responder = pedido => AzureBlobSimulado.Respuesta(
+            pedido.Metodo == HttpMethod.Delete ? HttpStatusCode.Accepted : HttpStatusCode.Created);
+
+        string html = await EnviarAsync(DatosValidos(CrearProveedor("Proveedor de prueba")), "factura.pdf");
+
+        Assert.Contains(GuardarFacturaCompra.MensajeFallaAlRegistrar, html);
+        Assert.DoesNotContain("detalle interno", html);
+        Assert.Empty(ObtenerCompras());
+        Assert.Equal([HttpMethod.Put, HttpMethod.Delete], _fabrica.Azure.Pedidos.Select(p => p.Metodo));
+        Assert.Equal(_fabrica.Azure.Pedidos[0].Direccion.AbsolutePath, _fabrica.Azure.Pedidos[1].Direccion.AbsolutePath);
+        ComprobarErrorRegistrado("TipoError=TimeoutException");
+    }
+
+    [Fact]
+    public async Task Post_FallaLaBaseAlValidar_LoInformaYNoSubeElPdf()
+    {
+        _fallas.AlValidar = new TimeoutException("detalle interno");
+
+        string html = await EnviarAsync(DatosValidos(CrearProveedor("Proveedor de prueba")), "factura.pdf");
+
+        Assert.Contains(GuardarFacturaCompra.MensajeFallaAlRegistrar, html);
+        Assert.DoesNotContain("detalle interno", html);
+        Assert.Empty(_fabrica.Azure.Pedidos);
+        ComprobarErrorRegistrado("TipoError=TimeoutException");
+    }
+
+    private void ComprobarErrorRegistrado(string valor) =>
+        Assert.Contains(_fabrica.Logs.Entradas, e => e.Nivel == LogLevel.Error && e.Valores.Contains(valor));
+
+    private sealed class FallasDeLaBase
+    {
+        public Exception? AlValidar { get; set; }
+        public Exception? AlAgregar { get; set; }
+    }
+
     private List<FacturaCompra> ObtenerCompras()
     {
         using IServiceScope alcance = _fabrica.Services.CreateScope();
@@ -255,7 +335,7 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
     }
 
     // SQLite no tiene secuencias: numeramos contando. El correlativo real se prueba en FacturasCompraSqlServerTests.
-    private sealed class RepositorioSinSecuencia(EopDbContext contexto) : IRepositorioFacturasCompra
+    private sealed class RepositorioSinSecuencia(EopDbContext contexto, FallasDeLaBase fallas) : IRepositorioFacturasCompra
     {
         private readonly RepositorioFacturasCompra _real = new(contexto);
 
@@ -265,10 +345,17 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         public Task<bool> ExisteComprobanteActivoAsync(
             string rutEmisor, TipoComprobante tipoComprobante, string serie, string numeroReal,
             CancellationToken cancellationToken = default) =>
-            _real.ExisteComprobanteActivoAsync(rutEmisor, tipoComprobante, serie, numeroReal, cancellationToken);
+            fallas.AlValidar != null
+                ? Task.FromException<bool>(fallas.AlValidar)
+                : _real.ExisteComprobanteActivoAsync(rutEmisor, tipoComprobante, serie, numeroReal, cancellationToken);
+
+        public Task<bool> ExisteCorrelativoAsync(int numeroCorrelativo, CancellationToken cancellationToken = default) =>
+            _real.ExisteCorrelativoAsync(numeroCorrelativo, cancellationToken);
 
         public Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default) =>
-            _real.AgregarAsync(factura, cancellationToken);
+            fallas.AlAgregar != null
+                ? Task.FromException<bool>(fallas.AlAgregar)
+                : _real.AgregarAsync(factura, cancellationToken);
     }
 
     private static Dictionary<string, string> DatosValidos(int proveedorId) => new()
@@ -338,6 +425,7 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
             .ConfigureTestServices(servicios =>
             {
                 servicios.AddSingleton<IServicioCotizaciones>(_cotizaciones);
+                servicios.AddSingleton(_fallas);
                 servicios.AddScoped<IRepositorioFacturasCompra, RepositorioSinSecuencia>();
                 servicios.AddSingleton<TimeProvider>(new RelojFijo(new DateTimeOffset(2026, 12, 23, 15, 0, 0, TimeSpan.Zero)));
             }));

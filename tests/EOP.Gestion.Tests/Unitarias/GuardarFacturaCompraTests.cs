@@ -9,7 +9,7 @@ using EOP.Gestion.Tests.Compartido;
 
 namespace EOP.Gestion.Tests.Unitarias;
 
-// S5-T16 (US-068): guardado de una factura de compra. Las validaciones están en ValidarFacturaCompraTests.
+// S5-T16 y S5-T17 (US-068): guardado de una factura de compra y manejo de sus fallas. Las validaciones están en ValidarFacturaCompraTests.
 public class GuardarFacturaCompraTests
 {
     private const string RutProveedor = "215521750017";
@@ -144,16 +144,111 @@ public class GuardarFacturaCompraTests
 
         Assert.Null(resultado.Codigo);
         Assert.Equal(ValidarFacturaCompra.MensajeDuplicado, resultado.Errores["NumeroReal"]);
+        Assert.Equal([AlmacenamientoFalso.Referencia], _almacenamiento.Eliminados);
+        Assert.Null(resultado.ReferenciaSinAsociar);
+    }
+
+    // ---------- Fallas técnicas (S5-T17) ----------
+
+    public static TheoryData<Exception> FallasDelAlmacenamiento => new()
+    {
+        new AlmacenamientoNoDisponibleException("sin conexión", null),
+        new InvalidOperationException("falta configurar el almacenamiento")
+    };
+
+    [Theory]
+    [MemberData(nameof(FallasDelAlmacenamiento))]
+    public async Task FallaElAlmacenamiento_LoInformaYNoGuardaLaFactura(Exception falla)
+    {
+        _almacenamiento.Falla = falla;
+
+        ResultadoGuardarFacturaCompra resultado = await GuardarAsync();
+
+        ComprobarFalla(resultado, GuardarFacturaCompra.MensajeAlmacenamientoNoDisponible, falla);
+        ComprobarQueNoSeGuardoNada(resultado);
+        Assert.Equal(1, _facturas.SiguienteCorrelativo);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FallaLaBase_LoInformaYBorraElPdfSubido(bool alNumerar)
+    {
+        var falla = new TimeoutException();
+        if (alNumerar)
+        {
+            _facturas.FallaAlNumerar = falla;
+        }
+        else
+        {
+            _facturas.FallaAlAgregar = falla;
+        }
+
+        ResultadoGuardarFacturaCompra resultado = await GuardarAsync();
+
+        ComprobarFalla(resultado, GuardarFacturaCompra.MensajeFallaAlRegistrar, falla);
+        Assert.Equal([AlmacenamientoFalso.Referencia], _almacenamiento.Eliminados);
+        Assert.Null(resultado.ReferenciaSinAsociar);
     }
 
     [Fact]
-    public async Task FallaElAlmacenamiento_NoSeGuardaLaFactura()
+    public async Task LaBaseFallaDespuesDeGuardar_ConservaElPdfEInformaElCodigo()
     {
-        _almacenamiento.Falla = new AlmacenamientoNoDisponibleException("sin conexión", null);
+        _facturas.FallaAlAgregar = new TimeoutException();
+        _facturas.GuardaAntesDeFallar = true;
 
-        await Assert.ThrowsAsync<AlmacenamientoNoDisponibleException>(() => GuardarAsync());
+        ResultadoGuardarFacturaCompra resultado = await GuardarAsync();
 
-        Assert.Empty(_facturas.Agregadas);
+        Assert.Empty(resultado.Errores);
+        Assert.Equal("FC-0001", resultado.Codigo);
+        Assert.Empty(_almacenamiento.Eliminados);
+    }
+
+    [Fact]
+    public async Task LaBaseNoRespondeAlComprobar_ConservaElPdfYDevuelveSuReferencia()
+    {
+        var falla = new TimeoutException();
+        _facturas.FallaAlAgregar = falla;
+        _facturas.FallaAlComprobar = new InvalidOperationException();
+
+        ResultadoGuardarFacturaCompra resultado = await GuardarAsync();
+
+        ComprobarFalla(resultado, GuardarFacturaCompra.MensajeSinConfirmar, falla);
+        Assert.Empty(_almacenamiento.Eliminados);
+        Assert.Equal(AlmacenamientoFalso.Referencia, resultado.ReferenciaSinAsociar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NoSePuedeBorrarElPdf_ConservaElMotivoYDevuelveLaReferencia(bool duplicado)
+    {
+        _facturas.OtroLlegoPrimero = duplicado;
+        _facturas.FallaAlAgregar = duplicado ? null : new TimeoutException();
+        _almacenamiento.FallaAlEliminar = new AlmacenamientoNoDisponibleException("sin conexión", null);
+
+        ResultadoGuardarFacturaCompra resultado = await GuardarAsync();
+
+        Assert.Equal(
+            duplicado ? ValidarFacturaCompra.MensajeDuplicado : GuardarFacturaCompra.MensajeFallaAlRegistrar,
+            Assert.Single(resultado.Errores).Value);
+        Assert.Equal(AlmacenamientoFalso.Referencia, resultado.ReferenciaSinAsociar);
+    }
+
+    [Fact]
+    public async Task LaSubidaNoSeCancelaAMitadDeCamino()
+    {
+        using var cancelacion = new CancellationTokenSource();
+        _almacenamiento.AlEmpezar = cancelacion.Cancel;
+
+        Assert.Equal("FC-0001", (await GuardarAsync(cancelacion: cancelacion.Token)).Codigo);
+    }
+
+    private static void ComprobarFalla(ResultadoGuardarFacturaCompra resultado, string mensaje, Exception falla)
+    {
+        Assert.Null(resultado.Codigo);
+        Assert.Equal((GuardarFacturaCompra.ClaveErrorGuardado, mensaje), (Assert.Single(resultado.Errores).Key, resultado.Errores.Values.Single()));
+        Assert.Equal(falla.GetType().Name, resultado.TipoDeFalla);
     }
 
     [Fact]
@@ -187,7 +282,10 @@ public class GuardarFacturaCompraTests
         public List<ArchivoParaGuardar> Archivos { get; } = [];
         public long BytesRecibidos { get; private set; }
         public Exception? Falla { get; set; }
+        public Action? AlEmpezar { get; set; }
         public Action? AlTerminar { get; set; }
+        public Exception? FallaAlEliminar { get; set; }
+        public List<string> Eliminados { get; } = [];
 
         public async Task<string> GuardarAsync(ArchivoParaGuardar archivo, CancellationToken cancellationToken = default)
         {
@@ -196,6 +294,7 @@ public class GuardarFacturaCompraTests
                 throw Falla;
             }
 
+            AlEmpezar?.Invoke();
             using var copia = new MemoryStream();
             await archivo.Contenido.CopyToAsync(copia, cancellationToken);
             BytesRecibidos = copia.Length;
@@ -206,5 +305,16 @@ public class GuardarFacturaCompraTests
 
         public Task<ArchivoDescargado?> ObtenerAsync(string referencia, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task EliminarNoRegistradoAsync(string referencia, CancellationToken cancellationToken = default)
+        {
+            if (FallaAlEliminar != null)
+            {
+                throw FallaAlEliminar;
+            }
+
+            Eliminados.Add(referencia);
+            return Task.CompletedTask;
+        }
     }
 }

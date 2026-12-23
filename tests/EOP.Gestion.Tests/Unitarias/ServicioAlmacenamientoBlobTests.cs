@@ -289,6 +289,63 @@ public class ServicioAlmacenamientoBlobTests
         AfirmarErrorRegistradoSinDatosSensibles(azure, estado, codigo, "obtener");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task Guardar_SinConexion_LanzaAlmacenamientoNoDisponibleConOSinReintentos(int reintentos)
+    {
+        var azure = new AzureBlobSimulado { Responder = _ => throw new HttpRequestException("sin red") };
+
+        await Assert.ThrowsAsync<AlmacenamientoNoDisponibleException>(
+            () => azure.CrearServicio(reintentos).GuardarAsync(CrearArchivo()));
+
+        Assert.Equal(reintentos + 1, azure.Pedidos.Count);
+        Assert.Single(azure.Logs.Entradas, e => e.Nivel == LogLevel.Error);
+    }
+
+    // ---------- Deshacer una subida (S5-T17) ----------
+
+    [Theory]
+    [InlineData(HttpStatusCode.Accepted, null)]
+    [InlineData(HttpStatusCode.NotFound, "BlobNotFound")]
+    public async Task EliminarNoRegistrado_BorraSoloEseArchivoYNoFallaSiYaNoEsta(HttpStatusCode estado, string? codigo)
+    {
+        var azure = new AzureBlobSimulado { Responder = _ => AzureBlobSimulado.Respuesta(estado, codigo) };
+        string referencia = $"facturas-compra/{Guid.NewGuid():N}.pdf";
+
+        await azure.CrearServicio().EliminarNoRegistradoAsync(referencia);
+
+        var pedido = Assert.Single(azure.Pedidos);
+        Assert.Equal(HttpMethod.Delete, pedido.Metodo);
+        Assert.Equal($"/documentos-eop/{referencia}", pedido.Direccion.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task EliminarNoRegistrado_AzureFalla_LanzaAlmacenamientoNoDisponible()
+    {
+        var azure = new AzureBlobSimulado
+        {
+            Responder = _ => AzureBlobSimulado.Respuesta(HttpStatusCode.ServiceUnavailable, "ServerBusy")
+        };
+
+        await Assert.ThrowsAsync<AlmacenamientoNoDisponibleException>(
+            () => azure.CrearServicio().EliminarNoRegistradoAsync($"facturas-compra/{Guid.NewGuid():N}.pdf"));
+
+        AfirmarErrorRegistradoSinDatosSensibles(azure, HttpStatusCode.ServiceUnavailable, "ServerBusy", "eliminar");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("facturas-compra/../otro.pdf")]
+    public async Task EliminarNoRegistrado_ReferenciaInvalida_NoLlamaAAzure(string referencia)
+    {
+        var azure = new AzureBlobSimulado();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => azure.CrearServicio().EliminarNoRegistradoAsync(referencia));
+
+        Assert.Empty(azure.Pedidos);
+    }
+
     [Fact]
     public async Task Guardar_FallaLaAutenticacion_LanzaAlmacenamientoNoDisponibleSinFiltrarElDetalle()
     {

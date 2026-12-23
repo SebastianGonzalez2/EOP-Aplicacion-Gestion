@@ -182,6 +182,18 @@ public class FacturasCompraSqlServerTests : IAsyncLifetime
         await Assert.ThrowsAsync<DbUpdateException>(() => AgregarAsync(CrearFactura(1, importe: 0)));
 
     [FactConSqlServer]
+    public async Task ExisteCorrelativo_DistingueLoGuardadoAunDespuesDeUnGuardadoFallido()
+    {
+        await GuardarAsync(CrearFactura(1));
+        using EopDbContext contexto = CrearContexto();
+        var repositorio = new RepositorioFacturasCompra(contexto);
+        await Assert.ThrowsAsync<DbUpdateException>(() => repositorio.AgregarAsync(CrearFactura(2, numeroReal: "5678", importe: 0)));
+
+        Assert.True(await repositorio.ExisteCorrelativoAsync(1));
+        Assert.False(await repositorio.ExisteCorrelativoAsync(2));
+    }
+
+    [FactConSqlServer]
     public async Task Correlativo_PasaDel9999YNoAfectaALasVentas()
     {
         using EopDbContext contexto = CrearContexto();

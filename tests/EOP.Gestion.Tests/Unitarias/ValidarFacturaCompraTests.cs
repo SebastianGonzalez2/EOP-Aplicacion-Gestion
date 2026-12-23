@@ -108,6 +108,10 @@ public class ValidarFacturaCompraTests
         public bool Existe { get; set; }
         public int SiguienteCorrelativo { get; set; } = 1;
         public bool OtroLlegoPrimero { get; set; }
+        public Exception? FallaAlNumerar { get; set; }
+        public Exception? FallaAlAgregar { get; set; }
+        public bool GuardaAntesDeFallar { get; set; }
+        public Exception? FallaAlComprobar { get; set; }
         public List<FacturaCompra> Agregadas { get; } = [];
         public (string, TipoComprobante, string, string)? ClaveConsultada { get; private set; }
 
@@ -122,16 +126,28 @@ public class ValidarFacturaCompraTests
         public Task<int> ObtenerSiguienteCorrelativoAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(SiguienteCorrelativo++);
+            return FallaAlNumerar != null
+                ? Task.FromException<int>(FallaAlNumerar)
+                : Task.FromResult(SiguienteCorrelativo++);
         }
+
+        public Task<bool> ExisteCorrelativoAsync(int numeroCorrelativo, CancellationToken cancellationToken = default) =>
+            FallaAlComprobar != null
+                ? Task.FromException<bool>(FallaAlComprobar)
+                : Task.FromResult(Agregadas.Any(f => f.NumeroCorrelativo == numeroCorrelativo));
 
         public Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!OtroLlegoPrimero)
+            if (!OtroLlegoPrimero && (FallaAlAgregar == null || GuardaAntesDeFallar))
             {
                 Agregadas.Add(factura);
+            }
+
+            if (FallaAlAgregar != null)
+            {
+                return Task.FromException<bool>(FallaAlAgregar);
             }
 
             return Task.FromResult(!OtroLlegoPrimero);
