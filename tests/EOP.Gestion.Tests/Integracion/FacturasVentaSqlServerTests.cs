@@ -295,6 +295,59 @@ public class FacturasVentaSqlServerTests : IAsyncLifetime
     }
 
     [FactConSqlServer]
+    public async Task NumeroNormalizado_SeGuardaSinSeparadores()
+    {
+        await GuardarAsync(CrearFactura(numeroReal: "12.34"));
+
+        using EopDbContext contexto = CrearContexto();
+
+        FacturaVenta guardada =
+            await contexto.FacturasVenta.SingleAsync();
+
+        Assert.Equal("1234", guardada.NumeroReal);
+    }
+
+    [FactConSqlServer]
+    public async Task ComprobanteNormalizadoDuplicado_LoRechazaElIndice()
+    {
+        await GuardarAsync(CrearFactura(numeroReal: "12.34"));
+
+        await ComprobarRechazoAsync(
+            CrearFactura(
+                correlativo: 2,
+                numeroReal: "1-234"),
+            "IX_FacturasVenta_ComprobanteActivo");
+    }
+
+    [FactConSqlServer]
+    public async Task ConsultaDuplicados_ConsideraLaIdentificacionCompleta()
+    {
+        await GuardarAsync(CrearFactura());
+
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        Assert.True(await repositorio.ExisteComprobanteActivoAsync(
+            "215521750025",
+            TipoComprobante.EFactura,
+            "A",
+            "1234"));
+
+        Assert.False(await repositorio.ExisteComprobanteActivoAsync(
+            "215521750025",
+            TipoComprobante.ETicket,
+            "A",
+            "1234"));
+
+        Assert.False(await repositorio.ExisteComprobanteActivoAsync(
+            "215521750025",
+            TipoComprobante.EFactura,
+            "B",
+            "1234"));
+    }
+
+    [FactConSqlServer]
     public async Task Secuencia_EntregaCorrelativosConsecutivos()
     {
         using EopDbContext contexto = CrearContexto();

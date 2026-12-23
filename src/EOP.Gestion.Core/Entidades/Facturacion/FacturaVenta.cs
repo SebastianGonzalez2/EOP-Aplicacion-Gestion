@@ -79,8 +79,8 @@ namespace EOP.Gestion.Core.Entidades.Facturacion
             ClienteId = clienteId;
             TipoComprobante = tipoComprobante;
             FechaEmision = fechaEmision;
-            Serie = serie;
-            NumeroReal = numeroReal;
+            Serie = NormalizadorIdentificacionComprobante.Normalizar(serie);
+            NumeroReal = NormalizadorIdentificacionComprobante.Normalizar(numeroReal);
             Importe = importe;
             Moneda = moneda;
             RutEmisor = rutEmisor;

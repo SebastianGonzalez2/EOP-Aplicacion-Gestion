@@ -32,6 +32,7 @@ using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Documentos;
 using EOP.Gestion.Core.Interfaces.Facturacion;
 using EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion;
 using EOP.Gestion.Infrastructure.Consultas.Facturacion;
+using EOP.Gestion.Core.CasosDeUso.Facturacion;
 
 namespace EOP.Gestion.Infrastructure;
 
@@ -119,6 +120,8 @@ public static class InyeccionDeDependencias
         services.AddScoped<IRepositorioDocumentos, RepositorioDocumentos>();
 
         services.AddScoped<IRepositorioFacturasVenta, RepositorioFacturasVenta>();
+
+        services.AddScoped<ValidarFacturaVenta>();
 
         // Consulta los datos que muestra la ficha de un proyecto.
         services.AddScoped<ConsultarProyectoDetalle>();
