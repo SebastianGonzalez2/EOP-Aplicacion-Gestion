@@ -19,7 +19,10 @@ public partial class GuardadoYEdicionNavegadorTests
         await IrAMenuAsync(pagina, "Presupuestos");
 
         ILocator fila = FilaDelListado(pagina, CodigoSegundo);
-        Assert.Equal("pointer", await fila.EvaluateAsync<string>("fila => getComputedStyle(fila).cursor"));
+        // La dirección cambia antes de que terminen de llegar los estilos y site.js, que es el que
+        // abre la fila. Esperamos a que la página esté cargada para no mirarla ni tocarla antes.
+        await pagina.WaitForLoadStateAsync(LoadState.Load);
+        await Expect(fila).ToHaveCSSAsync("cursor", "pointer");
 
         // Clic sobre el nombre del proyecto, que no es un enlace: lo resuelve la fila.
         await fila.GetByText("Proyecto Segundo").ClickAsync();
