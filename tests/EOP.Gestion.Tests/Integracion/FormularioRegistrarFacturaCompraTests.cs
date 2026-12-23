@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Infrastructure.Persistencia;
 using EOP.Gestion.Tests.Compartido;
@@ -114,7 +116,7 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         string html = await EnviarAsync(new() { ["ProveedorId"] = "999999" }, "factura.exe");
 
         Assert.Contains("El proveedor seleccionado no existe.", html);
-        Assert.Contains("El archivo debe ser un PDF.", html);
+        Assert.Contains("El archivo debe estar en formato PDF.", html);
     }
 
     [Fact]
@@ -140,6 +142,77 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         Assert.Contains("El guardado de facturas todavía no está disponible.", html);
         Assert.DoesNotContain("Otro proyecto", html);
         Assert.DoesNotContain("000000000000", html);
+    }
+
+    // ---------- Validaciones (S5-T15) ----------
+
+    [Theory]
+    [InlineData("Importe", "0", "El importe debe ser mayor que cero.")]
+    [InlineData("Importe", "-1500", "El importe debe ser mayor que cero.")]
+    [InlineData("Moneda", "3", null)]
+    [InlineData("TipoComprobante", "999", null)]
+    [InlineData("Serie", "---", "Ingresá la serie.")]
+    [InlineData("NumeroReal", "...", "Ingresá el número del comprobante.")]
+    public async Task Post_DatoInvalido_MarcaElCampoYNoSigue(string campo, string valor, string? mensaje)
+    {
+        Dictionary<string, string> campos = DatosValidos(CrearProveedor("Proveedor de prueba"));
+        campos[campo] = valor;
+
+        string html = await EnviarAsync(campos, "factura.pdf");
+
+        Assert.Matches($"<span[^>]*field-validation-error[^>]*data-valmsg-for=\"{campo}\"", html);
+        Assert.Contains(mensaje ?? string.Empty, html);
+        Assert.DoesNotContain("El guardado de facturas todavía no está disponible.", html);
+    }
+
+    [Fact]
+    public async Task Post_PdfFalso_SeRechaza()
+    {
+        string html = await EnviarAsync(
+            DatosValidos(CrearProveedor("Proveedor de prueba")),
+            "factura.pdf",
+            "%PDF-1.4\nDocumento falso\n%%EOF"u8.ToArray());
+
+        Assert.Contains("Seleccioná un PDF válido", html);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Post_ComprobanteRepetido_SoloSeRechazaSiLaOtraCompraEstaActiva(bool eliminada)
+    {
+        int proveedorId = CrearProveedor("Proveedor de prueba");
+        AgregarCompra(CrearProyecto(2), proveedorId, eliminada);
+
+        string html = await EnviarAsync(DatosValidos(proveedorId), "factura.pdf");
+
+        Assert.Equal(!eliminada, html.Contains("Ya existe una factura de compra activa con ese comprobante."));
+        Assert.Equal(eliminada, html.Contains("El guardado de facturas todavía no está disponible."));
+    }
+
+    private static Dictionary<string, string> DatosValidos(int proveedorId) => new()
+    {
+        ["ProveedorId"] = proveedorId.ToString(),
+        ["TipoComprobante"] = "111",
+        ["FechaEmision"] = "2026-12-20",
+        ["Serie"] = "a-01",
+        ["NumeroReal"] = "12.345",
+        ["Importe"] = "1500",
+        ["Moneda"] = "1"
+    };
+
+    private void AgregarCompra(int proyectoId, int proveedorId, bool eliminada)
+    {
+        using IServiceScope alcance = _fabrica.Services.CreateScope();
+        EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
+
+        var factura = new FacturaCompra(
+            "FC-0001", 1, proyectoId, proveedorId, TipoComprobante.EFactura, new DateOnly(2026, 12, 20),
+            "A01", "12345", 1500m, Moneda.UYU, contexto.Proveedores.Single(p => p.Id == proveedorId).Rut,
+            null, null, "facturas/prueba.pdf", "factura.pdf");
+        contexto.FacturasCompra.Add(factura);
+        contexto.Entry(factura).Property(f => f.Eliminada).CurrentValue = eliminada;
+        contexto.SaveChanges();
     }
 
     [Theory]
@@ -187,7 +260,8 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         Regex.Match(html, $"<select[^>]*id=\"{id}\".*?</select>", RegexOptions.Singleline).Value;
 
     // Abre el formulario para obtener el token antifalsificación y lo envía como multipart.
-    private async Task<string> EnviarAsync(Dictionary<string, string> campos, string? nombreArchivo)
+    private async Task<string> EnviarAsync(
+        Dictionary<string, string> campos, string? nombreArchivo, byte[]? pdf = null)
     {
         string ruta = Ruta(CrearProyecto());
         using HttpClient cliente = CrearCliente("Administrador");
@@ -205,7 +279,7 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
 
         if (nombreArchivo != null)
         {
-            contenido.Add(new ByteArrayContent("%PDF-1.7"u8.ToArray()), "PdfOriginal", nombreArchivo);
+            contenido.Add(new ByteArrayContent(pdf ?? PdfDePrueba.Crear()), "PdfOriginal", nombreArchivo);
         }
 
         HttpResponseMessage respuesta = await cliente.PostAsync(ruta, contenido);
@@ -237,15 +311,15 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         return proveedor.Id;
     }
 
-    private int CrearProyecto()
+    private int CrearProyecto(int correlativo = 1)
     {
         using IServiceScope alcance = _fabrica.Services.CreateScope();
         EopDbContext contexto = alcance.ServiceProvider.GetRequiredService<EopDbContext>();
 
         var proyecto = new Proyecto
         {
-            Codigo = "PRO-20261222-COMPRAS-0001",
-            NumeroCorrelativo = 1,
+            Codigo = $"PRO-20261222-COMPRAS-{correlativo:D4}",
+            NumeroCorrelativo = correlativo,
             Nombre = "Obra de prueba",
             ClienteId = _fabrica.ClienteActivoId,
             TipoProyectoId = _fabrica.TipoProyectoId,
