@@ -36,16 +36,31 @@ public partial class GuardadoYEdicionNavegadorTests
         await IrAMenuAsync(pagina, "Presupuestos");
 
         ILocator fila = FilaDelListado(pagina, CodigoSegundo);
-        LocatorBoundingBoxResult aprobar = (await fila.GetByRole(AriaRole.Link, new() { Name = "Aprobar" }).BoundingBoxAsync())!;
-        LocatorBoundingBoxResult rechazar = (await fila.GetByRole(AriaRole.Link, new() { Name = "Rechazar" }).BoundingBoxAsync())!;
-        LocatorBoundingBoxResult solicitud = (await fila.GetByRole(AriaRole.Link, new() { Name = "Solicitud de modificación" }).BoundingBoxAsync())!;
+        // Las letras propias de la app llegan un poquito después que la página, y cuando
+        // llegan la tabla reacomoda sus columnas. Por eso esperamos a que estén cargadas
+        // y medimos los tres botones de una sola vez, como en una única foto. Si los
+        // medimos de a uno, la tabla se puede mover entre medida y medida.
+        double[] medidas = await fila.EvaluateAsync<double[]>(
+            """
+            async fila => {
+                await document.fonts.ready;
+                return [...fila.querySelectorAll('.acciones-fila a')].flatMap(boton => {
+                    const caja = boton.getBoundingClientRect();
+                    return [caja.x, caja.y, caja.width];
+                });
+            }
+            """);
+
+        // Tres botones (Aprobar, Rechazar y Solicitud de modificación), con x, y, ancho cada uno.
+        Assert.Equal(9, medidas.Length);
+        var (aprobar, rechazar, solicitud) = (medidas[0..3], medidas[3..6], medidas[6..9]);
 
         // Una debajo de la otra, alineadas a la izquierda y del mismo ancho.
-        Assert.True(aprobar.Y < rechazar.Y && rechazar.Y < solicitud.Y);
-        Assert.Equal(aprobar.X, rechazar.X, 0.5);
-        Assert.Equal(aprobar.X, solicitud.X, 0.5);
-        Assert.Equal(aprobar.Width, rechazar.Width, 0.5);
-        Assert.Equal(aprobar.Width, solicitud.Width, 0.5);
+        Assert.True(aprobar[1] < rechazar[1] && rechazar[1] < solicitud[1]);
+        Assert.Equal(aprobar[0], rechazar[0], 0.5);
+        Assert.Equal(aprobar[0], solicitud[0], 0.5);
+        Assert.Equal(aprobar[2], rechazar[2], 0.5);
+        Assert.Equal(aprobar[2], solicitud[2], 0.5);
 
         // Ya no hace falta la flecha para abrir el presupuesto.
         await Expect(fila.Locator(".bi-chevron-right")).ToHaveCountAsync(0);
