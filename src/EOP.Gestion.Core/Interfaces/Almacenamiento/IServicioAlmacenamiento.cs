@@ -2,7 +2,7 @@ using EOP.Gestion.Core.DTOs.Almacenamiento;
 
 namespace EOP.Gestion.Core.Interfaces.Almacenamiento;
 
-// Core dice QUÉ necesita hacer con los archivos privados (guardarlos y recuperarlos), e
+// Core dice QUÉ necesita hacer con los archivos privados (guardarlos, recuperarlos y deshacer una subida), e
 // Infrastructure resuelve CÓMO (hoy, con Azure Blob Storage). Así los casos de uso no se
 // enteran de que existe Azure y se pueden probar con un servicio falso.
 //
@@ -25,4 +25,10 @@ public interface IServicioAlmacenamiento
     // Si la referencia no tiene el formato que genera GuardarAsync lanza ArgumentException;
     // si Azure falla lanza AlmacenamientoNoDisponibleException.
     Task<ArchivoDescargado?> ObtenerAsync(string referencia,CancellationToken cancellationToken = default);
+
+    // Deshace una subida: borra un archivo que se acaba de guardar y que no quedó registrado en la
+    // base, para que no quede suelto. NO es para las bajas: los documentos y las facturas se
+    // eliminan de forma lógica y su archivo original se conserva.
+    // Si el archivo ya no está, no hace nada. Las excepciones son las mismas que en ObtenerAsync.
+    Task EliminarNoRegistradoAsync(string referencia,CancellationToken cancellationToken = default);
 }

@@ -234,7 +234,7 @@ Detalles:
 - Una restricción de la base (`CK_Presupuestos_PdfComercialCompleto`) obliga a que la referencia y el nombre vayan juntos: o están los dos o no está ninguno.
 - La referencia es lo único que une los dos mundos. Si se perdiera, no habría forma de encontrar el archivo en Azure.
 - El nombre en Azure y el que ve la gente son **distintos a propósito**: el de Azure es aleatorio y seguro, y el otro es el que RF-44 pide para los usuarios.
-- Como los documentos se «eliminan» de forma lógica en este sistema, el archivo original **se conserva** en Azure (`AGENTS.md`). Por eso `IServicioAlmacenamiento` tampoco tiene un método para borrar.
+- Como los documentos se «eliminan» de forma lógica en este sistema, el archivo original **se conserva** en Azure (`AGENTS.md`). El único borrado de `IServicioAlmacenamiento`, `EliminarNoRegistradoAsync`, es para deshacer la subida de un archivo que no llegó a registrarse en la base; hoy lo usan las facturas de compra (S5-T17).
 
 ---
 
@@ -275,7 +275,7 @@ Detalles:
 - **Falla real de Azure** (sin red o sin permiso) al cargar y al consultar: solo está cubierta con el Azure simulado.
 - **Pruebas negativas de acceso:** probar una identidad sin el rol y una IP no autorizada (esperado: acceso denegado y falla controlada).
 - **Permisos por rol en el entorno publicado:** no se probaron ahí (hay un solo usuario); están cubiertos por pruebas automáticas.
-- **Recuperación de archivos:** la eliminación temporal (14 días) y el versionado están configurados en Azure, pero **no se probó recuperar** un archivo borrado o una versión anterior. Además, como la aplicación nunca sobrescribe ni borra, esas protecciones hoy solo cubrirían una operación manual en el portal.
+- **Recuperación de archivos:** la eliminación temporal (14 días) y el versionado están configurados en Azure, pero **no se probó recuperar** un archivo borrado o una versión anterior. Además, como la aplicación nunca sobrescribe y solo borra archivos que no llegaron a registrarse, esas protecciones hoy cubrirían sobre todo una operación manual en el portal.
 - **Tamaño máximo del PDF comercial:** sin definir (sección 6).
 - **Archivos huérfanos:** si Azure guarda un archivo y después falla SQL Server, o si se reemplaza un PDF, los archivos sin asociar quedan en Azure. No hay un proceso que los revise ni los limpie.
 - **Producción:** todo lo anterior se probó en desarrollo y en el entorno de pruebas (plan gratuito). No hay un entorno de producción definitivo configurado.

@@ -50,6 +50,17 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
                     cancellationToken);
         }
 
+        public async Task<bool> ExisteCorrelativoAsync(
+            int numeroCorrelativo,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.FacturasCompra
+                .AsNoTracking()
+                .AnyAsync(
+                    factura => factura.NumeroCorrelativo == numeroCorrelativo,
+                    cancellationToken);
+        }
+
         public async Task<bool> AgregarAsync(
             FacturaCompra factura,
             CancellationToken cancellationToken = default)

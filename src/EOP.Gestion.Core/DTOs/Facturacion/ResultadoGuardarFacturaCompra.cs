@@ -8,5 +8,12 @@ namespace EOP.Gestion.Core.DTOs.Facturacion
 
         // Los motivos del rechazo, por campo. Queda vacío si la factura se guardó.
         public Dictionary<string, string> Errores { get; set; } = new();
+
+        // Datos para los logs, no para mostrar (RNF-12). El tipo de la excepción, si hubo
+        // una falla técnica del almacenamiento o de la base.
+        public string? TipoDeFalla { get; set; }
+
+        // La referencia del PDF subido que pudo quedar sin factura, para poder revisarlo.
+        public string? ReferenciaSinAsociar { get; set; }
     }
 }

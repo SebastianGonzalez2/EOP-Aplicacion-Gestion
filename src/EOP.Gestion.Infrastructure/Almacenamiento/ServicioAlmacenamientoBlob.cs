@@ -155,6 +155,29 @@ public sealed class ServicioAlmacenamientoBlob : IServicioAlmacenamiento
         }
     }
 
+    // Deshace una subida que no se llegó a registrar en la base. No se usa para las bajas lógicas.
+    public async Task EliminarNoRegistradoAsync(
+        string referencia,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarReferencia(referencia);
+
+        try
+        {
+            BlobClient blob = _contenedor.GetBlobClient(referencia);
+
+            await blob.DeleteIfExistsAsync(cancellationToken: cancellationToken);
+
+            _logger.LogInformation(
+                "Se borró de Blob Storage un archivo que no llegó a registrarse. Referencia: {Referencia}.",
+                referencia);
+        }
+        catch (Exception falla) when (EsFallaDeAzure(falla))
+        {
+            throw ConvertirFalla(falla, "eliminar", referencia);
+        }
+    }
+
     private static void ValidarArchivoParaGuardar(ArchivoParaGuardar archivo)
     {
         ArgumentNullException.ThrowIfNull(archivo);
@@ -219,10 +242,13 @@ public sealed class ServicioAlmacenamientoBlob : IServicioAlmacenamiento
     }
 
     // Las fallas que esperamos de Azure: error HTTP del servicio (sin permiso, no disponible,
-    // sin red, etc.) o imposibilidad de obtener el token de Microsoft Entra ID.
+    // sin red, etc.) o imposibilidad de obtener el token de Microsoft Entra ID. Cuando no hay red,
+    // el SDK reintenta varias veces y al final junta todos los errores en un AggregateException.
     private static bool EsFallaDeAzure(Exception falla)
     {
-        return falla is RequestFailedException || falla is AuthenticationFailedException;
+        return falla is RequestFailedException
+            || falla is AuthenticationFailedException
+            || falla is AggregateException;
     }
 
     private AlmacenamientoNoDisponibleException ConvertirFalla(Exception falla, string operacion, string referencia)

@@ -15,6 +15,10 @@ namespace EOP.Gestion.Core.Interfaces.Facturacion
             string numeroReal,
             CancellationToken cancellationToken = default);
 
+        // Dice si la factura con ese correlativo quedó guardada. Sirve para salir de la duda
+        // cuando la base falló justo al guardar.
+        Task<bool> ExisteCorrelativoAsync(int numeroCorrelativo, CancellationToken cancellationToken = default);
+
         // Devuelve false si ya hay una factura de compra activa con el mismo comprobante.
         Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default);
     }

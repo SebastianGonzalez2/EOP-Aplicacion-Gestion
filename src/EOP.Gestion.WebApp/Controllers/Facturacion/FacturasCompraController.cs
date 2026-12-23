@@ -23,19 +23,22 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly DatosFiscalesEop _datosFiscalesEop;
         private readonly ValidarFacturaCompra _validarFacturaCompra;
         private readonly GuardarFacturaCompra _guardarFacturaCompra;
+        private readonly ILogger<FacturasCompraController> _logger;
 
         public FacturasCompraController(
             ConsultarProyectoDetalle consultarProyecto,
             ConsultarProveedoresParaSeleccion consultarProveedores,
             DatosFiscalesEop datosFiscalesEop,
             ValidarFacturaCompra validarFacturaCompra,
-            GuardarFacturaCompra guardarFacturaCompra)
+            GuardarFacturaCompra guardarFacturaCompra,
+            ILogger<FacturasCompraController> logger)
         {
             _consultarProyecto = consultarProyecto;
             _consultarProveedores = consultarProveedores;
             _datosFiscalesEop = datosFiscalesEop;
             _validarFacturaCompra = validarFacturaCompra;
             _guardarFacturaCompra = guardarFacturaCompra;
+            _logger = logger;
         }
 
         // El id de la ruta es el del proyecto desde el que se inicia el registro.
@@ -109,9 +112,45 @@ namespace EOP.Gestion.WebApp.Controllers
                 ContenidoPdf = contenidoPdf
             };
 
-            ResultadoGuardarFacturaCompra resultado = await _guardarFacturaCompra.EjecutarAsync(
-                datos,
-                HttpContext.RequestAborted);
+            ResultadoGuardarFacturaCompra resultado;
+
+            try
+            {
+                resultado = await _guardarFacturaCompra.EjecutarAsync(
+                    datos,
+                    HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                // El usuario cerró la pestaña: no es una falla y no hay a quién avisarle.
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                // Por ejemplo, la base dejó de responder mientras validábamos. Todavía no se subió
+                // el PDF, así que alcanza con avisar (RNF-13). Registramos solo el tipo de error
+                // porque el mensaje puede traer datos de la factura (RNF-12).
+                _logger.LogError(
+                    "No se pudo guardar una factura de compra del proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                ModelState.AddModelError(string.Empty, GuardarFacturaCompra.MensajeFallaAlRegistrar);
+
+                return View(modelo);
+            }
+
+            if (resultado.TipoDeFalla != null || resultado.ReferenciaSinAsociar != null)
+            {
+                // La referencia permite encontrar el PDF si quedó en el almacenamiento sin su factura.
+                _logger.LogError(
+                    "No se pudo guardar una factura de compra del proyecto {ProyectoId}. Tipo de error: {TipoError}. Referencia sin asociar: {Referencia}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    resultado.TipoDeFalla,
+                    resultado.ReferenciaSinAsociar,
+                    HttpContext.TraceIdentifier);
+            }
 
             if (resultado.Errores.Count > 0)
             {
@@ -172,10 +211,11 @@ namespace EOP.Gestion.WebApp.Controllers
         {
             foreach (KeyValuePair<string, string> error in errores)
             {
-                // El RUT de EOP y la cotización son datos automáticos, así que su
-                // error va en el resumen general y no debajo de un campo.
+                // El RUT de EOP y la cotización son datos automáticos, y las fallas técnicas no
+                // son de ningún campo: van en el resumen general y no debajo de un campo.
                 if (error.Key == nameof(RegistrarFacturaCompraViewModel.RutReceptor) ||
-                    error.Key == GuardarFacturaCompra.ClaveErrorCotizacion)
+                    error.Key == GuardarFacturaCompra.ClaveErrorCotizacion ||
+                    error.Key == GuardarFacturaCompra.ClaveErrorGuardado)
                 {
                     ModelState.AddModelError(string.Empty, error.Value);
                 }

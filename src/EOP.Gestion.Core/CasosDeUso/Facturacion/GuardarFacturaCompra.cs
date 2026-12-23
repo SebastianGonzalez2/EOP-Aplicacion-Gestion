@@ -7,12 +7,14 @@ using EOP.Gestion.Core.Interfaces.Almacenamiento;
 using EOP.Gestion.Core.Interfaces.Cotizaciones;
 using EOP.Gestion.Core.Interfaces.Facturacion;
 using EOP.Gestion.Core.Interfaces.Proveedores;
+using EOP.Gestion.Core.ServiciosDominio.Facturacion;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
 
 namespace EOP.Gestion.Core.CasosDeUso.Facturacion
 {
     // S5-T16 (US-068, RF-104): registra una factura de compra con su PDF original,
     // el RUT que tiene hoy el proveedor y la cotización de la fecha de emisión.
+    // S5-T17: si algo falla, no queda una factura incompleta ni un PDF sin factura.
     public class GuardarFacturaCompra
     {
         // Carpeta del almacenamiento privado donde van estos PDF.
@@ -20,6 +22,18 @@ namespace EOP.Gestion.Core.CasosDeUso.Facturacion
 
         // La cotización no es un campo del formulario, por eso su error tiene una clave propia.
         public const string ClaveErrorCotizacion = "Cotizacion";
+
+        // Lo mismo para las fallas del almacenamiento o de la base (S5-T17).
+        public const string ClaveErrorGuardado = "Guardado";
+
+        public const string MensajeAlmacenamientoNoDisponible =
+            "No se guardó la factura porque el almacenamiento de archivos no está disponible. Adjuntá de nuevo el PDF e intentá más tarde.";
+
+        public const string MensajeFallaAlRegistrar =
+            "No se pudo guardar la factura. Adjuntá de nuevo el PDF e intentá más tarde.";
+
+        public const string MensajeSinConfirmar =
+            "No pudimos confirmar si la factura quedó guardada. Intentá registrarla de nuevo más tarde: si ya se guardó, te vamos a avisar que el comprobante existe.";
 
         public const string MensajeFechaFutura =
             "La fecha de emisión no puede ser posterior a hoy, porque todavía no hay cotización para ese día.";
@@ -107,42 +121,130 @@ namespace EOP.Gestion.Core.CasosDeUso.Facturacion
                 "application/pdf",
                 datos.ContenidoPdf!);
 
-            IServicioAlmacenamiento almacenamiento = _obtenerAlmacenamiento();
-            string referenciaPdf = await almacenamiento.GuardarAsync(archivo, cancellationToken);
+            // Desde acá no pasamos el cancellationToken a propósito: si el usuario cierra la pestaña
+            // en plena subida, el PDF podría quedar guardado sin que sepamos su referencia. Es más
+            // seguro terminar el registro.
+            IServicioAlmacenamiento almacenamiento;
+            string referenciaPdf;
 
-            // 5. Guardamos la factura. No pasamos el cancellationToken a propósito: el PDF ya está
-            // subido, así que terminamos el registro aunque el usuario cierre la pestaña.
-            int correlativo = await _repositorioFacturasCompra.ObtenerSiguienteCorrelativoAsync(
-                CancellationToken.None);
+            try
+            {
+                almacenamiento = _obtenerAlmacenamiento();
+                referenciaPdf = await almacenamiento.GuardarAsync(archivo, CancellationToken.None);
+            }
+            catch (Exception falla) when (falla is AlmacenamientoNoDisponibleException || falla is InvalidOperationException)
+            {
+                // InvalidOperationException es la que avisa que falta configurar el almacenamiento.
+                resultado.Errores.Add(ClaveErrorGuardado, MensajeAlmacenamientoNoDisponible);
+                resultado.TipoDeFalla = falla.GetType().Name;
+                return resultado;
+            }
 
-            var factura = new FacturaCompra(
-                correlativo,
-                datos.ProyectoId,
-                datos.ProveedorId.Value,
-                datos.TipoComprobante!.Value,
-                fechaEmision,
-                datos.Serie!,
-                datos.NumeroReal!,
-                datos.Importe!.Value,
-                datos.Moneda!.Value,
-                rutEmisor!,
-                cotizacion.Valor,
-                // La fecha de la publicación que usamos, que puede ser anterior a la de emisión.
-                cotizacion.FechaPublicacion,
-                referenciaPdf,
-                nombrePdf);
+            // 5. Guardamos la factura.
+            int? correlativo = null;
+            bool seGuardo;
 
-            bool seGuardo = await _repositorioFacturasCompra.AgregarAsync(factura, CancellationToken.None);
+            try
+            {
+                correlativo = await _repositorioFacturasCompra.ObtenerSiguienteCorrelativoAsync(
+                    CancellationToken.None);
+
+                var factura = new FacturaCompra(
+                    correlativo.Value,
+                    datos.ProyectoId,
+                    datos.ProveedorId.Value,
+                    datos.TipoComprobante!.Value,
+                    fechaEmision,
+                    datos.Serie!,
+                    datos.NumeroReal!,
+                    datos.Importe!.Value,
+                    datos.Moneda!.Value,
+                    rutEmisor!,
+                    cotizacion.Valor,
+                    // La fecha de la publicación que usamos, que puede ser anterior a la de emisión.
+                    cotizacion.FechaPublicacion,
+                    referenciaPdf,
+                    nombrePdf);
+
+                seGuardo = await _repositorioFacturasCompra.AgregarAsync(factura, CancellationToken.None);
+            }
+            catch (Exception falla)
+            {
+                await ResolverFallaAlRegistrarAsync(
+                    resultado, falla, correlativo, almacenamiento, referenciaPdf);
+                return resultado;
+            }
 
             if (!seGuardo)
             {
                 // Otra persona registró el mismo comprobante mientras guardábamos este.
                 resultado.Errores.Add("NumeroReal", ValidarFacturaCompra.MensajeDuplicado);
+                await BorrarPdfSinFacturaAsync(resultado, almacenamiento, referenciaPdf);
                 return resultado;
             }
 
-            resultado.Codigo = factura.Codigo;
+            resultado.Codigo = GeneradorCodigoFacturaCompra.Generar(correlativo.Value);
             return resultado;
+        }
+
+        // La base falló con el PDF ya subido. Antes de borrarlo nos fijamos si la factura quedó
+        // guardada: la conexión se puede cortar justo después de guardar, y en ese caso borrar el
+        // PDF dejaría una factura registrada sin su archivo.
+        private async Task ResolverFallaAlRegistrarAsync(
+            ResultadoGuardarFacturaCompra resultado,
+            Exception falla,
+            int? correlativo,
+            IServicioAlmacenamiento almacenamiento,
+            string referenciaPdf)
+        {
+            bool quedoGuardada = false;
+
+            // Si ni siquiera llegamos a tener un número, seguro que no se guardó nada.
+            if (correlativo.HasValue)
+            {
+                try
+                {
+                    quedoGuardada = await _repositorioFacturasCompra.ExisteCorrelativoAsync(
+                        correlativo.Value, CancellationToken.None);
+                }
+                catch (Exception)
+                {
+                    // La base sigue sin responder y no podemos saberlo. Dejamos el PDF donde está
+                    // y devolvemos su referencia para que quede en los logs.
+                    resultado.Errores.Add(ClaveErrorGuardado, MensajeSinConfirmar);
+                    resultado.TipoDeFalla = falla.GetType().Name;
+                    resultado.ReferenciaSinAsociar = referenciaPdf;
+                    return;
+                }
+            }
+
+            if (quedoGuardada)
+            {
+                resultado.Codigo = GeneradorCodigoFacturaCompra.Generar(correlativo!.Value);
+                return;
+            }
+
+            resultado.Errores.Add(ClaveErrorGuardado, MensajeFallaAlRegistrar);
+            resultado.TipoDeFalla = falla.GetType().Name;
+            await BorrarPdfSinFacturaAsync(resultado, almacenamiento, referenciaPdf);
+        }
+
+        // El PDF se subió pero la factura no se registró: lo borramos para que no quede suelto.
+        private static async Task BorrarPdfSinFacturaAsync(
+            ResultadoGuardarFacturaCompra resultado,
+            IServicioAlmacenamiento almacenamiento,
+            string referenciaPdf)
+        {
+            try
+            {
+                await almacenamiento.EliminarNoRegistradoAsync(referenciaPdf, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                // Si tampoco se puede borrar, el usuario tiene que ver igual por qué no se guardó
+                // la factura. Devolvemos la referencia para que quede en los logs.
+                resultado.ReferenciaSinAsociar = referenciaPdf;
+            }
         }
 
         // Devuelve la cotización para la fecha de emisión, o null si no hay una que se pueda usar.
