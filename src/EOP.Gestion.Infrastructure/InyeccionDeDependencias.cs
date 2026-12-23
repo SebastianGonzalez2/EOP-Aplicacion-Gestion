@@ -132,6 +132,9 @@ public static class InyeccionDeDependencias
 
         services.AddScoped<ConsultarDatosRegistroFacturaVenta>();
 
+        // Consulta las facturas de las pestañas de la ficha del proyecto.
+        services.AddScoped<ConsultarFacturasProyecto>();
+
         // Consulta los proyectos que muestra el listado general.
         services.AddScoped<ConsultarProyectos>();
 

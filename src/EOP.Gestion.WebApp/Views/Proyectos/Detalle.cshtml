@@ -136,53 +136,8 @@
                 break;
 
             case SeccionFichaProyecto.FacturasDeVenta:
-                @* S5-T11 (US-048): únicamente Supervisor y Administrador
-                   pueden acceder al registro manual de facturas de venta.
-                   El permiso también se controla en el Controller.
-                   El listado se implementa en una tarea posterior. *@
-
-                <div class="sin-resultados">
-                    <i class="bi bi-receipt" aria-hidden="true"></i>
-
-                    <h2>Facturas de venta</h2>
-
-                    <p>El listado de facturas todavía no está disponible.</p>
-
-                    @if (User.IsInRole("Administrador") || User.IsInRole("Supervisor"))
-                    {
-                        <a asp-controller="FacturasVenta"
-                           asp-action="Registrar"
-                           asp-route-id="@Model.Id"
-                           class="btn btn-primary">
-                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-                            Registrar factura de venta
-                        </a>
-                    }
-                </div>
-                break;
-
             case SeccionFichaProyecto.FacturasDeCompra:
-                @* S5-T14 (US-068): solo Supervisor y Administrador pueden iniciar
-                   el registro. El permiso también se controla en el Controller.
-                   El listado se implementa en una tarea posterior. *@
-                <div class="sin-resultados">
-                    <i class="bi @pestanaActual.Icono" aria-hidden="true"></i>
-
-                    <h2>Facturas de compra</h2>
-
-                    <p>El listado de facturas todavía no está disponible.</p>
-
-                    @if (User.IsInRole("Administrador") || User.IsInRole("Supervisor"))
-                    {
-                        <a asp-controller="FacturasCompra"
-                           asp-action="Registrar"
-                           asp-route-id="@Model.Id"
-                           class="btn btn-primary">
-                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-                            Registrar factura de compra
-                        </a>
-                    }
-                </div>
+                <partial name="_ListadoFacturas" model='ViewData["ListadoFacturas"]' />
                 break;
 
             default:

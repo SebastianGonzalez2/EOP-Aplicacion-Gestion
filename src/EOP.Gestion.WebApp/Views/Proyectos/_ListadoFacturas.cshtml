@@ -1,0 +1,128 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using System.Reflection
+@using EOP.Gestion.Core.Entidades.Facturacion
+@using EOP.Gestion.WebApp.ViewModels.Proyectos
+@model ListadoFacturasViewModel
+
+@* Facturas activas de una categoría del proyecto (US-036, RF-82), con la tabla de la sección 13 y el
+   «sin resultados» de la sección 17.1 de la guía de diseño. Son solo de consulta: una factura no se
+   edita ni se cambia de proyecto. *@
+
+@{
+    CultureInfo cultura = CultureInfo.GetCultureInfo("es-UY");
+
+    string titulo;
+    string columnaContraparte;
+    string controladorAlta;
+    string textoAlta;
+    string textoSinFacturas;
+    string icono;
+
+    if (Model.SonDeVenta)
+    {
+        titulo = "Facturas de venta";
+        columnaContraparte = "Cliente";
+        controladorAlta = "FacturasVenta";
+        textoAlta = "Registrar factura de venta";
+        textoSinFacturas = "Todavía no hay facturas de venta registradas";
+        icono = "bi-receipt";
+    }
+    else
+    {
+        titulo = "Facturas de compra";
+        columnaContraparte = "Proveedor";
+        controladorAlta = "FacturasCompra";
+        textoAlta = "Registrar factura de compra";
+        textoSinFacturas = "Todavía no hay facturas de compra registradas";
+        icono = "bi-cart";
+    }
+
+    // Es solo para la pantalla: el Controller del alta vuelve a controlar el rol.
+    bool puedeRegistrar = User.IsInRole("Administrador") || User.IsInRole("Supervisor");
+}
+
+<div data-listado-facturas>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">@titulo</h2>
+
+        @* Sin facturas, el botón va en el mensaje de «sin resultados» (sección 17.1). *@
+        @if (puedeRegistrar && Model.Facturas.Count > 0)
+        {
+            <a asp-controller="@controladorAlta" asp-action="Registrar" asp-route-id="@Model.ProyectoId"
+               class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>@textoAlta
+            </a>
+        }
+    </div>
+
+    @if (Model.Facturas.Count == 0)
+    {
+        <div class="sin-resultados" role="status">
+            <i class="bi @icono" aria-hidden="true"></i>
+            <h3>@textoSinFacturas</h3>
+            <p>Cuando se registre una, va a aparecer en este listado.</p>
+
+            @if (puedeRegistrar)
+            {
+                <a asp-controller="@controladorAlta" asp-action="Registrar" asp-route-id="@Model.ProyectoId"
+                   class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>@textoAlta
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Código</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Serie</th>
+                        <th scope="col">Número</th>
+                        <th scope="col">Fecha de emisión</th>
+                        <th scope="col">@columnaContraparte</th>
+                        <th scope="col" class="text-end">Importe</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var factura in Model.Facturas)
+                    {
+                        // El nombre del tipo está en el [Display] del enum.
+                        string nombreTipo = typeof(TipoComprobante)
+                            .GetField(factura.TipoComprobante.ToString())!
+                            .GetCustomAttribute<DisplayAttribute>()!
+                            .Name!;
+
+                        <tr>
+                            <td class="num fw-semibold">@factura.Codigo</td>
+                            <td class="col-texto">@nombreTipo</td>
+                            @* La serie y el número admiten textos largos: se parten en lugar de ensanchar la tabla. *@
+                            <td class="col-texto text-break">@factura.Serie</td>
+                            <td class="col-texto text-break num">@factura.NumeroReal</td>
+                            <td class="num">@factura.FechaEmision.ToString("dd/MM/yyyy", cultura)</td>
+                            <td class="col-texto text-break">@factura.NombreContraparte</td>
+                            @* Siempre dos decimales, y los demás solo si la factura los tiene: el importe original no se redondea. La moneda va al lado,
+                               así nunca se ve un importe sin saber en qué moneda está. *@
+                            <td class="num text-end">@factura.Moneda @factura.Importe.ToString("#,##0.00########", cultura)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <p class="text-body-secondary small mt-2 mb-0">
+            @if (Model.Facturas.Count == 1)
+            {
+                @:Se muestra 1 factura.
+            }
+            else
+            {
+                @:Se muestran @Model.Facturas.Count facturas.
+            }
+        </p>
+    }
+</div>
