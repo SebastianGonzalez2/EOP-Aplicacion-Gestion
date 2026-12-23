@@ -14,6 +14,7 @@ using EOP.Gestion.Infrastructure.Consultas.Documentos;
 using EOP.Gestion.Infrastructure.Consultas.Proveedores;
 using EOP.Gestion.Core.CasosDeUso.Presupuestos;
 using EOP.Gestion.Core.CasosDeUso.Documentos;
+using EOP.Gestion.Core.CasosDeUso.Facturacion;
 using EOP.Gestion.Core.CasosDeUso.Proyectos;
 using EOP.Gestion.Core.Interfaces.Presupuestos;
 using EOP.Gestion.Core.ServiciosDominio.Presupuestos;
@@ -206,6 +207,9 @@ builder.Services.AddScoped<AutorizarCargaDocumento>();
 
 // Guarda los documentos de un proyecto en el almacenamiento privado (US-033).
 builder.Services.AddScoped<GuardarDocumentoProyecto>();
+
+// Registra una factura de compra con su PDF, su cotización y su código FC-#### (US-068).
+builder.Services.AddScoped<GuardarFacturaCompra>();
 
 // Trae del almacenamiento privado el documento que se quiere descargar (US-034).
 builder.Services.AddScoped<DescargarDocumentoProyecto>();

@@ -1,10 +1,12 @@
 using EOP.Gestion.Core.CasosDeUso.Facturacion;
+using EOP.Gestion.Core.DTOs.Facturacion;
 using EOP.Gestion.Core.DTOs.Proveedores;
 using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Proveedores;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.WebApp.Servicios;
 using EOP.Gestion.WebApp.ViewModels.Facturacion;
+using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -20,17 +22,20 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly ConsultarProveedoresParaSeleccion _consultarProveedores;
         private readonly DatosFiscalesEop _datosFiscalesEop;
         private readonly ValidarFacturaCompra _validarFacturaCompra;
+        private readonly GuardarFacturaCompra _guardarFacturaCompra;
 
         public FacturasCompraController(
             ConsultarProyectoDetalle consultarProyecto,
             ConsultarProveedoresParaSeleccion consultarProveedores,
             DatosFiscalesEop datosFiscalesEop,
-            ValidarFacturaCompra validarFacturaCompra)
+            ValidarFacturaCompra validarFacturaCompra,
+            GuardarFacturaCompra guardarFacturaCompra)
         {
             _consultarProyecto = consultarProyecto;
             _consultarProveedores = consultarProveedores;
             _datosFiscalesEop = datosFiscalesEop;
             _validarFacturaCompra = validarFacturaCompra;
+            _guardarFacturaCompra = guardarFacturaCompra;
         }
 
         // El id de la ruta es el del proyecto desde el que se inicia el registro.
@@ -67,32 +72,62 @@ namespace EOP.Gestion.WebApp.Controllers
             // Abrimos el archivo para comprobar su contenido.
             using Stream? contenidoPdf = modelo.PdfOriginal?.OpenReadStream();
 
-            Dictionary<string, string> errores = await _validarFacturaCompra.EjecutarAsync(
-                modelo.ProveedorId,
-                modelo.TipoComprobante,
-                modelo.FechaEmision,
-                modelo.Serie,
-                modelo.NumeroReal,
-                modelo.Importe,
-                modelo.Moneda,
-                modelo.RutReceptor,
-                modelo.PdfOriginal?.FileName,
-                contenidoPdf,
-                HttpContext.RequestAborted);
-
-            AgregarErroresAlFormulario(errores);
-
             if (!ModelState.IsValid)
             {
+                // MVC ya encontró errores, así que no guardamos. Igual corremos nuestras
+                // validaciones para que el usuario vea todo lo que tiene que corregir.
+                Dictionary<string, string> errores = await _validarFacturaCompra.EjecutarAsync(
+                    modelo.ProveedorId,
+                    modelo.TipoComprobante,
+                    modelo.FechaEmision,
+                    modelo.Serie,
+                    modelo.NumeroReal,
+                    modelo.Importe,
+                    modelo.Moneda,
+                    modelo.RutReceptor,
+                    modelo.PdfOriginal?.FileName,
+                    contenidoPdf,
+                    HttpContext.RequestAborted);
+
+                AgregarErroresAlFormulario(errores);
+
                 return View(modelo);
             }
 
-            // El guardado definitivo se implementará en la S5-T16.
-            ModelState.AddModelError(
-                string.Empty,
-                "El guardado de facturas todavía no está disponible.");
+            var datos = new DatosFacturaCompraDto
+            {
+                ProyectoId = modelo.ProyectoId,
+                RutReceptor = modelo.RutReceptor,
+                ProveedorId = modelo.ProveedorId,
+                TipoComprobante = modelo.TipoComprobante,
+                FechaEmision = modelo.FechaEmision,
+                Serie = modelo.Serie,
+                NumeroReal = modelo.NumeroReal,
+                Importe = modelo.Importe,
+                Moneda = modelo.Moneda,
+                NombrePdf = modelo.PdfOriginal?.FileName,
+                ContenidoPdf = contenidoPdf
+            };
 
-            return View(modelo);
+            ResultadoGuardarFacturaCompra resultado = await _guardarFacturaCompra.EjecutarAsync(
+                datos,
+                HttpContext.RequestAborted);
+
+            if (resultado.Errores.Count > 0)
+            {
+                AgregarErroresAlFormulario(resultado.Errores);
+
+                return View(modelo);
+            }
+
+            TempData["MensajeExito"] =
+                "La factura de compra " + resultado.Codigo + " se registró correctamente.";
+
+            // Redirigimos para que recargar la página no vuelva a enviar la factura.
+            return RedirectToAction(
+                "Detalle",
+                "Proyectos",
+                new { id, seccion = SeccionFichaProyecto.FacturasDeCompra });
         }
 
         private async Task<bool> PrepararFormularioAsync(
@@ -137,9 +172,10 @@ namespace EOP.Gestion.WebApp.Controllers
         {
             foreach (KeyValuePair<string, string> error in errores)
             {
-                // El RUT de EOP es un dato automático, así que su error
-                // va en el resumen general y no debajo de un campo.
-                if (error.Key == nameof(RegistrarFacturaCompraViewModel.RutReceptor))
+                // El RUT de EOP y la cotización son datos automáticos, así que su
+                // error va en el resumen general y no debajo de un campo.
+                if (error.Key == nameof(RegistrarFacturaCompraViewModel.RutReceptor) ||
+                    error.Key == GuardarFacturaCompra.ClaveErrorCotizacion)
                 {
                     ModelState.AddModelError(string.Empty, error.Value);
                 }
