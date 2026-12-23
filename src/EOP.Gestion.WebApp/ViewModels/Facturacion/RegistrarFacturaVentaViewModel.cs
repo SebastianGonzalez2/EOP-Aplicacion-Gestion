@@ -12,22 +12,31 @@ namespace EOP.Gestion.WebApp.ViewModels.Facturacion
         // Estos datos los obtiene el servidor.
         // No permitimos que el usuario los cambie desde el formulario.
 
+        // Estos datos los obtiene el servidor.
+        // No permitimos que el usuario los cambie desde el formulario.
+
         [BindNever]
+        [ValidateNever]
         public int ProyectoId { get; set; }
 
         [BindNever]
+        [ValidateNever]
         public string NombreProyecto { get; set; } = string.Empty;
 
         [BindNever]
+        [ValidateNever]
         public string NombreCliente { get; set; } = string.Empty;
 
         [BindNever]
+        [ValidateNever]
         public string NombreEmisor { get; set; } = "EOP";
 
         [BindNever]
+        [ValidateNever]
         public string RutEmisor { get; set; } = string.Empty;
 
         [BindNever]
+        [ValidateNever]
         public string RutReceptor { get; set; } = string.Empty;
 
         // Datos que debe ingresar manualmente el usuario.

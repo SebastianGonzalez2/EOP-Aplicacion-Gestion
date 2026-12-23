@@ -1,5 +1,7 @@
-﻿using EOP.Gestion.Core.DTOs.Facturacion;
+﻿using EOP.Gestion.Core.CasosDeUso.Facturacion;
+using EOP.Gestion.Core.DTOs.Facturacion;
 using EOP.Gestion.Core.Entidades.Facturacion;
+using EOP.Gestion.Core.ServiciosDominio.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Facturacion;
 using EOP.Gestion.WebApp.Servicios;
 using EOP.Gestion.WebApp.ViewModels.Facturacion;
@@ -18,12 +20,16 @@ namespace EOP.Gestion.WebApp.Controllers
 
         private readonly DatosFiscalesEop _datosFiscalesEop;
 
+        private readonly ValidarFacturaVenta _validarFacturaVenta;
+
         public FacturasVentaController(
             ConsultarDatosRegistroFacturaVenta consultarDatosRegistro,
-            DatosFiscalesEop datosFiscalesEop)
+            DatosFiscalesEop datosFiscalesEop,
+            ValidarFacturaVenta validarFacturaVenta)
         {
             _consultarDatosRegistro = consultarDatosRegistro;
             _datosFiscalesEop = datosFiscalesEop;
+            _validarFacturaVenta = validarFacturaVenta;
         }
 
         [HttpGet]
@@ -32,7 +38,8 @@ namespace EOP.Gestion.WebApp.Controllers
         {
             var modelo = new RegistrarFacturaVentaViewModel();
 
-            bool proyectoEncontrado = await PrepararFormularioAsync(id, modelo);
+            bool proyectoEncontrado =
+                await PrepararFormularioAsync(id, modelo);
 
             if (!proyectoEncontrado)
             {
@@ -45,22 +52,63 @@ namespace EOP.Gestion.WebApp.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Administrador,Supervisor")]
-        public async Task<IActionResult> Registrar([FromRoute] int id,RegistrarFacturaVentaViewModel modelo)
+        public async Task<IActionResult> Registrar(
+            [FromRoute] int id,
+            RegistrarFacturaVentaViewModel modelo)
         {
             // Volvemos a obtener los datos desde la base.
             // No confiamos en valores enviados por el navegador.
-            bool proyectoEncontrado = await PrepararFormularioAsync(id, modelo);
+            bool proyectoEncontrado =
+                await PrepararFormularioAsync(id, modelo);
 
             if (!proyectoEncontrado)
             {
                 return NotFound();
             }
 
-            if (string.IsNullOrWhiteSpace(modelo.RutEmisor))
+            // Abrimos el archivo para comprobar su contenido.
+            using Stream? contenidoPdf =
+                modelo.PdfOriginal?.OpenReadStream();
+
+            Dictionary<string, string> errores =
+                await _validarFacturaVenta.EjecutarAsync(
+                    modelo.TipoComprobante,
+                    modelo.FechaEmision,
+                    modelo.Serie,
+                    modelo.NumeroReal,
+                    modelo.Importe,
+                    modelo.Moneda,
+                    modelo.RutEmisor,
+                    modelo.RutReceptor,
+                    modelo.PdfOriginal?.FileName,
+                    contenidoPdf,
+                    HttpContext.RequestAborted);
+
+            foreach (var error in errores)
             {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "El RUT de EOP todavía no está configurado.");
+                // Los RUT son datos automáticos, por eso mostramos
+                // sus errores en el resumen general del formulario.
+                if (error.Key == "RutEmisor" ||
+                    error.Key == "RutReceptor")
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        error.Value);
+                }
+                else
+                {
+                    // Evitamos repetir errores que MVC ya detectó.
+                    if (ModelState.TryGetValue(
+                        error.Key, out var estadoCampo)
+                        && estadoCampo.Errors.Count > 0)
+                    {
+                        continue;
+                    }
+
+                    ModelState.AddModelError(
+                        error.Key,
+                        error.Value);
+                }
             }
 
             if (!ModelState.IsValid)
@@ -93,7 +141,11 @@ namespace EOP.Gestion.WebApp.Controllers
             modelo.ProyectoId = datos.ProyectoId;
             modelo.NombreProyecto = datos.NombreProyecto;
             modelo.NombreCliente = datos.NombreCliente;
-            modelo.RutReceptor = datos.RutReceptor;
+
+            // El RUT receptor siempre sale del cliente asociado.
+            modelo.RutReceptor =
+                ValidadorRut.Normalizar(datos.RutReceptor);
+
             modelo.NombreEmisor = "EOP";
 
             modelo.RutEmisor =
@@ -103,10 +155,12 @@ namespace EOP.Gestion.WebApp.Controllers
             modelo.TiposComprobante = new List<SelectListItem>
             {
                 CrearOpcion(
-                    TipoComprobante.EFactura, "e-Factura (111)"),
+                    TipoComprobante.EFactura,
+                    "e-Factura (111)"),
 
                 CrearOpcion(
-                    TipoComprobante.ETicket, "e-Ticket (101)"),
+                    TipoComprobante.ETicket,
+                    "e-Ticket (101)"),
 
                 CrearOpcion(
                     TipoComprobante.NotaCreditoEFactura,
@@ -135,7 +189,8 @@ namespace EOP.Gestion.WebApp.Controllers
             return new SelectListItem
             {
                 Text = texto,
-                Value = ((int)tipo).ToString(CultureInfo.InvariantCulture)
+                Value = ((int)tipo).ToString(
+                    CultureInfo.InvariantCulture)
             };
         }
     }
