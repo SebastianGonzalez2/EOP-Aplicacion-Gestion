@@ -438,3 +438,45 @@ Las validaciones del envío (permiso, estado, PDF vigente, fecha futura y fecha 
 - [x] Registrar en este documento que la fecha real de S4-T18 es el 14/12/2026 y no la de su cierre en Trello.
 - [ ] Tener en cuenta esta fecha al reconstruir los gráficos del Sprint 4.
 - [ ] Incorporar la observación al documentar el Sprint 4.
+
+## 11. Observación de planificación — S4-T38 (planificar el sprint) con 0 horas reales
+
+**Fecha:** 17/12/2026.  
+**Tarea relacionada:** S4-T38 [GES] — Planificar el sprint.  
+**Clasificación:** observación sobre la planificación y las horas reales; no cambia requerimientos, historias de usuario ni código.
+
+### 11.1. Qué ocurrió
+
+Planificar el sprint no fue algo que hicimos en un día puntual. Fuimos armando y ajustando el sprint a lo largo de todo el Sprint 4: repartir tareas, acomodar Trello, mover cosas cuando aparecían cambios. No hubo una "reunión de planificación" con un horario concreto que se pueda medir aparte.
+
+### 11.2. Horas reales
+
+Por eso las horas reales de S4-T38 se registran en **0 horas** en Trello. No es que no se haya trabajado: el tiempo que llevó planificar ya está metido adentro de las horas que anotamos día a día en las demás tareas del sprint. Si además lo cargáramos acá, estaríamos contando dos veces el mismo tiempo.
+
+### 11.3. Seguimiento
+
+- [x] Registrar las horas reales de S4-T38 en Trello (0 horas) y pasar la tarjeta a Done.
+- [x] Registrar el motivo en la tarjeta de Trello.
+- [x] Registrar el motivo en este documento.
+- [ ] Incorporar la observación al documentar el Sprint 4.
+
+## 12. Observación de planificación — S4-T39 (seguimiento interno) con 0 horas reales
+
+**Fecha:** 17/12/2026.  
+**Tarea relacionada:** S4-T39 [GES] — Realizar seguimiento interno.  
+**Clasificación:** observación sobre la planificación y las horas reales; no cambia requerimientos, historias de usuario ni código.
+
+### 12.1. Qué ocurrió
+
+Igual que pasó con la planificación (sección 11), el seguimiento interno no fue algo que hicimos en un día puntual. Lo fuimos haciendo a lo largo de todo el Sprint 4: ver cómo venía cada tarea, qué se estaba trabando y qué dependía de qué. No hubo una instancia de seguimiento con un horario concreto que se pueda medir aparte.
+
+### 12.2. Horas reales
+
+Por eso las horas reales de S4-T39 se registran en **0 horas** en Trello. No es que no se haya hecho: el tiempo que llevó ya está metido adentro de las horas que anotamos día a día en las demás tareas del sprint. Si además lo cargáramos acá, estaríamos contando dos veces el mismo tiempo.
+
+### 12.3. Seguimiento
+
+- [x] Registrar las horas reales de S4-T39 en Trello (0 horas) y pasar la tarjeta a Done.
+- [x] Registrar el motivo en la tarjeta de Trello.
+- [x] Registrar el motivo en este documento.
+- [ ] Incorporar la observación al documentar el Sprint 4.
