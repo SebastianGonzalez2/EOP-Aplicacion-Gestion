@@ -79,6 +79,9 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     // Correlativo global e independiente de las facturas de venta.
     public const string NombreSecuenciaFacturasVenta = "SecuenciaFacturasVenta";
 
+    // El de las facturas de compra es otro, así una serie no afecta a la otra (RF-104).
+    public const string NombreSecuenciaFacturasCompra = "SecuenciaFacturasCompra";
+
     // Se ejecuta cuando Entity Framework construye el modelo
     // de datos de la aplicación.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -118,6 +121,12 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
                 .StartsAt(GeneradorCodigoFacturaVenta.CorrelativoMinimo)
                 .IncrementsBy(1)
                 .HasMin(GeneradorCodigoFacturaVenta.CorrelativoMinimo);
+
+            // La de compras funciona igual, con su propia numeración.
+            modelBuilder.HasSequence<int>(NombreSecuenciaFacturasCompra)
+                .StartsAt(GeneradorCodigoFacturaCompra.CorrelativoMinimo)
+                .IncrementsBy(1)
+                .HasMin(GeneradorCodigoFacturaCompra.CorrelativoMinimo);
         }
 
         /*

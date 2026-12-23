@@ -55,7 +55,6 @@ namespace EOP.Gestion.Core.Entidades.Facturacion
         }
 
         public FacturaCompra(
-            string codigo,
             int numeroCorrelativo,
             int proyectoId,
             int proveedorId,
@@ -71,7 +70,7 @@ namespace EOP.Gestion.Core.Entidades.Facturacion
             string referenciaPdf,
             string nombrePdf)
         {
-            Codigo = codigo;
+            Codigo = GeneradorCodigoFacturaCompra.Generar(numeroCorrelativo);
             NumeroCorrelativo = numeroCorrelativo;
             ProyectoId = proyectoId;
             ProveedorId = proveedorId;

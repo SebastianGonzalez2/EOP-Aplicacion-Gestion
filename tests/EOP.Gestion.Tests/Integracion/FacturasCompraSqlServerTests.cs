@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EOP.Gestion.Tests.Integracion;
 
-// S5-T15 (US-068): la tabla de facturas de compra y su clave fiscal, contra SQL Server real.
+// S5-T15 y S5-T16 (US-068): tabla, clave fiscal, correlativo y guardado de las facturas de compra, contra SQL Server real.
 public class FacturasCompraSqlServerTests : IAsyncLifetime
 {
     private const string RutProveedor = "215521750017";
@@ -141,14 +141,89 @@ public class FacturasCompraSqlServerTests : IAsyncLifetime
         Assert.Contains(restriccion, excepcion.GetBaseException().Message);
     }
 
+    // ---------- Guardado (S5-T16) ----------
+
+    [FactConSqlServer]
+    public async Task Agregar_ConservaLosDatosYElRutHistorico()
+    {
+        var fechaCotizacion = new DateOnly(2026, 12, 18);
+        Assert.True(await AgregarAsync(CrearFactura(1, moneda: Moneda.USD, cotizacion: 40.123456m, fechaCotizacion: fechaCotizacion)));
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            (await contexto.Proveedores.SingleAsync(p => p.Id == _proveedorId)).Rut = "210000010014";
+            await contexto.SaveChangesAsync();
+        }
+
+        using EopDbContext lectura = CrearContexto();
+        FacturaCompra guardada = await lectura.FacturasCompra.SingleAsync();
+        Assert.Equal(("FC-0001", 1), (guardada.Codigo, guardada.NumeroCorrelativo));
+        Assert.Equal((_proyectoId, _proveedorId), (guardada.ProyectoId, guardada.ProveedorId));
+        Assert.Equal(RutProveedor, guardada.RutEmisor);
+        Assert.Equal((1500m, Moneda.USD), (guardada.Importe, guardada.Moneda));
+        Assert.Equal((40.123456m, fechaCotizacion), (guardada.CotizacionAplicada, guardada.FechaCotizacionAplicada));
+        Assert.Equal(("facturas/prueba.pdf", "factura.pdf"), (guardada.ReferenciaPdf, guardada.NombrePdf));
+        Assert.False(guardada.Eliminada);
+    }
+
+    [FactConSqlServer]
+    public async Task Agregar_ElMismoComprobanteALaVez_GuardaUnoSolo()
+    {
+        bool[] resultados = await Task.WhenAll(
+            Enumerable.Range(1, 5).Select(correlativo => AgregarAsync(CrearFactura(correlativo))));
+
+        Assert.Single(resultados, guardada => guardada);
+        using EopDbContext contexto = CrearContexto();
+        Assert.Equal(1, await contexto.FacturasCompra.CountAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Agregar_OtroError_NoSeInformaComoDuplicado() =>
+        await Assert.ThrowsAsync<DbUpdateException>(() => AgregarAsync(CrearFactura(1, importe: 0)));
+
+    [FactConSqlServer]
+    public async Task Correlativo_PasaDel9999YNoAfectaALasVentas()
+    {
+        using EopDbContext contexto = CrearContexto();
+        var compras = new RepositorioFacturasCompra(contexto);
+
+        Assert.Equal(1, await compras.ObtenerSiguienteCorrelativoAsync());
+
+        await contexto.Database.ExecuteSqlRawAsync("ALTER SEQUENCE [SecuenciaFacturasCompra] RESTART WITH 9999");
+
+        Assert.Equal(9999, await compras.ObtenerSiguienteCorrelativoAsync());
+        Assert.Equal(10000, await compras.ObtenerSiguienteCorrelativoAsync());
+        Assert.Equal(1, await new RepositorioFacturasVenta(contexto).ObtenerSiguienteCorrelativoAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Correlativo_PedidosSimultaneos_NoSeRepite()
+    {
+        int[] correlativos = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
+        {
+            using EopDbContext contexto = CrearContexto();
+            return await new RepositorioFacturasCompra(contexto).ObtenerSiguienteCorrelativoAsync();
+        }));
+
+        Assert.Equal(Enumerable.Range(1, 10), correlativos.Order());
+    }
+
+    private async Task<bool> AgregarAsync(FacturaCompra factura)
+    {
+        using EopDbContext contexto = CrearContexto();
+        return await new RepositorioFacturasCompra(contexto).AgregarAsync(factura);
+    }
+
     private FacturaCompra CrearFactura(
         int correlativo,
         TipoComprobante tipo = TipoComprobante.EFactura,
         string numeroReal = "1234",
         decimal importe = 1500m,
-        Moneda moneda = Moneda.UYU) =>
-        new($"FC-{correlativo:D4}", correlativo, _proyectoId, _proveedorId, tipo, new DateOnly(2026, 12, 20),
-            "A", numeroReal, importe, moneda, RutProveedor, null, null, "facturas/prueba.pdf", "factura.pdf");
+        Moneda moneda = Moneda.UYU,
+        decimal? cotizacion = null,
+        DateOnly? fechaCotizacion = null) =>
+        new(correlativo, _proyectoId, _proveedorId, tipo, new DateOnly(2026, 12, 20),
+            "A", numeroReal, importe, moneda, RutProveedor, cotizacion, fechaCotizacion, "facturas/prueba.pdf", "factura.pdf");
 
     private async Task GuardarAsync(FacturaCompra factura, bool eliminada = false)
     {

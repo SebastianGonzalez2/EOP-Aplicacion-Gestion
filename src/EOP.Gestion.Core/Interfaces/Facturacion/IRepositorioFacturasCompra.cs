@@ -4,6 +4,9 @@ namespace EOP.Gestion.Core.Interfaces.Facturacion
 {
     public interface IRepositorioFacturasCompra
     {
+        // El próximo número para el código FC-####. Nunca devuelve dos veces el mismo.
+        Task<int> ObtenerSiguienteCorrelativoAsync(CancellationToken cancellationToken = default);
+
         // Recibe el RUT, la serie y el número ya normalizados, que es como quedan guardados.
         Task<bool> ExisteComprobanteActivoAsync(
             string rutEmisor,
@@ -11,5 +14,8 @@ namespace EOP.Gestion.Core.Interfaces.Facturacion
             string serie,
             string numeroReal,
             CancellationToken cancellationToken = default);
+
+        // Devuelve false si ya hay una factura de compra activa con el mismo comprobante.
+        Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default);
     }
 }

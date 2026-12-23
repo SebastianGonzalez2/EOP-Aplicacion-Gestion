@@ -22,6 +22,9 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("SecuenciaFacturasCompra")
+                .HasMin(1L);
+
             modelBuilder.HasSequence<int>("SecuenciaFacturasVenta")
                 .HasMin(1L);
 

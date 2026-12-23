@@ -13,6 +13,21 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
             _context = context;
         }
 
+        public async Task<int> ObtenerSiguienteCorrelativoAsync(
+            CancellationToken cancellationToken = default)
+        {
+            // El número lo entrega una secuencia de SQL Server, así dos personas que guardan a la
+            // vez no reciben el mismo. Si después falla el guardado, ese número se saltea.
+            // Usamos ToListAsync porque SQL Server no permite NEXT VALUE FOR en una subconsulta.
+            List<int> resultado = await _context.Database.SqlQueryRaw<int>(
+                    "SELECT NEXT VALUE FOR [" +
+                    EopDbContext.NombreSecuenciaFacturasCompra +
+                    "] AS [Value]")
+                .ToListAsync(cancellationToken);
+
+            return resultado.Single();
+        }
+
         public async Task<bool> ExisteComprobanteActivoAsync(
             string rutEmisor,
             TipoComprobante tipoComprobante,
@@ -33,6 +48,28 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
                         factura.Serie == serie &&
                         factura.NumeroReal == numeroReal,
                     cancellationToken);
+        }
+
+        public async Task<bool> AgregarAsync(
+            FacturaCompra factura,
+            CancellationToken cancellationToken = default)
+        {
+            _context.FacturasCompra.Add(factura);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+
+                return true;
+            }
+            catch (DbUpdateException excepcion) when (IndicesUnicos.RepitioElIndice(excepcion, IndicesUnicos.FacturasCompraComprobanteActivo))
+            {
+                // Dos personas registraron el mismo comprobante a la vez y la otra llegó primero.
+                // Sacamos la factura rechazada del contexto para que no se intente guardar de nuevo.
+                _context.ChangeTracker.Clear();
+
+                return false;
+            }
         }
     }
 }
