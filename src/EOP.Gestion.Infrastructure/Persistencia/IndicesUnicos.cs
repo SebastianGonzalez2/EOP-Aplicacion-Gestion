@@ -50,6 +50,9 @@ public static class IndicesUnicos
     // con la misma identificación fiscal.
     public const string FacturasVentaComprobanteActivo = "IX_FacturasVenta_ComprobanteActivo";
 
+    // S5-T15: lo mismo para las facturas de compra, que se controlan por separado.
+    public const string FacturasCompraComprobanteActivo = "IX_FacturasCompra_ComprobanteActivo";
+
     // Devuelve true solo si el guardado falló porque se repitió un valor en ese índice.
     //
     // El nombre del índice solo se puede sacar del texto del mensaje, porque SQL Server no lo da

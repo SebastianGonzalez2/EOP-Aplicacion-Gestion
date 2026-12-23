@@ -25,6 +25,7 @@ public class IndicesUnicosTests
         { typeof(MaterialProveedor), nameof(MaterialProveedor.MaterialId), IndicesUnicos.MaterialProveedoresMaterialIdProveedorId },
         { typeof(Usuario), nameof(Usuario.CorreoCorporativo), IndicesUnicos.UsuariosCorreoCorporativo },
         { typeof(FacturaVenta), nameof(FacturaVenta.RutEmisor), IndicesUnicos.FacturasVentaComprobanteActivo },
+        { typeof(FacturaCompra), nameof(FacturaCompra.RutEmisor), IndicesUnicos.FacturasCompraComprobanteActivo },
     };
 
     [Theory]

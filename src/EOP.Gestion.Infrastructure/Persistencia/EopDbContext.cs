@@ -57,6 +57,8 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
 
     public DbSet<FacturaVenta> FacturasVenta => Set<FacturaVenta>();
 
+    public DbSet<FacturaCompra> FacturasCompra => Set<FacturaCompra>();
+
     // Los tipos fijos con los que se clasifican los documentos de un proyecto (RF-59).
     public DbSet<TipoDocumento> TiposDocumento => Set<TipoDocumento>();
 
