@@ -264,10 +264,21 @@ public class FacturasCompraSqlServerTests : IAsyncLifetime
         Assert.Single(resultados, seElimino => seElimino);
     }
 
-    private async Task<bool> EliminarAsync(int facturaId)
+    [FactConSqlServer]
+    public async Task Eliminar_DesdeOtroProyecto_NoTocaLaFactura()
+    {
+        FacturaCompra factura = CrearFactura(1);
+        await GuardarAsync(factura);
+
+        Assert.False(await EliminarAsync(factura.Id, _proyectoId + 1));
+        Assert.True(await ExisteAsync());
+    }
+
+    private async Task<bool> EliminarAsync(int facturaId, int? proyectoId = null)
     {
         using EopDbContext contexto = CrearContexto();
-        return await new RepositorioEliminacionFacturas(contexto).MarcarCompraEliminadaAsync(facturaId);
+        return await new RepositorioEliminacionFacturas(contexto)
+            .MarcarCompraEliminadaAsync(proyectoId ?? _proyectoId, facturaId);
     }
 
     private async Task<bool> AgregarAsync(FacturaCompra factura)

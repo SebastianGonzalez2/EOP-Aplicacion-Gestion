@@ -1,4 +1,6 @@
+using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.Entidades.Clientes;
+using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Infrastructure.Persistencia;
@@ -10,6 +12,7 @@ using static Microsoft.Playwright.Assertions;
 namespace EOP.Gestion.Tests.EndToEnd;
 
 // S5-T14 (US-068): buscador de proveedores y carga del PDF del formulario de compra en un navegador real.
+// S5-T18 (US-049): cancelar y confirmar la eliminación de una factura desde la ficha.
 public sealed class FacturaCompraNavegadorTests : IAsyncLifetime
 {
     private readonly string _cadenaConexion = ServidorSqlDePrueba.CrearCadenaParaBaseNueva();
@@ -82,6 +85,53 @@ public sealed class FacturaCompraNavegadorTests : IAsyncLifetime
 
             Assert.True(await pagina.EvaluateAsync<bool>(
                 "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
+        }
+    }
+
+    [FactEnNavegador]
+    public async Task Supervisor_CancelaYDespuesConfirmaLaEliminacion()
+    {
+        await PrepararDatosAsync();
+        using (EopDbContext contexto = CrearContexto())
+        {
+            int proveedorId = (await contexto.Proveedores.FirstAsync()).Id;
+            contexto.FacturasCompra.Add(new FacturaCompra(1, _proyectoId, proveedorId, TipoComprobante.EFactura,
+                new DateOnly(2026, 12, 20), "A", "1234", 1500m, Moneda.UYU, "214873040018",
+                null, null, "facturas/prueba.pdf", "factura.pdf"));
+            await contexto.SaveChangesAsync();
+        }
+
+        var (_, objectId) = await App.CrearUsuarioAsync(RolUsuario.Supervisor);
+        IPage pagina = await App.IniciarSesionAsync(await App.AbrirNavegadorAsync(objectId, 375, 800));
+        await pagina.GotoAsync($"/Proyectos/Detalle/{_proyectoId}?seccion=FacturasDeCompra");
+
+        ILocator eliminar = pagina.GetByRole(AriaRole.Button, new() { Name = "Eliminar la factura de compra FC-0001" });
+        ILocator dialogo = pagina.GetByRole(AriaRole.Dialog);
+        ILocator cancelar = dialogo.Locator("[data-boton-cancelar]");
+
+        await eliminar.ClickAsync();
+        await Expect(dialogo).ToContainTextAsync("¿Eliminar la factura de compra FC-0001?");
+        await Expect(cancelar).ToBeFocusedAsync();
+        await AplicacionEnNavegador.CapturarAsync(pagina, "s5-t18-confirmacion");
+        await cancelar.ClickAsync();
+        await Expect(dialogo).ToBeHiddenAsync();
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Assert.False((await contexto.FacturasCompra.SingleAsync()).Eliminada);
+        }
+
+        await eliminar.ClickAsync();
+        await Expect(cancelar).ToBeFocusedAsync();
+        await dialogo.GetByRole(AriaRole.Button, new() { Name = "Eliminar factura" }).ClickAsync();
+
+        await Expect(pagina.GetByText("La factura de compra se eliminó correctamente.")).ToBeVisibleAsync();
+        await Expect(pagina.GetByText("Todavía no hay facturas de compra registradas")).ToBeVisibleAsync();
+        await AplicacionEnNavegador.CapturarAsync(pagina, "s5-t18-eliminada");
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Assert.True((await contexto.FacturasCompra.SingleAsync()).Eliminada);
         }
     }
 

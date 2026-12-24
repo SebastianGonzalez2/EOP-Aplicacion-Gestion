@@ -25,7 +25,7 @@ public class EliminarFacturaTests
         AgregarUsuario(rol);
 
         Assert.Equal(ResultadoEliminarFactura.Eliminada, await EliminarAsync(esVenta));
-        Assert.Equal([(esVenta, 7)], _eliminacion.Pedidos);
+        Assert.Equal([(esVenta, 3, 7)], _eliminacion.Pedidos);
     }
 
     [Theory]
@@ -57,7 +57,7 @@ public class EliminarFacturaTests
     {
         var casoDeUso = new EliminarFactura(_eliminacion, new VerificarUsuarioHabilitado(_usuarios));
 
-        return esVenta ? casoDeUso.EliminarVentaAsync(7, identidad) : casoDeUso.EliminarCompraAsync(7, identidad);
+        return esVenta ? casoDeUso.EliminarVentaAsync(3, 7, identidad) : casoDeUso.EliminarCompraAsync(3, 7, identidad);
     }
 
     private void AgregarUsuario(RolUsuario rol, bool activo = true) =>
@@ -73,17 +73,19 @@ public class EliminarFacturaTests
     private sealed class EliminacionFalsa : IRepositorioEliminacionFacturas
     {
         public bool EstaActiva { get; set; } = true;
-        public List<(bool EsVenta, int Id)> Pedidos { get; } = [];
+        public List<(bool EsVenta, int ProyectoId, int Id)> Pedidos { get; } = [];
 
-        public Task<bool> MarcarVentaEliminadaAsync(int facturaId, CancellationToken cancellationToken = default) =>
-            Anotar(true, facturaId);
+        public Task<bool> MarcarVentaEliminadaAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            Anotar(true, proyectoId, facturaId);
 
-        public Task<bool> MarcarCompraEliminadaAsync(int facturaId, CancellationToken cancellationToken = default) =>
-            Anotar(false, facturaId);
+        public Task<bool> MarcarCompraEliminadaAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            Anotar(false, proyectoId, facturaId);
 
-        private Task<bool> Anotar(bool esVenta, int facturaId)
+        private Task<bool> Anotar(bool esVenta, int proyectoId, int facturaId)
         {
-            Pedidos.Add((esVenta, facturaId));
+            Pedidos.Add((esVenta, proyectoId, facturaId));
             return Task.FromResult(EstaActiva);
         }
     }

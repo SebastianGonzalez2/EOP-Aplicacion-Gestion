@@ -157,6 +157,10 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["GET FacturasCompra/Registrar"] = AdministradorOSupervisor,
         ["POST FacturasCompra/Registrar"] = AdministradorOSupervisor,
 
+        // S5-T18 (US-049, RF-73): eliminar una factura es solo para Supervisor y Administrador.
+        ["POST EliminacionFacturas/Venta"] = AdministradorOSupervisor,
+        ["POST EliminacionFacturas/Compra"] = AdministradorOSupervisor,
+
         // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",

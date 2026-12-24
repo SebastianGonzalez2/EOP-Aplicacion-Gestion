@@ -261,9 +261,10 @@ public class FacturasVentaSqlServerTests : IAsyncLifetime
         {
             var eliminacion = new RepositorioEliminacionFacturas(contexto);
 
-            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(999999));
-            Assert.True(await eliminacion.MarcarVentaEliminadaAsync(original.Id));
-            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(original.Id));
+            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(original.ProyectoId, 999999));
+            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(original.ProyectoId + 1, original.Id));
+            Assert.True(await eliminacion.MarcarVentaEliminadaAsync(original.ProyectoId, original.Id));
+            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(original.ProyectoId, original.Id));
             Assert.False(await new RepositorioFacturasVenta(contexto).ExisteComprobanteActivoAsync(
                 original.RutEmisor, original.TipoComprobante, original.Serie, original.NumeroReal));
         }
