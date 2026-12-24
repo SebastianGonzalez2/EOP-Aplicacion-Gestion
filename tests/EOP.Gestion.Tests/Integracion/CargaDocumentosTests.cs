@@ -345,6 +345,313 @@ public sealed class CargaDocumentosTests : IDisposable
         AssertNadaGuardado();
     }
 
+    // S5-T25: verificamos el recorrido completo de cada formato
+    // admitido, desde la carga hasta su consulta y descarga.
+    [Theory]
+    [InlineData("pdf", "application/pdf", true)]
+    [InlineData("doc", "application/msword", false)]
+    [InlineData("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false)]
+    [InlineData("xls", "application/vnd.ms-excel", false)]
+    [InlineData("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", false)]
+    [InlineData("ppt", "application/vnd.ms-powerpoint", false)]
+    [InlineData("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", false)]
+    [InlineData("csv", "text/csv", false)]
+    [InlineData("txt", "text/plain", false)]
+    [InlineData("jpg", "image/jpeg", true)]
+    [InlineData("jpeg", "image/jpeg", true)]
+    [InlineData("png", "image/png", true)]
+    [InlineData("heic", "image/heic", false)]
+    [InlineData("tif", "image/tiff", false)]
+    [InlineData("tiff", "image/tiff", false)]
+    [InlineData("dwg", "image/vnd.dwg", false)]
+    [InlineData("dxf", "image/vnd.dxf", false)]
+    public async Task QA_FormatoAdmitido_CargaConsultaYDescarga(
+        string extension,
+        string tipoContenido,
+        bool permiteVistaPrevia)
+    {
+        int proyectoId = CrearProyecto();
+
+        string nombre = $"documento-qa.{extension}";
+
+        // Usamos un PDF válido para ese formato. En los demás
+        // comprobamos el transporte del contenido original,
+        // sin pretender validar su estructura interna.
+        byte[] contenido = extension == "pdf"
+            ? PdfDePrueba.Crear()
+            : new byte[] { 10, 20, 30, 40, 50 };
+
+        var archivos = new Dictionary<
+            string,
+            (byte[] Contenido, string Tipo)>();
+
+        // Simulamos un almacenamiento que conserva los bytes
+        // recibidos al subir y los devuelve al descargar.
+        _fabrica.Azure.Responder = pedido =>
+        {
+            string ruta = pedido.Direccion.AbsolutePath;
+
+            if (pedido.Metodo == HttpMethod.Put)
+            {
+                archivos.Add(
+                    ruta,
+                    (
+                        pedido.Cuerpo,
+                        pedido.Encabezados["x-ms-blob-content-type"]
+                    ));
+
+                return AzureBlobSimulado.Respuesta(
+                    HttpStatusCode.Created);
+            }
+
+            if (pedido.Metodo == HttpMethod.Get &&
+                archivos.TryGetValue(ruta, out var archivo))
+            {
+                return AzureBlobSimulado.RespuestaConArchivo(
+                    archivo.Contenido,
+                    archivo.Tipo);
+            }
+
+            return AzureBlobSimulado.Respuesta(
+                HttpStatusCode.NotFound,
+                "BlobNotFound");
+        };
+
+        using HttpClient supervisor = CrearCliente(Supervisor);
+
+        HttpResponseMessage carga = await EnviarAsync(
+            supervisor,
+            proyectoId,
+            "1",
+            contenido,
+            nombre);
+
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            carga.StatusCode);
+
+        DocumentoProyecto documento =
+            Assert.Single(LeerDocumentos());
+
+        Assert.Equal(proyectoId, documento.ProyectoId);
+        Assert.Equal(nombre, documento.NombreArchivo);
+        Assert.Equal(1, documento.TipoDocumentoId);
+
+        Assert.Equal(
+            (long)contenido.Length,
+            documento.TamanioEnBytes);
+
+        var archivoGuardado = Assert.Single(archivos);
+
+        Assert.Equal(
+            "/documentos-eop/" + documento.ReferenciaArchivo,
+            archivoGuardado.Key);
+
+        Assert.Equal(
+            tipoContenido,
+            archivoGuardado.Value.Tipo);
+
+        Assert.Equal(
+            contenido,
+            archivoGuardado.Value.Contenido);
+
+        // Un Operador que no participa del proyecto puede
+        // consultar sus documentos, pero no cargarlos.
+        using HttpClient operador = CrearCliente(Ajeno);
+
+        string ficha = await LeerHtmlAsync(
+            await operador.GetAsync(RutaDocumentos(proyectoId)));
+
+        string rutaDescarga =
+            $"/Proyectos/DescargarDocumento/{proyectoId}?documentoId={documento.Id}";
+
+        string rutaVistaPrevia =
+            $"/Proyectos/VerDocumento/{proyectoId}?documentoId={documento.Id}";
+
+        Assert.Contains(nombre, ficha);
+
+        Assert.Contains(
+            $"href=\"{rutaDescarga}\"",
+            ficha);
+
+        Assert.DoesNotContain(
+            documento.ReferenciaArchivo,
+            ficha);
+
+        Assert.DoesNotContain(
+            "blob.core.windows.net",
+            ficha);
+
+        // Todos los formatos admitidos se pueden descargar.
+        HttpResponseMessage descarga =
+            await operador.GetAsync(rutaDescarga);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            descarga.StatusCode);
+
+        Assert.Equal(
+            "attachment",
+            descarga.Content.Headers
+                .ContentDisposition!.DispositionType);
+
+        Assert.Equal(
+            tipoContenido,
+            descarga.Content.Headers.ContentType!.MediaType);
+
+        Assert.Equal(
+            nombre,
+            descarga.Content.Headers.ContentDisposition.FileNameStar);
+
+        Assert.Equal(
+            contenido,
+            await descarga.Content.ReadAsByteArrayAsync());
+
+        if (permiteVistaPrevia)
+        {
+            Assert.Contains(
+                $"href=\"{rutaVistaPrevia}\"",
+                ficha);
+
+            HttpResponseMessage vistaPrevia =
+                await operador.GetAsync(rutaVistaPrevia);
+
+            Assert.Equal(
+                HttpStatusCode.OK,
+                vistaPrevia.StatusCode);
+
+            Assert.Equal(
+                "inline",
+                vistaPrevia.Content.Headers
+                    .ContentDisposition!.DispositionType);
+
+            Assert.Equal(
+                tipoContenido,
+                vistaPrevia.Content.Headers.ContentType!.MediaType);
+
+            Assert.Equal(
+                contenido,
+                await vistaPrevia.Content.ReadAsByteArrayAsync());
+        }
+        else
+        {
+            Assert.DoesNotContain(
+                $"href=\"{rutaVistaPrevia}\"",
+                ficha);
+
+            int pedidosAnteriores = _fabrica.Azure.Pedidos.Count;
+
+            HttpResponseMessage vistaPrevia =
+                await operador.GetAsync(rutaVistaPrevia);
+
+            Assert.Equal(
+                HttpStatusCode.Redirect,
+                vistaPrevia.StatusCode);
+
+            // Tampoco se permite previsualizar mediante una URL
+            // directa un formato que no admite vista previa.
+            Assert.Equal(
+                pedidosAnteriores,
+                _fabrica.Azure.Pedidos.Count);
+        }
+    }
+
+    [Fact]
+    public async Task QA_DocumentosCargados_FiltrosCombinados()
+    {
+        int primerProyecto = CrearProyecto();
+        int segundoProyecto = CrearProyecto(numero: 2);
+
+        using HttpClient supervisor = CrearCliente(Supervisor);
+
+        await EnviarAsync(
+            supervisor,
+            primerProyecto,
+            "3",
+            PdfDePrueba.Crear(),
+            "Informe QA objetivo.pdf");
+
+        await EnviarAsync(
+            supervisor,
+            primerProyecto,
+            "1",
+            PdfDePrueba.Crear(),
+            "Informe QA otro tipo.pdf");
+
+        await EnviarAsync(
+            supervisor,
+            primerProyecto,
+            "3",
+            PdfDePrueba.Crear(),
+            "Manual QA.pdf");
+
+        await EnviarAsync(
+            supervisor,
+            segundoProyecto,
+            "3",
+            PdfDePrueba.Crear(),
+            "Informe QA otro proyecto.pdf");
+
+        List<DocumentoProyecto> documentosAntes =
+            LeerDocumentos();
+
+        Assert.Equal(4, documentosAntes.Count);
+
+        DocumentoProyecto objetivo = documentosAntes.Single(
+            d => d.NombreArchivo == "Informe QA objetivo.pdf");
+
+        DateTime fechaUruguay =
+            EOP.Gestion.Core.Comun.ZonaHorariaUruguay
+                .ConvertirUtcALocal(objetivo.FechaSubida);
+
+        string fecha = fechaUruguay.ToString(
+            "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        int pedidosAnteriores = _fabrica.Azure.Pedidos.Count;
+
+        using HttpClient operador = CrearCliente(Ajeno);
+
+        string ruta =
+            RutaDocumentos(primerProyecto) +
+            $"&nombre=Informe&tipoDocumento=3&fechaSubida={fecha}";
+
+        string ficha = await LeerHtmlAsync(
+            await operador.GetAsync(ruta));
+
+        Assert.Contains("Informe QA objetivo.pdf", ficha);
+
+        Assert.DoesNotContain("Informe QA otro tipo.pdf", ficha);
+
+        Assert.DoesNotContain("Manual QA.pdf", ficha);
+
+        Assert.DoesNotContain("Informe QA otro proyecto.pdf", ficha);
+
+        // Aplicamos una fecha que no corresponde al documento.
+        string fechaAnterior = fechaUruguay.AddDays(-1).ToString(
+            "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        string sinCoincidencias = await LeerHtmlAsync(
+            await operador.GetAsync(
+                RutaDocumentos(primerProyecto) +
+                $"&nombre=Informe&tipoDocumento=3&fechaSubida={fechaAnterior}"));
+
+        Assert.DoesNotContain(
+            "Informe QA objetivo.pdf",
+            sinCoincidencias);
+
+        // Los filtros no modifican los registros ni acceden a Azure.
+        Assert.Equivalent(
+            documentosAntes,
+            LeerDocumentos(),
+            strict: true);
+
+        Assert.Equal(
+            pedidosAnteriores,
+            _fabrica.Azure.Pedidos.Count);
+    }
+
     // Azure recibe los archivos grandes en bloques y al final un pedido que los une.
     private static bool EsUnBloque(AzureBlobSimulado.PedidoRecibido pedido) =>
         pedido.Direccion.Query.Contains("comp=block") && !pedido.Direccion.Query.Contains("comp=blocklist");
