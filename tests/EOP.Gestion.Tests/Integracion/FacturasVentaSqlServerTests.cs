@@ -250,6 +250,35 @@ public class FacturasVentaSqlServerTests : IAsyncLifetime
                 f => !f.Eliminada));
     }
 
+    // S5-T19 (US-049)
+    [FactConSqlServer]
+    public async Task Eliminar_ConservaElRegistroYPermiteReingresarElComprobanteConOtroCodigo()
+    {
+        FacturaVenta original = CrearFactura();
+        await GuardarAsync(original);
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            var eliminacion = new RepositorioEliminacionFacturas(contexto);
+
+            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(999999));
+            Assert.True(await eliminacion.MarcarVentaEliminadaAsync(original.Id));
+            Assert.False(await eliminacion.MarcarVentaEliminadaAsync(original.Id));
+            Assert.False(await new RepositorioFacturasVenta(contexto).ExisteComprobanteActivoAsync(
+                original.RutEmisor, original.TipoComprobante, original.Serie, original.NumeroReal));
+        }
+
+        await GuardarAsync(CrearFactura(correlativo: 2));
+
+        using EopDbContext lectura = CrearContexto();
+        FacturaVenta[] facturas = await lectura.FacturasVenta.OrderBy(f => f.Id).ToArrayAsync();
+        Assert.Equal([("FV-0001", true), ("FV-0002", false)], facturas.Select(f => (f.Codigo, f.Eliminada)));
+
+        // Salvo la marca, la fila eliminada queda idéntica a la original.
+        lectura.Entry(facturas[0]).Property(f => f.Eliminada).CurrentValue = false;
+        Assert.Equivalent(original, facturas[0], strict: true);
+    }
+
     [FactConSqlServer]
     public async Task FacturaSinPdf_LoRechazaLaBase()
     {

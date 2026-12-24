@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using EOP.Gestion.Core.CasosDeUso.Facturacion;
 using EOP.Gestion.Core.Comun;
+using EOP.Gestion.Core.DTOs.Facturacion;
 using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Core.Entidades.Proveedores;
 using EOP.Gestion.Core.Entidades.Proyectos;
+using EOP.Gestion.Core.Entidades.Usuarios;
 using EOP.Gestion.Infrastructure.Persistencia;
 using EOP.Gestion.Tests.Compartido;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -100,6 +103,41 @@ public sealed class ListadoFacturasProyectoTests : IDisposable
         Assert.Equal(ruta == null ? [] : [ruta + proyecto], enlaces);
     }
 
+    // S5-T19 (US-049): con los servicios que registra la app. Las dos facturas tienen el mismo Id en su tabla.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FacturaEliminada_SaleDelListadoYDeSuContadorSinTocarLaOtraCategoriaNiElPdf(bool esVenta)
+    {
+        int proyecto = CrearProyecto(1);
+        int venta = GuardarVenta(1, proyecto, new DateOnly(2026, 12, 1));
+        int compra = GuardarCompra(1, proyecto, new DateOnly(2026, 12, 1));
+        Assert.Equal(venta, compra);
+        GuardarVenta(2, proyecto, new DateOnly(2026, 12, 2));
+        GuardarCompra(2, proyecto, new DateOnly(2026, 12, 2));
+        Guardar(contexto =>
+        {
+            Usuario supervisor = contexto.Usuarios.Single(u => u.Id == _fabrica.UsuarioActivoId);
+            (supervisor.Rol, supervisor.EntraObjectId) = (RolUsuario.Supervisor, "supervisor-de-prueba");
+            return () => supervisor.Id;
+        });
+
+        using (IServiceScope alcance = _fabrica.Services.CreateScope())
+        {
+            var eliminar = alcance.ServiceProvider.GetRequiredService<EliminarFactura>();
+            Assert.Equal(ResultadoEliminarFactura.Eliminada, esVenta
+                ? await eliminar.EliminarVentaAsync(venta, "supervisor-de-prueba")
+                : await eliminar.EliminarCompraAsync(compra, "supervisor-de-prueba"));
+        }
+
+        string ventas = await LeerSeccionAsync(proyecto, "FacturasDeVenta", "Supervisor");
+        string compras = await LeerSeccionAsync(proyecto, "FacturasDeCompra", "Supervisor");
+        Assert.Equal(esVenta ? ["FV-0002"] : ["FV-0002", "FV-0001"], Codigos(ventas));
+        Assert.Equal(esVenta ? ["FC-0002", "FC-0001"] : ["FC-0002"], Codigos(compras));
+        Assert.Contains("Se muestra 1 factura.", esVenta ? ventas : compras);
+        Assert.Empty(_fabrica.Azure.Pedidos);
+    }
+
     private static string[] Celdas(string contenido) =>
         Regex.Matches(contenido, "<td[^>]*>(.*?)</td>", RegexOptions.Singleline)
             .Select(celda => celda.Groups[1].Value.Trim())
@@ -145,7 +183,7 @@ public sealed class ListadoFacturasProyectoTests : IDisposable
             return () => proyecto.Id;
         });
 
-    private void GuardarVenta(int numero, int proyectoId, DateOnly fecha, bool eliminada = false) =>
+    private int GuardarVenta(int numero, int proyectoId, DateOnly fecha, bool eliminada = false) =>
         Guardar(contexto =>
         {
             var factura = new FacturaVenta(numero, proyectoId, _fabrica.ClienteActivoId, TipoComprobante.EFactura,
@@ -156,7 +194,7 @@ public sealed class ListadoFacturasProyectoTests : IDisposable
             return () => factura.Id;
         });
 
-    private void GuardarCompra(
+    private int GuardarCompra(
         int numero, int proyectoId, DateOnly fecha, bool eliminada = false, decimal importe = 100m) =>
         Guardar(contexto =>
         {

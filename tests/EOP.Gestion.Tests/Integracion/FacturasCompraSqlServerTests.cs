@@ -220,6 +220,56 @@ public class FacturasCompraSqlServerTests : IAsyncLifetime
         Assert.Equal(Enumerable.Range(1, 10), correlativos.Order());
     }
 
+    // ---------- Eliminación lógica (S5-T19, US-049) ----------
+
+    [FactConSqlServer]
+    public async Task Eliminar_ConservaElRegistroYPermiteReingresarElComprobanteConOtroCodigo()
+    {
+        FacturaCompra original = CrearFactura(1, moneda: Moneda.USD, cotizacion: 40.5m, fechaCotizacion: new DateOnly(2026, 12, 18));
+        await GuardarAsync(original);
+
+        Assert.True(await EliminarAsync(original.Id));
+        Assert.False(await ExisteAsync());
+        Assert.True(await AgregarAsync(CrearFactura(2)));
+
+        using EopDbContext contexto = CrearContexto();
+        FacturaCompra[] facturas = await contexto.FacturasCompra.OrderBy(f => f.Id).ToArrayAsync();
+        Assert.Equal([("FC-0001", true), ("FC-0002", false)], facturas.Select(f => (f.Codigo, f.Eliminada)));
+
+        // Salvo la marca, la fila eliminada queda idéntica a la original.
+        contexto.Entry(facturas[0]).Property(f => f.Eliminada).CurrentValue = false;
+        Assert.Equivalent(original, facturas[0], strict: true);
+    }
+
+    [FactConSqlServer]
+    public async Task Eliminar_InexistenteOYaEliminada_DevuelveFalseSinTocarLasDemas()
+    {
+        FacturaCompra yaEliminada = CrearFactura(1);
+        await GuardarAsync(yaEliminada, eliminada: true);
+        await GuardarAsync(CrearFactura(2));
+
+        Assert.False(await EliminarAsync(yaEliminada.Id));
+        Assert.False(await EliminarAsync(999999));
+        Assert.True(await ExisteAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Eliminar_LaMismaFacturaALaVez_SoloUnoLoLogra()
+    {
+        FacturaCompra factura = CrearFactura(1);
+        await GuardarAsync(factura);
+
+        bool[] resultados = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => EliminarAsync(factura.Id)));
+
+        Assert.Single(resultados, seElimino => seElimino);
+    }
+
+    private async Task<bool> EliminarAsync(int facturaId)
+    {
+        using EopDbContext contexto = CrearContexto();
+        return await new RepositorioEliminacionFacturas(contexto).MarcarCompraEliminadaAsync(facturaId);
+    }
+
     private async Task<bool> AgregarAsync(FacturaCompra factura)
     {
         using EopDbContext contexto = CrearContexto();
