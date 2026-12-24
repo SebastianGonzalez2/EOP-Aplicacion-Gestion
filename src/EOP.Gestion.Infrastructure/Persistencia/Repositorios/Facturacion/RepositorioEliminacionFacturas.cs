@@ -7,7 +7,8 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
     // únicamente la columna Eliminada, así los datos históricos y la referencia al PDF quedan igual.
     //
     // La condición de que siga activa va en el mismo UPDATE: si dos personas eliminan la misma
-    // factura a la vez, solo una recibe true.
+    // factura a la vez, solo una recibe true. Ahí también se exige que sea del proyecto pedido,
+    // así nadie puede eliminar la factura de otro proyecto cambiando el Id a mano.
     public class RepositorioEliminacionFacturas : IRepositorioEliminacionFacturas
     {
         private readonly EopDbContext _context;
@@ -18,11 +19,14 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
         }
 
         public async Task<bool> MarcarVentaEliminadaAsync(
+            int proyectoId,
             int facturaId,
             CancellationToken cancellationToken = default)
         {
             int filasModificadas = await _context.FacturasVenta
-                .Where(factura => factura.Id == facturaId && !factura.Eliminada)
+                .Where(factura => factura.Id == facturaId
+                    && factura.ProyectoId == proyectoId
+                    && !factura.Eliminada)
                 .ExecuteUpdateAsync(
                     cambios => cambios.SetProperty(factura => factura.Eliminada, true),
                     cancellationToken);
@@ -31,11 +35,14 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
         }
 
         public async Task<bool> MarcarCompraEliminadaAsync(
+            int proyectoId,
             int facturaId,
             CancellationToken cancellationToken = default)
         {
             int filasModificadas = await _context.FacturasCompra
-                .Where(factura => factura.Id == facturaId && !factura.Eliminada)
+                .Where(factura => factura.Id == facturaId
+                    && factura.ProyectoId == proyectoId
+                    && !factura.Eliminada)
                 .ExecuteUpdateAsync(
                     cambios => cambios.SetProperty(factura => factura.Eliminada, true),
                     cancellationToken);

@@ -5,7 +5,7 @@ namespace EOP.Gestion.Core.DTOs.Facturacion
     {
         Eliminada,
 
-        // No existe, o alguien ya la había eliminado.
+        // No existe, es de otro proyecto o alguien ya la había eliminado.
         FacturaNoEncontrada,
 
         SinAutorizacion

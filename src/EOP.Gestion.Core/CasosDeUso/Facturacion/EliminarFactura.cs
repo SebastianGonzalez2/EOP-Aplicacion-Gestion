@@ -26,6 +26,7 @@ namespace EOP.Gestion.Core.CasosDeUso.Facturacion
         // Las ventas y las compras están en tablas distintas y sus Id se pueden repetir. Con un
         // método para cada una no hay forma de eliminar la equivocada por confundir la categoría.
         public async Task<ResultadoEliminarFactura> EliminarVentaAsync(
+            int proyectoId,
             int facturaId,
             string? entraObjectId,
             CancellationToken cancellationToken = default)
@@ -35,12 +36,14 @@ namespace EOP.Gestion.Core.CasosDeUso.Facturacion
                 return ResultadoEliminarFactura.SinAutorizacion;
             }
 
-            bool seElimino = await _repositorioEliminacion.MarcarVentaEliminadaAsync(facturaId, cancellationToken);
+            bool seElimino = await _repositorioEliminacion.MarcarVentaEliminadaAsync(
+                proyectoId, facturaId, cancellationToken);
 
             return ObtenerResultado(seElimino);
         }
 
         public async Task<ResultadoEliminarFactura> EliminarCompraAsync(
+            int proyectoId,
             int facturaId,
             string? entraObjectId,
             CancellationToken cancellationToken = default)
@@ -50,7 +53,8 @@ namespace EOP.Gestion.Core.CasosDeUso.Facturacion
                 return ResultadoEliminarFactura.SinAutorizacion;
             }
 
-            bool seElimino = await _repositorioEliminacion.MarcarCompraEliminadaAsync(facturaId, cancellationToken);
+            bool seElimino = await _repositorioEliminacion.MarcarCompraEliminadaAsync(
+                proyectoId, facturaId, cancellationToken);
 
             return ObtenerResultado(seElimino);
         }

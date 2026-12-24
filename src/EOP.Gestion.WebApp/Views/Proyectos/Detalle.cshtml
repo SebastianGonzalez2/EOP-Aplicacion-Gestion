@@ -165,4 +165,8 @@
         <partial name="_ValidationScriptsPartial" />
         <script src="~/js/cargar-documento.js" asp-append-version="true"></script>
     }
+    else if (seccionActual == SeccionFichaProyecto.FacturasDeVenta || seccionActual == SeccionFichaProyecto.FacturasDeCompra)
+    {
+        <script src="~/js/eliminar-factura.js" asp-append-version="true"></script>
+    }
 }
