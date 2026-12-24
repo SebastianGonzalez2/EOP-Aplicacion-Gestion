@@ -220,6 +220,9 @@ builder.Services.AddScoped<ConsultarTiposDocumentoParaSeleccion>();
 // Los documentos de un proyecto, con su búsqueda y filtros (US-034).
 builder.Services.AddScoped<ConsultarDocumentosProyecto>();
 
+// Elimina de forma lógica una factura de venta o de compra (US-049).
+builder.Services.AddScoped<EliminarFactura>();
+
 builder.Services.AddScoped<DatosFiscalesEop>();
 
 // ================================
