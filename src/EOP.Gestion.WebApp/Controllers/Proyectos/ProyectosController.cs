@@ -6,6 +6,7 @@ using EOP.Gestion.Core.DTOs.Proyectos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Documentos;
+using EOP.Gestion.Infrastructure.Consultas.Facturacion;
 using EOP.Gestion.Infrastructure.Consultas.Presupuestos;
 using EOP.Gestion.Infrastructure.Consultas.Proyectos;
 using EOP.Gestion.Infrastructure.Consultas.Usuarios;
@@ -49,6 +50,7 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly AutorizarCargaDocumento _autorizarCargaDocumento;
         private readonly GuardarDocumentoProyecto _guardarDocumentoProyecto;
         private readonly ConsultarDocumentosProyecto _consultarDocumentosProyecto;
+        private readonly ConsultarFacturasProyecto _consultarFacturasProyecto;
         private readonly DescargarDocumentoProyecto _descargarDocumentoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
@@ -67,6 +69,7 @@ namespace EOP.Gestion.WebApp.Controllers
             AutorizarCargaDocumento autorizarCargaDocumento,
             GuardarDocumentoProyecto guardarDocumentoProyecto,
             ConsultarDocumentosProyecto consultarDocumentosProyecto,
+            ConsultarFacturasProyecto consultarFacturasProyecto,
             DescargarDocumentoProyecto descargarDocumentoProyecto,
             ILogger<ProyectosController> logger)
         {
@@ -84,6 +87,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _autorizarCargaDocumento = autorizarCargaDocumento;
             _guardarDocumentoProyecto = guardarDocumentoProyecto;
             _consultarDocumentosProyecto = consultarDocumentosProyecto;
+            _consultarFacturasProyecto = consultarFacturasProyecto;
             _descargarDocumentoProyecto = descargarDocumentoProyecto;
             _logger = logger;
         }
@@ -654,6 +658,26 @@ namespace EOP.Gestion.WebApp.Controllers
 
                 ViewData["FormularioDocumento"] = formularioDocumento;
                 ViewData["ListadoDocumentos"] = await ArmarListadoDocumentos(proyecto.Id, filtrosDocumentos, tiposDocumento);
+            }
+
+            // Cada categoría se consulta solo cuando se abre su pestaña (US-036, RF-82).
+            if (seccion == SeccionFichaProyecto.FacturasDeVenta)
+            {
+                ViewData["ListadoFacturas"] = new ListadoFacturasViewModel
+                {
+                    ProyectoId = proyecto.Id,
+                    SonDeVenta = true,
+                    Facturas = await _consultarFacturasProyecto.ObtenerVentasAsync(proyecto.Id, HttpContext.RequestAborted)
+                };
+            }
+            else if (seccion == SeccionFichaProyecto.FacturasDeCompra)
+            {
+                ViewData["ListadoFacturas"] = new ListadoFacturasViewModel
+                {
+                    ProyectoId = proyecto.Id,
+                    SonDeVenta = false,
+                    Facturas = await _consultarFacturasProyecto.ObtenerComprasAsync(proyecto.Id, HttpContext.RequestAborted)
+                };
             }
 
             //Return View lo que hace es devolver la vista Detalle.cshtml con el modelo proyecto, que contiene

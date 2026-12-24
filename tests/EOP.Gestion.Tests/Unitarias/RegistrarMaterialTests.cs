@@ -56,6 +56,9 @@ public class RegistrarMaterialTests
         public Task<bool> ExistePorRutAsync(string rutNormalizado, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<string?> ObtenerRutPorIdAsync(int proveedorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<ResultadoAgregarProveedor> AgregarAsync(Proveedor proveedor, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

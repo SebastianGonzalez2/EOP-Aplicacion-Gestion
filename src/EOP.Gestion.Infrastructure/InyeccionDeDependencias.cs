@@ -123,10 +123,20 @@ public static class InyeccionDeDependencias
 
         services.AddScoped<ValidarFacturaVenta>();
 
+        services.AddScoped<IRepositorioFacturasCompra, RepositorioFacturasCompra>();
+
+        services.AddScoped<ValidarFacturaCompra>();
+
         // Consulta los datos que muestra la ficha de un proyecto.
         services.AddScoped<ConsultarProyectoDetalle>();
 
         services.AddScoped<ConsultarDatosRegistroFacturaVenta>();
+
+        // Consulta las facturas de las pestañas de la ficha del proyecto.
+        services.AddScoped<ConsultarFacturasProyecto>();
+
+        // Marca como eliminadas las facturas de venta y de compra, sin borrarlas (US-049).
+        services.AddScoped<IRepositorioEliminacionFacturas, RepositorioEliminacionFacturas>();
 
         // Consulta los proyectos que muestra el listado general.
         services.AddScoped<ConsultarProyectos>();

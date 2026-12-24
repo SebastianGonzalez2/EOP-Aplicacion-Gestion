@@ -43,6 +43,9 @@ public class ValidarDatosProveedorTests
         }
 
         // Validar nunca guarda. Si alguien lo cambiara, esta excepción haría fallar las pruebas.
+        public Task<string?> ObtenerRutPorIdAsync(int proveedorId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<ResultadoAgregarProveedor> AgregarAsync(Proveedor proveedor, CancellationToken cancellationToken = default)
         {
             throw new InvalidOperationException("ValidarDatosProveedor no debería guardar nada.");

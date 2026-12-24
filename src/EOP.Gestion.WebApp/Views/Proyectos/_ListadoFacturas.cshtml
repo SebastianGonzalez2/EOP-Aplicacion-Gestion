@@ -1,0 +1,196 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using System.Reflection
+@using EOP.Gestion.Core.Entidades.Facturacion
+@using EOP.Gestion.WebApp.ViewModels.Proyectos
+@model ListadoFacturasViewModel
+
+@* Facturas activas de una categoría del proyecto (US-036, RF-82), con la tabla de la sección 13 y el
+   «sin resultados» de la sección 17.1 de la guía de diseño. Una factura no se edita ni se cambia de
+   proyecto: la única acción es eliminarla (US-049), con la confirmación de la sección 18.1. *@
+
+@{
+    CultureInfo cultura = CultureInfo.GetCultureInfo("es-UY");
+
+    string titulo;
+    string columnaContraparte;
+    string controladorAlta;
+    string textoAlta;
+    string textoSinFacturas;
+    string icono;
+    string nombreFactura;
+    string accionEliminar;
+
+    if (Model.SonDeVenta)
+    {
+        titulo = "Facturas de venta";
+        columnaContraparte = "Cliente";
+        controladorAlta = "FacturasVenta";
+        textoAlta = "Registrar factura de venta";
+        textoSinFacturas = "Todavía no hay facturas de venta registradas";
+        icono = "bi-receipt";
+        nombreFactura = "factura de venta";
+        accionEliminar = "Venta";
+    }
+    else
+    {
+        titulo = "Facturas de compra";
+        columnaContraparte = "Proveedor";
+        controladorAlta = "FacturasCompra";
+        textoAlta = "Registrar factura de compra";
+        textoSinFacturas = "Todavía no hay facturas de compra registradas";
+        icono = "bi-cart";
+        nombreFactura = "factura de compra";
+        accionEliminar = "Compra";
+    }
+
+    // Es solo para la pantalla: los Controllers de alta y de eliminación vuelven a controlar el rol.
+    bool puedeRegistrar = User.IsInRole("Administrador") || User.IsInRole("Supervisor");
+    bool puedeEliminar = User.IsInRole("Administrador") || User.IsInRole("Supervisor");
+}
+
+<div data-listado-facturas>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">@titulo</h2>
+
+        @* Sin facturas, el botón va en el mensaje de «sin resultados» (sección 17.1). *@
+        @if (puedeRegistrar && Model.Facturas.Count > 0)
+        {
+            <a asp-controller="@controladorAlta" asp-action="Registrar" asp-route-id="@Model.ProyectoId"
+               class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>@textoAlta
+            </a>
+        }
+    </div>
+
+    @if (Model.Facturas.Count == 0)
+    {
+        <div class="sin-resultados" role="status">
+            <i class="bi @icono" aria-hidden="true"></i>
+            <h3>@textoSinFacturas</h3>
+            <p>Cuando se registre una, va a aparecer en este listado.</p>
+
+            @if (puedeRegistrar)
+            {
+                <a asp-controller="@controladorAlta" asp-action="Registrar" asp-route-id="@Model.ProyectoId"
+                   class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>@textoAlta
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Código</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Serie</th>
+                        <th scope="col">Número</th>
+                        <th scope="col">Fecha de emisión</th>
+                        <th scope="col">@columnaContraparte</th>
+                        <th scope="col" class="text-end">Importe</th>
+                        @if (puedeEliminar)
+                        {
+                            <th scope="col" class="col-acciones"><span class="visually-hidden">Acciones</span></th>
+                        }
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var factura in Model.Facturas)
+                    {
+                        // El nombre del tipo está en el [Display] del enum.
+                        string nombreTipo = typeof(TipoComprobante)
+                            .GetField(factura.TipoComprobante.ToString())!
+                            .GetCustomAttribute<DisplayAttribute>()!
+                            .Name!;
+
+                        <tr>
+                            <td class="num fw-semibold">@factura.Codigo</td>
+                            <td class="col-texto">@nombreTipo</td>
+                            @* La serie y el número admiten textos largos: se parten en lugar de ensanchar la tabla. *@
+                            <td class="col-texto text-break">@factura.Serie</td>
+                            <td class="col-texto text-break num">@factura.NumeroReal</td>
+                            <td class="num">@factura.FechaEmision.ToString("dd/MM/yyyy", cultura)</td>
+                            <td class="col-texto text-break">@factura.NombreContraparte</td>
+                            @* Siempre dos decimales, y los demás solo si la factura los tiene: el importe original no se redondea. La moneda va al lado,
+                               así nunca se ve un importe sin saber en qué moneda está. *@
+                            <td class="num text-end">@factura.Moneda @factura.Importe.ToString("#,##0.00########", cultura)</td>
+                            @if (puedeEliminar)
+                            {
+                                <td class="col-acciones">
+                                    @* Solo abre el diálogo: todavía no se envía nada. *@
+                                    <button type="button" class="btn btn-outline-danger btn-sm"
+                                            data-bs-toggle="modal" data-bs-target="#confirmarEliminarFactura-@factura.Id"
+                                            aria-label="Eliminar la @nombreFactura @factura.Codigo">
+                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Eliminar
+                                    </button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <p class="text-body-secondary small mt-2 mb-0">
+            @if (Model.Facturas.Count == 1)
+            {
+                @:Se muestra 1 factura.
+            }
+            else
+            {
+                @:Se muestran @Model.Facturas.Count facturas.
+            }
+        </p>
+
+        @if (puedeEliminar)
+        {
+            @* Un diálogo por factura, fuera de la tabla. «Cancelar» y la X solo cierran: no se envía
+               nada. El formulario con method="post" agrega solo el token antifalsificación. *@
+            foreach (var factura in Model.Facturas)
+            {
+                <div class="modal fade" id="confirmarEliminarFactura-@factura.Id" tabindex="-1"
+                     aria-labelledby="confirmarEliminarFacturaTitulo-@factura.Id" aria-hidden="true"
+                     data-dialogo-eliminar-factura>
+                    <div class="modal-dialog">
+                        <form class="modal-content" method="post" asp-controller="EliminacionFacturas"
+                              asp-action="@accionEliminar" asp-route-id="@Model.ProyectoId">
+                            <input type="hidden" name="facturaId" value="@factura.Id" />
+                            <input type="hidden" name="confirmar" value="true" />
+
+                            <div class="modal-header">
+                                <h2 class="modal-title" id="confirmarEliminarFacturaTitulo-@factura.Id">
+                                    ¿Eliminar la @nombreFactura @factura.Codigo?
+                                </h2>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancelar"></button>
+                            </div>
+
+                            <div class="modal-body">
+                                <p class="fw-semibold text-break">
+                                    Serie @factura.Serie, número @factura.NumeroReal ·
+                                    @factura.FechaEmision.ToString("dd/MM/yyyy", cultura) ·
+                                    @factura.NombreContraparte ·
+                                    @factura.Moneda @factura.Importe.ToString("#,##0.00########", cultura)
+                                </p>
+                                <p class="mb-0">
+                                    La factura deja de figurar en el proyecto y de contar como activa. Su registro y el
+                                    PDF original se conservan. Desde la aplicación no se puede restaurar.
+                                </p>
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"
+                                        data-boton-cancelar>Cancelar</button>
+                                <button type="submit" class="btn btn-danger" data-boton-confirmar>Eliminar factura</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+        }
+    }
+</div>

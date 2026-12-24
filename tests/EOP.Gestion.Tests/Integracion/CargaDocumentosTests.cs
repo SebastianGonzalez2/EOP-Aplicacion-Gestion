@@ -488,5 +488,8 @@ public sealed class CargaDocumentosTests : IDisposable
 
         public Task<ArchivoDescargado?> ObtenerAsync(string referencia, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task EliminarNoRegistradoAsync(string referencia, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

@@ -342,6 +342,9 @@ public class RegistrarEnvioPresupuestoTests
             ArchivoParaGuardar archivo,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+
+        public Task EliminarNoRegistradoAsync(string referencia, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     // ----- Repositorio falso -----

@@ -986,5 +986,8 @@ public partial class ConfirmarDatosSqlServerTests
 
             return Task.FromResult(archivo);
         }
+
+        public Task EliminarNoRegistradoAsync(string referencia, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }
