@@ -211,6 +211,8 @@ builder.Services.AddScoped<GuardarDocumentoProyecto>();
 // Registra una factura de compra con su PDF, su cotización y su código FC-#### (US-068).
 builder.Services.AddScoped<GuardarFacturaCompra>();
 
+builder.Services.AddScoped<GuardarFacturaVenta>();
+
 // Trae del almacenamiento privado el documento que se quiere descargar (US-034).
 builder.Services.AddScoped<DescargarDocumentoProyecto>();
 

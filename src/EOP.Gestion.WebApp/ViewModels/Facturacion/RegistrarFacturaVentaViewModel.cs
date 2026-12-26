@@ -21,6 +21,10 @@ namespace EOP.Gestion.WebApp.ViewModels.Facturacion
 
         [BindNever]
         [ValidateNever]
+        public int ClienteId { get; set; }
+
+        [BindNever]
+        [ValidateNever]
         public string NombreProyecto { get; set; } = string.Empty;
 
         [BindNever]

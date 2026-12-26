@@ -48,5 +48,46 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
                         factura.NumeroReal == numeroReal,
                     cancellationToken);
         }
+
+        public async Task<bool> ExisteCorrelativoAsync(
+            int numeroCorrelativo,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.FacturasVenta
+                .AsNoTracking()
+                .AnyAsync(
+                    factura =>
+                        factura.NumeroCorrelativo == numeroCorrelativo,
+                    cancellationToken);
+        }
+
+        public async Task<bool> AgregarAsync(
+            FacturaVenta factura,
+            CancellationToken cancellationToken = default)
+        {
+            _context.FacturasVenta.Add(factura);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+
+                return true;
+            }
+            catch (DbUpdateException excepcion)
+                when (IndicesUnicos.RepitioElIndice(
+                    excepcion,
+                    IndicesUnicos.FacturasVentaComprobanteActivo))
+            {
+                // Dos usuarios pueden intentar registrar el mismo
+                // comprobante al mismo tiempo.
+                // El índice único de SQL Server evita que se guarden ambos.
+
+                // Quitamos la factura rechazada del seguimiento de EF
+                // para que no se vuelva a intentar guardar.
+                _context.Entry(factura).State = EntityState.Detached;
+
+                return false;
+            }
+        }
     }
 }

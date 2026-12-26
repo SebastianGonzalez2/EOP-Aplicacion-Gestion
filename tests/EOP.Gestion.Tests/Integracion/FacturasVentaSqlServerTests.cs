@@ -377,6 +377,182 @@ public class FacturasVentaSqlServerTests : IAsyncLifetime
             "1234"));
     }
 
+
+    [FactConSqlServer]
+    public async Task Agregar_ConservaElRutHistoricoDelCliente()
+    {
+        var fechaCotizacion = new DateOnly(2026, 12, 18);
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            var repositorio = new RepositorioFacturasVenta(contexto);
+
+            FacturaVenta factura = CrearFactura(
+                moneda: Moneda.USD,
+                cotizacion: 40.123456m,
+                fechaCotizacion: fechaCotizacion);
+
+            Assert.True(await repositorio.AgregarAsync(factura));
+        }
+
+        // Modificamos el RUT actual del cliente.
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Cliente cliente = await contexto.Clientes.SingleAsync(
+                c => c.Id == _clienteId);
+
+            cliente.Rut = "210000010014";
+
+            await contexto.SaveChangesAsync();
+        }
+
+        using EopDbContext lectura = CrearContexto();
+
+        FacturaVenta guardada =
+            await lectura.FacturasVenta.SingleAsync();
+
+        Assert.Equal("FV-0001", guardada.Codigo);
+        Assert.Equal(_proyectoId, guardada.ProyectoId);
+        Assert.Equal(_clienteId, guardada.ClienteId);
+
+        // La factura conserva el RUT original.
+        Assert.Equal("215521750017", guardada.RutReceptor);
+
+        Assert.Equal(1500m, guardada.Importe);
+        Assert.Equal(Moneda.USD, guardada.Moneda);
+        Assert.Equal(40.123456m, guardada.CotizacionAplicada);
+        Assert.Equal(fechaCotizacion, guardada.FechaCotizacionAplicada);
+        Assert.Equal("facturas/prueba.pdf", guardada.ReferenciaPdf);
+    }
+
+    [FactConSqlServer]
+    public async Task Agregar_ComprobantesSimultaneos_GuardaSoloUno()
+    {
+        bool[] resultados = await Task.WhenAll(
+            Enumerable.Range(0, 5).Select(async _ =>
+            {
+                using EopDbContext contexto = CrearContexto();
+
+                var repositorio =
+                    new RepositorioFacturasVenta(contexto);
+
+                int correlativo =
+                    await repositorio.ObtenerSiguienteCorrelativoAsync();
+
+                return await repositorio.AgregarAsync(
+                    CrearFactura(correlativo));
+            }));
+
+        Assert.Single(resultados, guardada => guardada);
+
+        using EopDbContext lectura = CrearContexto();
+
+        Assert.Equal(
+            1,
+            await lectura.FacturasVenta.CountAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task Agregar_OtroError_NoSeInformaComoDuplicado()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => repositorio.AgregarAsync(
+                CrearFactura(importe: 0)));
+    }
+
+    [FactConSqlServer]
+    public async Task Agregar_DuplicadoNoImpideGuardarOtraFactura()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        Assert.True(await repositorio.AgregarAsync(
+            CrearFactura(correlativo: 1)));
+
+        Assert.False(await repositorio.AgregarAsync(
+            CrearFactura(correlativo: 2)));
+
+        Assert.True(await repositorio.AgregarAsync(
+            CrearFactura(
+                correlativo: 3,
+                numeroReal: "5678")));
+
+        Assert.Equal(
+            2,
+            await contexto.FacturasVenta.CountAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task ExisteCorrelativo_DistingueLoRegistrado()
+    {
+        await GuardarAsync(CrearFactura(correlativo: 1));
+
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioFacturasVenta(contexto);
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => repositorio.AgregarAsync(
+                CrearFactura(
+                    correlativo: 2,
+                    numeroReal: "5678",
+                    importe: 0)));
+
+        Assert.True(
+            await repositorio.ExisteCorrelativoAsync(1));
+
+        Assert.False(
+            await repositorio.ExisteCorrelativoAsync(2));
+    }
+
+    [FactConSqlServer]
+    public async Task Secuencia_PedidosSimultaneos_NoRepiteCorrelativos()
+    {
+        int[] correlativos = await Task.WhenAll(
+            Enumerable.Range(0, 10).Select(async _ =>
+            {
+                using EopDbContext contexto = CrearContexto();
+
+                var repositorio =
+                    new RepositorioFacturasVenta(contexto);
+
+                return await repositorio
+                    .ObtenerSiguienteCorrelativoAsync();
+            }));
+
+        Assert.Equal(
+            Enumerable.Range(1, 10),
+            correlativos.Order());
+    }
+
+    [FactConSqlServer]
+    public async Task SecuenciaDeVentas_NoModificaLaDeCompras()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        var ventas = new RepositorioFacturasVenta(contexto);
+
+        var compras = new RepositorioFacturasCompra(contexto);
+
+        Assert.Equal(
+            1,
+            await ventas.ObtenerSiguienteCorrelativoAsync());
+
+        Assert.Equal(
+            2,
+            await ventas.ObtenerSiguienteCorrelativoAsync());
+
+        Assert.Equal(
+            1,
+            await compras.ObtenerSiguienteCorrelativoAsync());
+    }
+
+
     [FactConSqlServer]
     public async Task Secuencia_EntregaCorrelativosConsecutivos()
     {
