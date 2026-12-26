@@ -640,6 +640,18 @@ namespace EOP.Gestion.WebApp.Controllers
             //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
             ViewData["Seccion"] = seccion;
 
+            // Contamos en cada visita, así el resumen refleja lo que hay ahora en el proyecto (RF-55).
+            if (seccion == SeccionFichaProyecto.Resumen)
+            {
+                ViewData["Resumen"] = new ResumenProyectoViewModel
+                {
+                    Proyecto = proyecto,
+                    CantidadDocumentos = await _consultarDocumentosProyecto.ContarAsync(proyecto.Id, HttpContext.RequestAborted),
+                    CantidadFacturasDeVenta = await _consultarFacturasProyecto.ContarVentasAsync(proyecto.Id, HttpContext.RequestAborted),
+                    CantidadFacturasDeCompra = await _consultarFacturasProyecto.ContarComprasAsync(proyecto.Id, HttpContext.RequestAborted)
+                };
+            }
+
             // Las opciones del formulario solo hacen falta en la pestaña Documentos.
             if (seccion == SeccionFichaProyecto.Documentos)
             {

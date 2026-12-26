@@ -120,7 +120,7 @@
         @switch (seccionActual)
         {
             case SeccionFichaProyecto.Resumen:
-                <partial name="_ResumenGeneral" model="Model" />
+                <partial name="_ResumenGeneral" model='ViewData["Resumen"]' />
                 break;
 
             case SeccionFichaProyecto.Presupuesto:
