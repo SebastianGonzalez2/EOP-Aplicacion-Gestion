@@ -65,9 +65,16 @@ namespace EOP.Gestion.WebApp.ViewModels.Facturacion
         [Required(ErrorMessage = "Ingresá el número del comprobante.")]
         public string? NumeroReal { get; set; }
 
+        // El importe llega como texto y lo convertimos en el Controller. Si fuera decimal,
+        // ASP.NET Core lo leería según el idioma del servidor y "1500.50" podría terminar
+        // guardado como 150050.
         [Display(Name = "Importe")]
         [Required(ErrorMessage = "Ingresá el importe.")]
-        public decimal? Importe { get; set; }
+        public string? Importe { get; set; }
+
+        // Lo usan las facturas de venta y también las de compra.
+        public const string MensajeImporteNoValido =
+            "Ingresá un importe válido. Usá coma o punto solo para los decimales (hasta 10), sin separador de miles.";
 
         [Display(Name = "Moneda")]
         [Required(ErrorMessage = "Seleccioná una moneda.")]
