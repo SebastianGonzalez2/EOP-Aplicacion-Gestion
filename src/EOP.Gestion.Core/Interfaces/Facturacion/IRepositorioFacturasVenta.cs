@@ -20,6 +20,10 @@ namespace EOP.Gestion.Core.Interfaces.Facturacion
             int numeroCorrelativo,
             CancellationToken cancellationToken = default);
 
+        // Trae la factura solo si está activa y es de ese proyecto (RF-83). Si no, devuelve null.
+        Task<FacturaVenta?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default);
+
         // Devuelve false si ya existe otra factura activa
         // con la misma identificación fiscal.
         Task<bool> AgregarAsync(

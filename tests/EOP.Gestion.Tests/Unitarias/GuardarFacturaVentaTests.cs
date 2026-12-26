@@ -536,6 +536,10 @@ public class GuardarFacturaVentaTests
                     f => f.NumeroCorrelativo == numeroCorrelativo));
         }
 
+        public Task<FacturaVenta?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("El registro no consulta facturas guardadas.");
+
         public Task<bool> AgregarAsync(
             FacturaVenta factura,
             CancellationToken cancellationToken = default)

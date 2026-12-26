@@ -185,6 +185,9 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .tabla tbody tr:last-child td { border-bottom: 0; }
 .tabla td.col-principal { white-space: normal; min-width: 220px; max-width: 240px; }
 .tabla td.col-texto { white-space: normal; min-width: 140px; }
+/* S5-T21: texto libre que casi siempre es corto (serie y número de factura). Si es largo se parte igual, pero
+   no reserva 140px, así las acciones fijas no tapan el importe (sección 13.2). */
+.tabla td.col-texto-corto { white-space: normal; min-width: 6rem; }
 .tabla .col-acciones { width: 1%; white-space: nowrap; text-align: right; position: sticky; right: 0; background-color: var(--bs-table-bg); border-left: 1px solid #edf1ee; z-index: 1; }
 .tabla thead th.col-acciones { background: #f0f5f2; border-left-color: var(--eop-borde); }
 /* En la tabla de conceptos la columna de acciones tapaba los importes al desplazarse (primero se

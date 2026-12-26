@@ -352,6 +352,10 @@ public sealed class FormularioRegistrarFacturaCompraTests : IDisposable
         public Task<bool> ExisteCorrelativoAsync(int numeroCorrelativo, CancellationToken cancellationToken = default) =>
             _real.ExisteCorrelativoAsync(numeroCorrelativo, cancellationToken);
 
+        public Task<FacturaCompra?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            _real.ObtenerActivaDelProyectoAsync(proyectoId, facturaId, cancellationToken);
+
         public Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default) =>
             fallas.AlAgregar != null
                 ? Task.FromException<bool>(fallas.AlAgregar)
