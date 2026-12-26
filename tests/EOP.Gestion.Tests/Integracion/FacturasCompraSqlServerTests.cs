@@ -141,6 +141,401 @@ public class FacturasCompraSqlServerTests : IAsyncLifetime
         Assert.Contains(restriccion, excepcion.GetBaseException().Message);
     }
 
+    // S5-T27: comprobamos la conservación de los datos
+    // económicos e históricos de las notas de ambas categorías.
+    [TheoryConSqlServer]
+    [InlineData(TipoComprobante.NotaCreditoEFactura, Moneda.UYU)]
+    [InlineData(TipoComprobante.NotaCreditoEFactura, Moneda.USD)]
+    [InlineData(TipoComprobante.NotaCreditoETicket, Moneda.UYU)]
+    [InlineData(TipoComprobante.NotaCreditoETicket, Moneda.USD)]
+    [InlineData(TipoComprobante.NotaDebitoEFactura, Moneda.UYU)]
+    [InlineData(TipoComprobante.NotaDebitoEFactura, Moneda.USD)]
+    [InlineData(TipoComprobante.NotaDebitoETicket, Moneda.UYU)]
+    [InlineData(TipoComprobante.NotaDebitoETicket, Moneda.USD)]
+    public async Task NotasDeCreditoYDebito_ConservanImportesYCotizaciones(
+        TipoComprobante tipo,
+        Moneda moneda)
+    {
+        // Usamos diez decimales para comprobar que la base
+        // conserva la precisión completa del importe.
+        const decimal importe = 1234.5678901234m;
+        const decimal cotizacion = 40.1234567891m;
+
+        // El comprobante es del domingo 20 y la cotización
+        // corresponde a la publicación del viernes 18.
+        var fechaEmision = new DateOnly(2026, 12, 20);
+        var fechaCotizacion = new DateOnly(2026, 12, 18);
+
+        using EopDbContext contexto = CrearContexto();
+
+        int clienteId = await contexto.Proyectos
+            .Where(p => p.Id == _proyectoId)
+            .Select(p => p.ClienteId)
+            .SingleAsync();
+
+        string rutCliente = await contexto.Clientes
+            .Where(c => c.Id == clienteId)
+            .Select(c => c.Rut)
+            .SingleAsync();
+
+        var repositorioCompras =
+            new RepositorioFacturasCompra(contexto);
+
+        var repositorioVentas =
+            new RepositorioFacturasVenta(contexto);
+
+        // Las compras requieren cotización en ambas monedas.
+        FacturaCompra compra = CrearFactura(
+            correlativo: 1,
+            tipo: tipo,
+            numeroReal: "1234",
+            importe: importe,
+            moneda: moneda,
+            cotizacion: cotizacion,
+            fechaCotizacion: fechaCotizacion);
+
+        Assert.True(
+            await repositorioCompras.AgregarAsync(compra));
+
+        // Utilizamos deliberadamente la misma clave fiscal
+        // para comprobar que una compra no bloquea una venta.
+        Assert.False(
+            await repositorioVentas.ExisteComprobanteActivoAsync(
+                RutProveedor,
+                tipo,
+                "A",
+                "1234"));
+
+        decimal? cotizacionVenta =
+            moneda == Moneda.USD ? cotizacion : null;
+
+        DateOnly? fechaCotizacionVenta =
+            moneda == Moneda.USD ? fechaCotizacion : null;
+
+        var venta = new FacturaVenta(
+            1,
+            _proyectoId,
+            clienteId,
+            tipo,
+            fechaEmision,
+            "A",
+            "1234",
+            importe,
+            moneda,
+            RutProveedor,
+            rutCliente,
+            cotizacionVenta,
+            fechaCotizacionVenta,
+            "facturas-venta/prueba.pdf",
+            "factura.pdf");
+
+        Assert.True(
+            await repositorioVentas.AgregarAsync(venta));
+
+        // Volvemos a consultar desde otro contexto para verificar
+        // los valores efectivamente persistidos en SQL Server.
+        using EopDbContext lectura = CrearContexto();
+
+        FacturaCompra compraGuardada =
+            await lectura.FacturasCompra.SingleAsync();
+
+        FacturaVenta ventaGuardada =
+            await lectura.FacturasVenta.SingleAsync();
+
+        // Los comprobantes conservan su tipo e importe original.
+        Assert.Equal(tipo, compraGuardada.TipoComprobante);
+        Assert.Equal(tipo, ventaGuardada.TipoComprobante);
+
+        Assert.Equal(importe, compraGuardada.Importe);
+        Assert.Equal(importe, ventaGuardada.Importe);
+
+        Assert.Equal(moneda, compraGuardada.Moneda);
+        Assert.Equal(moneda, ventaGuardada.Moneda);
+
+        Assert.Equal(fechaEmision, compraGuardada.FechaEmision);
+        Assert.Equal(fechaEmision, ventaGuardada.FechaEmision);
+
+        // Verificamos el valor y la fecha histórica conservados.
+        Assert.Equal(cotizacion, compraGuardada.CotizacionAplicada);
+        Assert.Equal(
+            fechaCotizacion,
+            compraGuardada.FechaCotizacionAplicada);
+
+        Assert.Equal(
+            cotizacionVenta,
+            ventaGuardada.CotizacionAplicada);
+
+        Assert.Equal(
+            fechaCotizacionVenta,
+            ventaGuardada.FechaCotizacionAplicada);
+
+        // Ambas categorías conservan códigos independientes.
+        Assert.Equal("FC-0001", compraGuardada.Codigo);
+        Assert.Equal("FV-0001", ventaGuardada.Codigo);
+
+        Assert.False(compraGuardada.Eliminada);
+        Assert.False(ventaGuardada.Eliminada);
+
+        // La clave fiscal existe de forma independiente
+        // en cada categoría.
+        Assert.True(
+            await new RepositorioFacturasCompra(lectura)
+                .ExisteComprobanteActivoAsync(
+                    RutProveedor,
+                    tipo,
+                    "A",
+                    "1234"));
+
+        Assert.True(
+            await new RepositorioFacturasVenta(lectura)
+                .ExisteComprobanteActivoAsync(
+                    RutProveedor,
+                    tipo,
+                    "A",
+                    "1234"));
+    }
+
+    // S5-T27: la base debe rechazar cotizaciones inválidas
+    // tanto para facturas de compra como de venta.
+    [TheoryConSqlServer]
+    [InlineData(Moneda.USD, 0, -2)]
+    [InlineData(Moneda.USD, -40, -2)]
+    [InlineData(Moneda.USD, 40, 1)]
+    [InlineData(Moneda.USD, 40, null)]
+    [InlineData(Moneda.USD, null, -2)]
+    [InlineData(Moneda.UYU, 0, -2)]
+    [InlineData(Moneda.UYU, -40, -2)]
+    [InlineData(Moneda.UYU, 40, 1)]
+    [InlineData(Moneda.UYU, 40, null)]
+    [InlineData(Moneda.UYU, null, -2)]
+    public async Task CotizacionesInvalidas_SeRechazanEnAmbasCategorias(
+        Moneda moneda,
+        int? valorCotizacion,
+        int? diferenciaDias)
+    {
+        var fechaEmision = new DateOnly(2026, 12, 20);
+
+        decimal? cotizacion = valorCotizacion;
+
+        DateOnly? fechaCotizacion =
+            diferenciaDias.HasValue
+                ? fechaEmision.AddDays(diferenciaDias.Value)
+                : null;
+
+        // Preparamos una compra con cotización inválida.
+        FacturaCompra compra = CrearFactura(
+            correlativo: 1,
+            moneda: moneda,
+            cotizacion: cotizacion,
+            fechaCotizacion: fechaCotizacion);
+
+        // Verificamos que SQL Server rechace la compra.
+        using (EopDbContext contextoCompra = CrearContexto())
+        {
+            var repositorio =
+                new RepositorioFacturasCompra(contextoCompra);
+
+            DbUpdateException excepcion =
+                await Assert.ThrowsAsync<DbUpdateException>(
+                    () => repositorio.AgregarAsync(compra));
+
+            Assert.Contains(
+                "CK_FacturasCompra_CotizacionCompleta",
+                excepcion.GetBaseException().Message);
+        }
+
+        // Realizamos la misma comprobación para una venta.
+        using (EopDbContext contextoVenta = CrearContexto())
+        {
+            int clienteId = await contextoVenta.Proyectos
+                .Where(p => p.Id == _proyectoId)
+                .Select(p => p.ClienteId)
+                .SingleAsync();
+
+            string rutCliente = await contextoVenta.Clientes
+                .Where(c => c.Id == clienteId)
+                .Select(c => c.Rut)
+                .SingleAsync();
+
+            var venta = new FacturaVenta(
+                1,
+                _proyectoId,
+                clienteId,
+                TipoComprobante.EFactura,
+                fechaEmision,
+                "A",
+                "1234",
+                1500m,
+                moneda,
+                RutProveedor,
+                rutCliente,
+                cotizacion,
+                fechaCotizacion,
+                "facturas-venta/prueba.pdf",
+                "factura.pdf");
+
+            var repositorio =
+                new RepositorioFacturasVenta(contextoVenta);
+
+            DbUpdateException excepcion =
+                await Assert.ThrowsAsync<DbUpdateException>(
+                    () => repositorio.AgregarAsync(venta));
+
+            Assert.Contains(
+                "CK_FacturasVenta_CotizacionCompleta",
+                excepcion.GetBaseException().Message);
+        }
+
+        // Ninguna de las operaciones inválidas debe dejar
+        // una factura registrada en la base de datos.
+        using EopDbContext lectura = CrearContexto();
+
+        Assert.Equal(
+            0,
+            await lectura.FacturasCompra.CountAsync());
+
+        Assert.Equal(
+            0,
+            await lectura.FacturasVenta.CountAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task DuplicadoActivo_SeRechazaAunqueCambienDatosEconomicosYProyecto()
+    {
+        using EopDbContext contexto = CrearContexto();
+
+        Proyecto proyectoOriginal = await contexto.Proyectos
+            .SingleAsync(p => p.Id == _proyectoId);
+
+        // Creamos otro proyecto para comprobar que la clave
+        // fiscal es global dentro de cada categoría.
+        var otroProyecto = new Proyecto
+        {
+            Codigo = "PRO-20261220-OTRA OBRA-0002",
+            NumeroCorrelativo = 2,
+            Nombre = "Otra obra de prueba",
+            ClienteId = proyectoOriginal.ClienteId,
+            ResponsableId = proyectoOriginal.ResponsableId,
+            TipoProyectoId = proyectoOriginal.TipoProyectoId,
+            FechaInicio = proyectoOriginal.FechaInicio,
+            FechaEstimadaFinalizacion =
+                proyectoOriginal.FechaEstimadaFinalizacion,
+            FechaCreacion = proyectoOriginal.FechaCreacion
+        };
+
+        contexto.Proyectos.Add(otroProyecto);
+        await contexto.SaveChangesAsync();
+
+        string rutCliente = await contexto.Clientes
+            .Where(c => c.Id == proyectoOriginal.ClienteId)
+            .Select(c => c.Rut)
+            .SingleAsync();
+
+        var fechaEmision = new DateOnly(2026, 12, 20);
+        var fechaCotizacion = new DateOnly(2026, 12, 18);
+
+        var repositorioCompras =
+            new RepositorioFacturasCompra(contexto);
+
+        var repositorioVentas =
+            new RepositorioFacturasVenta(contexto);
+
+        // Registramos los comprobantes originales.
+        FacturaCompra compraOriginal = CrearFactura(
+            correlativo: 1,
+            importe: 1500m,
+            moneda: Moneda.UYU,
+            cotizacion: 40.5m,
+            fechaCotizacion: fechaCotizacion);
+
+        var ventaOriginal = new FacturaVenta(
+            1,
+            proyectoOriginal.Id,
+            proyectoOriginal.ClienteId,
+            TipoComprobante.EFactura,
+            fechaEmision,
+            "A",
+            "1234",
+            1500m,
+            Moneda.UYU,
+            RutProveedor,
+            rutCliente,
+            null,
+            null,
+            "facturas-venta/original.pdf",
+            "original.pdf");
+
+        Assert.True(
+            await repositorioCompras.AgregarAsync(compraOriginal));
+
+        Assert.True(
+            await repositorioVentas.AgregarAsync(ventaOriginal));
+
+        // Intentamos registrar el mismo comprobante con otro
+        // proyecto, fecha, importe, moneda y formato del número.
+        var compraDuplicada = new FacturaCompra(
+            2,
+            otroProyecto.Id,
+            _proveedorId,
+            TipoComprobante.EFactura,
+            fechaEmision.AddDays(1),
+            "a-",
+            "12.34",
+            2000m,
+            Moneda.USD,
+            RutProveedor,
+            40.5m,
+            fechaCotizacion,
+            "facturas-compra/duplicado.pdf",
+            "duplicado.pdf");
+
+        var ventaDuplicada = new FacturaVenta(
+            2,
+            otroProyecto.Id,
+            otroProyecto.ClienteId,
+            TipoComprobante.EFactura,
+            fechaEmision.AddDays(1),
+            "a-",
+            "12.34",
+            2000m,
+            Moneda.USD,
+            RutProveedor,
+            rutCliente,
+            40.5m,
+            fechaCotizacion,
+            "facturas-venta/duplicado.pdf",
+            "duplicado.pdf");
+
+        // Los índices únicos deben impedir ambos registros.
+        Assert.False(
+            await repositorioCompras.AgregarAsync(compraDuplicada));
+
+        Assert.False(
+            await repositorioVentas.AgregarAsync(ventaDuplicada));
+
+        // Solo deben conservarse los comprobantes originales.
+        using EopDbContext lectura = CrearContexto();
+
+        FacturaCompra compraGuardada =
+            await lectura.FacturasCompra.SingleAsync();
+
+        FacturaVenta ventaGuardada =
+            await lectura.FacturasVenta.SingleAsync();
+
+        Assert.Equal(_proyectoId, compraGuardada.ProyectoId);
+        Assert.Equal(_proyectoId, ventaGuardada.ProyectoId);
+
+        Assert.Equal(1500m, compraGuardada.Importe);
+        Assert.Equal(1500m, ventaGuardada.Importe);
+
+        Assert.Equal(Moneda.UYU, compraGuardada.Moneda);
+        Assert.Equal(Moneda.UYU, ventaGuardada.Moneda);
+
+        Assert.Equal("FC-0001", compraGuardada.Codigo);
+        Assert.Equal("FV-0001", ventaGuardada.Codigo);
+    }
+
+
     // ---------- Guardado (S5-T16) ----------
 
     [FactConSqlServer]
