@@ -20,6 +20,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static EOP.Gestion.Tests.Integracion.RegistroFacturasTests;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
 
 namespace EOP.Gestion.Tests.Integracion;
 
@@ -247,6 +250,292 @@ public sealed class RegistroFacturasSqlServerTests : IAsyncLifetime
 
         DbUpdateException excepcion = await Assert.ThrowsAsync<DbUpdateException>(() => otro.SaveChangesAsync());
         Assert.Contains(indice, excepcion.GetBaseException().Message);
+    }
+
+
+    // S5-T28 (US-049, RF-78): ciclo completo de eliminación lógica
+    // y nuevo registro del mismo comprobante.
+    [TheoryConSqlServer]
+    [InlineData("Venta")]
+    [InlineData("Compra")]
+    public async Task EliminacionLogica_ConservaElHistoricoYPdfYPermiteNuevaAlta(
+        string categoria)
+    {
+        const string identidad = "qa-eliminacion-logica";
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            Usuario usuario = await contexto.Usuarios.SingleAsync();
+            usuario.EntraObjectId = identidad;
+            await contexto.SaveChangesAsync();
+        }
+
+        _cotizaciones.Responder = fecha =>
+            new CotizacionUsd(
+                40.125m,
+                new DateOnly(2026, 12, 18),
+                fecha);
+
+        // Simulamos un almacenamiento que conserva los archivos
+        // y permite comprobar que no se borran durante la baja.
+        var archivos = new Dictionary<string, byte[]>();
+
+        _fabrica.Azure.Responder = pedido =>
+        {
+            string ruta = pedido.Direccion.AbsolutePath;
+
+            if (pedido.Metodo == HttpMethod.Put)
+            {
+                archivos[ruta] = pedido.Cuerpo;
+                return AzureBlobSimulado.Respuesta(
+                    HttpStatusCode.Created);
+            }
+
+            if (pedido.Metodo == HttpMethod.Get &&
+                archivos.TryGetValue(ruta, out byte[]? contenido))
+            {
+                return AzureBlobSimulado.RespuestaConArchivo(
+                    contenido, "application/pdf");
+            }
+
+            if (pedido.Metodo == HttpMethod.Delete)
+            {
+                archivos.Remove(ruta);
+                return AzureBlobSimulado.Respuesta(
+                    HttpStatusCode.Accepted);
+            }
+
+            return AzureBlobSimulado.Respuesta(
+                HttpStatusCode.NotFound, "BlobNotFound");
+        };
+
+        using HttpClient cliente =
+            CrearCliente(CrearApp(), "Supervisor");
+
+        cliente.DefaultRequestHeaders.Add(
+            FormularioCrearProyectoTests.EsquemaDePrueba.EncabezadoIdentidad,
+            identidad);
+
+        string seccion = categoria == "Venta"
+            ? "FacturasDeVenta"
+            : "FacturasDeCompra";
+
+        string prefijo = categoria == "Venta" ? "FV" : "FC";
+
+        string rutaSeccion =
+            $"/Proyectos/Detalle/{_proyectoId}?seccion={seccion}";
+
+        string rutaEliminar =
+            $"/EliminacionFacturas/{categoria}/{_proyectoId}";
+
+        Dictionary<string, string> datos =
+            DatosValidos(categoria, _proveedorId);
+
+        datos["Moneda"] = "2";
+
+        byte[] pdfOriginal = PdfDePrueba.Crear();
+
+        // Otro archivo PDF válido, con contenido binario diferente.
+        byte[] pdfNuevo = [.. pdfOriginal, (byte)'\n'];
+
+        // 1. Registramos el comprobante original.
+        string ficha = await RegistrarAsync(
+            cliente, categoria, _proyectoId, datos,
+            pdfOriginal, "original.pdf");
+
+        Assert.Contains($"{prefijo}-0001", ficha);
+
+        PropertyValues original =
+            Assert.Single(await LeerFacturasAsync());
+
+        int idOriginal = (int)original["Id"]!;
+        string codigoOriginal = (string)original["Codigo"]!;
+        string referenciaOriginal = (string)original["ReferenciaPdf"]!;
+
+        Assert.False((bool)original["Eliminada"]!);
+
+        string rutaBlobOriginal = Assert.Single(archivos).Key;
+
+        Assert.EndsWith(referenciaOriginal, rutaBlobOriginal);
+        Assert.Equal(pdfOriginal, archivos[rutaBlobOriginal]);
+
+        await ComprobarContadorAsync(1);
+
+        string RutaPdf(string accion, int facturaId) =>
+            $"/PdfFacturas/{accion}{categoria}/{_proyectoId}?facturaId={facturaId}";
+
+        using (HttpResponseMessage descarga = await cliente.GetAsync(
+            RutaPdf("Descargar", idOriginal)))
+        {
+            Assert.Equal(HttpStatusCode.OK, descarga.StatusCode);
+            Assert.Equal(
+                pdfOriginal,
+                await descarga.Content.ReadAsByteArrayAsync());
+        }
+
+        _fabrica.Azure.Pedidos.Clear();
+
+        // 2. Enviamos una solicitud sin confirmar la eliminación.
+        string fichaSinConfirmar = await EnviarEliminacionAsync(false);
+
+        Assert.Contains("No se eliminó la factura", fichaSinConfirmar);
+
+        PropertyValues sinConfirmar =
+            Assert.Single(await LeerFacturasAsync());
+
+        Assert.False((bool)sinConfirmar["Eliminada"]!);
+        ComprobarHistorico(original, sinConfirmar);
+
+        Assert.Equal(pdfOriginal, archivos[rutaBlobOriginal]);
+        Assert.Empty(_fabrica.Azure.Pedidos);
+
+        await ComprobarContadorAsync(1);
+
+        // 3. Confirmamos la eliminación lógica.
+        string fichaEliminada = await EnviarEliminacionAsync(true);
+
+        Assert.Contains("se eliminó correctamente", fichaEliminada);
+        Assert.DoesNotContain(codigoOriginal, fichaEliminada);
+
+        PropertyValues eliminada =
+            Assert.Single(await LeerFacturasAsync());
+
+        Assert.True((bool)eliminada["Eliminada"]!);
+
+        // Todos los campos originales deben permanecer iguales.
+        ComprobarHistorico(original, eliminada);
+
+        Assert.Single(archivos);
+        Assert.Equal(pdfOriginal, archivos[rutaBlobOriginal]);
+
+        await ComprobarContadorAsync(0);
+
+        // 4. El archivo se conserva, pero ya no se puede consultar
+        // desde las acciones habituales de facturas activas.
+        foreach (string accion in new[] { "Ver", "Descargar" })
+        {
+            using HttpResponseMessage respuesta =
+                await cliente.GetAsync(RutaPdf(accion, idOriginal));
+
+            Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+        }
+
+        // Eliminar y consultar una factura eliminada no toca Azure.
+        Assert.Empty(_fabrica.Azure.Pedidos);
+
+        // 5. Registramos nuevamente el mismo comprobante.
+        string fichaNueva = await RegistrarAsync(
+            cliente, categoria, _proyectoId, datos,
+            pdfNuevo, "nuevo.pdf");
+
+        Assert.Contains($"{prefijo}-0002", fichaNueva);
+        Assert.DoesNotContain(codigoOriginal, fichaNueva);
+
+        PropertyValues[] facturas = await LeerFacturasAsync();
+
+        Assert.Equal(2, facturas.Length);
+
+        PropertyValues anterior = Assert.Single(
+            facturas, f => (bool)f["Eliminada"]!);
+
+        PropertyValues nueva = Assert.Single(
+            facturas, f => !(bool)f["Eliminada"]!);
+
+        ComprobarHistorico(original, anterior);
+
+        int idNuevo = (int)nueva["Id"]!;
+        string referenciaNueva = (string)nueva["ReferenciaPdf"]!;
+
+        Assert.NotEqual(idOriginal, idNuevo);
+        Assert.NotEqual(referenciaOriginal, referenciaNueva);
+        Assert.Equal($"{prefijo}-0002", (string)nueva["Codigo"]!);
+
+        Assert.Equal(2, archivos.Count);
+        Assert.Equal(pdfOriginal, archivos[rutaBlobOriginal]);
+
+        AzureBlobSimulado.PedidoRecibido nuevaCarga =
+            Assert.Single(_fabrica.Azure.Pedidos);
+
+        Assert.Equal(HttpMethod.Put, nuevaCarga.Metodo);
+        Assert.EndsWith(
+            referenciaNueva, nuevaCarga.Direccion.AbsolutePath);
+        Assert.Equal(pdfNuevo, nuevaCarga.Cuerpo);
+
+        await ComprobarContadorAsync(1);
+
+        using HttpResponseMessage descargaNueva =
+            await cliente.GetAsync(RutaPdf("Descargar", idNuevo));
+
+        Assert.Equal(HttpStatusCode.OK, descargaNueva.StatusCode);
+        Assert.Equal(
+            pdfNuevo,
+            await descargaNueva.Content.ReadAsByteArrayAsync());
+
+        // Métodos auxiliares de esta prueba.
+
+        async Task<string> EnviarEliminacionAsync(bool confirmar)
+        {
+            var campos = new Dictionary<string, string>
+            {
+                ["facturaId"] = idOriginal.ToString(),
+                ["confirmar"] = confirmar.ToString()
+            };
+
+            using HttpResponseMessage respuesta = await PublicarAsync(
+                cliente, rutaSeccion, rutaEliminar, campos, null);
+
+            Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+
+            return WebUtility.HtmlDecode(
+                await cliente.GetStringAsync(respuesta.Headers.Location));
+        }
+
+        async Task ComprobarContadorAsync(int esperado)
+        {
+            string resumen = await cliente.GetStringAsync(
+                $"/Proyectos/Detalle/{_proyectoId}");
+
+            string nombre = $"facturas-{categoria.ToLowerInvariant()}";
+
+            string contador = Regex.Match(
+                resumen,
+                $"data-contador=\"{nombre}\"[^>]*>\\s*" +
+                "<div class=\"contador-etiqueta\">.*?</div>\\s*" +
+                "<[^>]+>([^<]*)<",
+                RegexOptions.Singleline).Groups[1].Value;
+
+            Assert.Equal(esperado.ToString(), contador);
+        }
+
+        async Task<PropertyValues[]> LeerFacturasAsync()
+        {
+            using EopDbContext contexto = CrearContexto();
+
+            object[] registros = categoria == "Venta"
+                ? await contexto.FacturasVenta
+                    .OrderBy(f => f.Id).ToArrayAsync()
+                : await contexto.FacturasCompra
+                    .OrderBy(f => f.Id).ToArrayAsync();
+
+            return registros
+                .Select(f => contexto.Entry(f).CurrentValues.Clone())
+                .ToArray();
+        }
+
+        static void ComprobarHistorico(
+            PropertyValues antes,
+            PropertyValues despues)
+        {
+            foreach (var propiedad in antes.Properties)
+            {
+                if (propiedad.Name != "Eliminada")
+                {
+                    Assert.Equal(
+                        antes[propiedad.Name],
+                        despues[propiedad.Name]);
+                }
+            }
+        }
     }
 
     // ---------- PDF privado ----------

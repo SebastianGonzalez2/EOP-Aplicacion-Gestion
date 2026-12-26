@@ -135,6 +135,195 @@ public sealed class FacturaCompraNavegadorTests : IAsyncLifetime
         }
     }
 
+    // S5-T28 (US-049, RF-78, RNF-1):
+    // La confirmación debe identificar y eliminar únicamente
+    // el comprobante seleccionado.
+    [TheoryEnNavegador]
+    [InlineData("Compra", RolUsuario.Supervisor, 375)]
+    [InlineData("Venta", RolUsuario.Administrador, 1366)]
+    public async Task Confirmacion_EliminaUnicamenteLaFacturaSeleccionada(
+        string categoria,
+        RolUsuario rol,
+        int ancho)
+    {
+        await PrepararDatosAsync();
+
+        bool esVenta = categoria == "Venta";
+        string prefijo = esVenta ? "FV" : "FC";
+        string nombreCategoria = esVenta ? "venta" : "compra";
+
+        string seccion = esVenta
+            ? "FacturasDeVenta"
+            : "FacturasDeCompra";
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            int clienteId = (await contexto.Proyectos.SingleAsync()).ClienteId;
+            int proveedorId = (await contexto.Proveedores.FirstAsync()).Id;
+
+            for (int numero = 1; numero <= 2; numero++)
+            {
+                if (esVenta)
+                {
+                    contexto.FacturasVenta.Add(
+                        new FacturaVenta(
+                            numero,
+                            _proyectoId,
+                            clienteId,
+                            TipoComprobante.EFactura,
+                            new DateOnly(2026, 12, 20),
+                            "A",
+                            numero.ToString(),
+                            1500m,
+                            Moneda.UYU,
+                            "214873040018",
+                            "215521750017",
+                            null,
+                            null,
+                            $"facturas-venta/prueba-{numero}.pdf",
+                            $"factura-{numero}.pdf"));
+                }
+                else
+                {
+                    contexto.FacturasCompra.Add(
+                        new FacturaCompra(
+                            numero,
+                            _proyectoId,
+                            proveedorId,
+                            TipoComprobante.EFactura,
+                            new DateOnly(2026, 12, 20),
+                            "A",
+                            numero.ToString(),
+                            1500m,
+                            Moneda.UYU,
+                            "215521750017",
+                            40.125m,
+                            new DateOnly(2026, 12, 18),
+                            $"facturas-compra/prueba-{numero}.pdf",
+                            $"factura-{numero}.pdf"));
+                }
+            }
+
+            await contexto.SaveChangesAsync();
+        }
+
+        var (_, objectId) = await App.CrearUsuarioAsync(rol);
+
+        IPage pagina = await App.IniciarSesionAsync(
+            await App.AbrirNavegadorAsync(objectId, ancho, 900));
+
+        await pagina.GotoAsync(
+            $"/Proyectos/Detalle/{_proyectoId}?seccion={seccion}");
+
+        int enviosDeEliminacion = 0;
+
+        pagina.Request += (_, pedido) =>
+        {
+            if (pedido.Method == "POST" &&
+                new Uri(pedido.Url).AbsolutePath.StartsWith(
+                    "/EliminacionFacturas/"))
+            {
+                Interlocked.Increment(ref enviosDeEliminacion);
+            }
+        };
+
+        ILocator filas =
+            pagina.Locator("[data-listado-facturas] tbody tr");
+
+        await Expect(filas).ToHaveCountAsync(2);
+
+        ILocator eliminar = pagina.GetByRole(
+            AriaRole.Button,
+            new()
+            {
+                Name = $"Eliminar la factura de {nombreCategoria} {prefijo}-0002",
+                Exact = true
+            });
+
+        ILocator dialogo = pagina.GetByRole(AriaRole.Dialog);
+        ILocator cancelar = dialogo.Locator("[data-boton-cancelar]");
+
+        // 1. Abrir la confirmación de la segunda factura.
+        await eliminar.ClickAsync();
+
+        await Expect(dialogo).ToContainTextAsync(
+            $"¿Eliminar la factura de {nombreCategoria} {prefijo}-0002?");
+
+        await Expect(dialogo).ToContainTextAsync("Serie A, número 2");
+
+        await Expect(cancelar).ToBeFocusedAsync();
+
+        await AplicacionEnNavegador.CapturarAsync(
+            pagina, $"s5-t28-{nombreCategoria}-confirmacion");
+
+        // 2. Cancelar no debe enviar ninguna solicitud al servidor.
+        await cancelar.ClickAsync();
+
+        await Expect(dialogo).ToBeHiddenAsync();
+        await Expect(filas).ToHaveCountAsync(2);
+
+        Assert.Equal(0, enviosDeEliminacion);
+
+        using (EopDbContext contexto = CrearContexto())
+        {
+            bool[] estados = esVenta
+                ? await contexto.FacturasVenta
+                    .OrderBy(f => f.NumeroCorrelativo)
+                    .Select(f => f.Eliminada)
+                    .ToArrayAsync()
+                : await contexto.FacturasCompra
+                    .OrderBy(f => f.NumeroCorrelativo)
+                    .Select(f => f.Eliminada)
+                    .ToArrayAsync();
+
+            Assert.Equal(new[] { false, false }, estados);
+        }
+
+        // 3. Volver a abrir y confirmar la eliminación.
+        await eliminar.ClickAsync();
+
+        await Expect(cancelar).ToBeFocusedAsync();
+
+        await dialogo.GetByRole(
+            AriaRole.Button,
+            new() { Name = "Eliminar factura", Exact = true })
+            .ClickAsync();
+
+        await Expect(pagina.GetByText(
+            $"La factura de {nombreCategoria} se eliminó correctamente."))
+            .ToBeVisibleAsync();
+
+        await Expect(filas).ToHaveCountAsync(1);
+
+        await Expect(filas.First).ToContainTextAsync($"{prefijo}-0001");
+
+        await Expect(filas.First).Not.ToContainTextAsync($"{prefijo}-0002");
+
+        Assert.Equal(1, enviosDeEliminacion);
+
+        // 4. Comprobar que solo se modificó la factura seleccionada.
+        using (EopDbContext contexto = CrearContexto())
+        {
+            bool[] estados = esVenta
+                ? await contexto.FacturasVenta
+                    .OrderBy(f => f.NumeroCorrelativo)
+                    .Select(f => f.Eliminada)
+                    .ToArrayAsync()
+                : await contexto.FacturasCompra
+                    .OrderBy(f => f.NumeroCorrelativo)
+                    .Select(f => f.Eliminada)
+                    .ToArrayAsync();
+
+            Assert.Equal(new[] { false, true }, estados);
+        }
+
+        Assert.Empty(App.Azure.Pedidos);
+
+        await AplicacionEnNavegador.CapturarAsync(
+            pagina, $"s5-t28-{nombreCategoria}-eliminada");
+    }
+
+
     private async Task PrepararDatosAsync()
     {
         using EopDbContext contexto = CrearContexto();
