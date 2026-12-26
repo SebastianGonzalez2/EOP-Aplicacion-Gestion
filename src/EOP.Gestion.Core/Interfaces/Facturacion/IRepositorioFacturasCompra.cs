@@ -19,6 +19,10 @@ namespace EOP.Gestion.Core.Interfaces.Facturacion
         // cuando la base falló justo al guardar.
         Task<bool> ExisteCorrelativoAsync(int numeroCorrelativo, CancellationToken cancellationToken = default);
 
+        // Trae la factura solo si está activa y es de ese proyecto (RF-83). Si no, devuelve null.
+        Task<FacturaCompra?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default);
+
         // Devuelve false si ya hay una factura de compra activa con el mismo comprobante.
         Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default);
     }

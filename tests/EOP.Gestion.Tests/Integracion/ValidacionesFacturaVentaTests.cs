@@ -605,6 +605,10 @@ public class ValidacionesFacturaVentaTests : IDisposable
                 cancellationToken);
         }
 
+        public Task<FacturaVenta?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            _real.ObtenerActivaDelProyectoAsync(proyectoId, facturaId, cancellationToken);
+
         public Task<bool> AgregarAsync(
             FacturaVenta factura,
             CancellationToken cancellationToken = default)
