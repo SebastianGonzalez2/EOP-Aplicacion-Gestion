@@ -6,8 +6,9 @@
 @model ListadoFacturasViewModel
 
 @* Facturas activas de una categoría del proyecto (US-036, RF-82), con la tabla de la sección 13 y el
-   «sin resultados» de la sección 17.1 de la guía de diseño. Una factura no se edita ni se cambia de
-   proyecto: la única acción es eliminarla (US-049), con la confirmación de la sección 18.1. *@
+   «sin resultados» de la sección 17.1 de la guía de diseño. Cada factura se puede ver o descargar en
+   PDF (RF-83) y, con permiso, eliminar (US-049), con la confirmación de la sección 18.1. No se edita ni
+   se cambia de proyecto. *@
 
 @{
     CultureInfo cultura = CultureInfo.GetCultureInfo("es-UY");
@@ -19,7 +20,8 @@
     string textoSinFacturas;
     string icono;
     string nombreFactura;
-    string accionEliminar;
+    // «Venta» o «Compra»: con esto se arma el nombre de las acciones de cada fila.
+    string categoria;
 
     if (Model.SonDeVenta)
     {
@@ -30,7 +32,7 @@
         textoSinFacturas = "Todavía no hay facturas de venta registradas";
         icono = "bi-receipt";
         nombreFactura = "factura de venta";
-        accionEliminar = "Venta";
+        categoria = "Venta";
     }
     else
     {
@@ -41,7 +43,7 @@
         textoSinFacturas = "Todavía no hay facturas de compra registradas";
         icono = "bi-cart";
         nombreFactura = "factura de compra";
-        accionEliminar = "Compra";
+        categoria = "Compra";
     }
 
     // Es solo para la pantalla: los Controllers de alta y de eliminación vuelven a controlar el rol.
@@ -92,10 +94,7 @@
                         <th scope="col">Fecha de emisión</th>
                         <th scope="col">@columnaContraparte</th>
                         <th scope="col" class="text-end">Importe</th>
-                        @if (puedeEliminar)
-                        {
-                            <th scope="col" class="col-acciones"><span class="visually-hidden">Acciones</span></th>
-                        }
+                        <th scope="col" class="col-acciones"><span class="visually-hidden">Acciones</span></th>
                     </tr>
                 </thead>
 
@@ -112,24 +111,38 @@
                             <td class="num fw-semibold">@factura.Codigo</td>
                             <td class="col-texto">@nombreTipo</td>
                             @* La serie y el número admiten textos largos: se parten en lugar de ensanchar la tabla. *@
-                            <td class="col-texto text-break">@factura.Serie</td>
-                            <td class="col-texto text-break num">@factura.NumeroReal</td>
+                            <td class="col-texto-corto text-break">@factura.Serie</td>
+                            <td class="col-texto-corto text-break num">@factura.NumeroReal</td>
                             <td class="num">@factura.FechaEmision.ToString("dd/MM/yyyy", cultura)</td>
                             <td class="col-texto text-break">@factura.NombreContraparte</td>
                             @* Siempre dos decimales, y los demás solo si la factura los tiene: el importe original no se redondea. La moneda va al lado,
                                así nunca se ve un importe sin saber en qué moneda está. *@
                             <td class="num text-end">@factura.Moneda @factura.Importe.ToString("#,##0.00########", cultura)</td>
-                            @if (puedeEliminar)
-                            {
-                                <td class="col-acciones">
-                                    @* Solo abre el diálogo: todavía no se envía nada. *@
-                                    <button type="button" class="btn btn-outline-danger btn-sm"
-                                            data-bs-toggle="modal" data-bs-target="#confirmarEliminarFactura-@factura.Id"
-                                            aria-label="Eliminar la @nombreFactura @factura.Codigo">
-                                        <i class="bi bi-trash me-1" aria-hidden="true"></i>Eliminar
-                                    </button>
-                                </td>
-                            }
+                            @* Los tres roles ven y descargan (RF-73) y el servidor lo vuelve a controlar en cada pedido.
+                               Igual que con los documentos, «Ver» se abre en otra pestaña y la descarga no lleva el
+                               atributo «download», así un error no se guarda como si fuera el archivo. *@
+                            <td class="col-acciones">
+                                <div class="d-inline-flex gap-1">
+                                    <a asp-controller="PdfFacturas" asp-action="Ver@(categoria)"
+                                       asp-route-id="@Model.ProyectoId" asp-route-facturaId="@factura.Id"
+                                       target="_blank" rel="noopener"
+                                       class="btn btn-outline-secondary btn-sm px-2" title="Ver PDF"
+                                       aria-label="Ver el PDF de la @nombreFactura @factura.Codigo (se abre en otra pestaña)"><i class="bi bi-eye" aria-hidden="true"></i></a>
+
+                                    <a asp-controller="PdfFacturas" asp-action="Descargar@(categoria)"
+                                       asp-route-id="@Model.ProyectoId" asp-route-facturaId="@factura.Id"
+                                       class="btn btn-outline-secondary btn-sm px-2" title="Descargar PDF"
+                                       aria-label="Descargar el PDF de la @nombreFactura @factura.Codigo"><i class="bi bi-download" aria-hidden="true"></i></a>
+
+                                    @if (puedeEliminar)
+                                    {
+                                        @* Solo abre el diálogo: todavía no se envía nada. *@
+                                        <button type="button" class="btn btn-outline-danger btn-sm px-2" title="Eliminar"
+                                                data-bs-toggle="modal" data-bs-target="#confirmarEliminarFactura-@factura.Id"
+                                                aria-label="Eliminar la @nombreFactura @factura.Codigo"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                    }
+                                </div>
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -158,7 +171,7 @@
                      data-dialogo-eliminar-factura>
                     <div class="modal-dialog">
                         <form class="modal-content" method="post" asp-controller="EliminacionFacturas"
-                              asp-action="@accionEliminar" asp-route-id="@Model.ProyectoId">
+                              asp-action="@categoria" asp-route-id="@Model.ProyectoId">
                             <input type="hidden" name="facturaId" value="@factura.Id" />
                             <input type="hidden" name="confirmar" value="true" />
 

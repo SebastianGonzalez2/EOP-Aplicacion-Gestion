@@ -28,13 +28,7 @@ namespace EOP.Gestion.Infrastructure.Consultas.Documentos
         {
             // Lo primero y no negociable: solo los documentos de ESTE proyecto (RF-60). Los demás
             // filtros se suman encima, así que ninguna combinación puede traer documentos ajenos.
-            // AsNoTracking porque el listado solo muestra información.
-            //
-            // Hoy todos los documentos guardados están activos. Cuando exista la eliminación lógica
-            // (US-035), la condición que deja afuera a los eliminados se agrega acá, una sola vez.
-            IQueryable<DocumentoProyecto> documentosFiltrados = _context.DocumentosProyecto
-                .AsNoTracking()
-                .Where(documento => documento.ProyectoId == proyectoId);
+            IQueryable<DocumentoProyecto> documentosFiltrados = FiltrarDocumentosActivos(proyectoId);
 
             if (!string.IsNullOrWhiteSpace(nombre))
             {
@@ -90,6 +84,24 @@ namespace EOP.Gestion.Infrastructure.Consultas.Documentos
                 };
 
             return await consulta.ToListAsync(cancellationToken);
+        }
+
+        // La cantidad de documentos del resumen de la ficha (RF-55). Los PDF de las facturas no
+        // entran: se guardan con su factura y no como documentos del proyecto.
+        public async Task<int> ContarAsync(int proyectoId, CancellationToken cancellationToken = default)
+        {
+            return await FiltrarDocumentosActivos(proyectoId).CountAsync(cancellationToken);
+        }
+
+        // De acá parten el listado y el contador. AsNoTracking porque los dos solo muestran información.
+        //
+        // Hoy todos los documentos guardados están activos. Cuando exista la eliminación lógica
+        // (US-035), la condición que deja afuera a los eliminados se agrega acá, una sola vez.
+        private IQueryable<DocumentoProyecto> FiltrarDocumentosActivos(int proyectoId)
+        {
+            return _context.DocumentosProyecto
+                .AsNoTracking()
+                .Where(documento => documento.ProyectoId == proyectoId);
         }
     }
 }

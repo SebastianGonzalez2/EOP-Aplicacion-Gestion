@@ -5,6 +5,7 @@ using EOP.Gestion.Core.ServiciosDominio.Clientes;
 using EOP.Gestion.Infrastructure.Consultas.Facturacion;
 using EOP.Gestion.WebApp.Servicios;
 using EOP.Gestion.WebApp.ViewModels.Facturacion;
+using EOP.Gestion.WebApp.ViewModels.Presupuestos;
 using EOP.Gestion.WebApp.ViewModels.Proyectos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -79,6 +80,17 @@ namespace EOP.Gestion.WebApp.Controllers
             using Stream? contenidoPdf =
                 modelo.PdfOriginal?.OpenReadStream();
 
+            // Leemos el importe con la misma regla que en presupuestos: coma o punto para
+            // los decimales, sin importar el idioma del servidor.
+            decimal? importe;
+
+            if (!ConceptoManualViewModel.InterpretarDecimal(modelo.Importe, out importe))
+            {
+                ModelState.AddModelError(
+                    nameof(modelo.Importe),
+                    RegistrarFacturaVentaViewModel.MensajeImporteNoValido);
+            }
+
             // Si MVC ya encontró errores, completamos las validaciones
             // para mostrar todo lo que el usuario debe corregir.
             if (!ModelState.IsValid)
@@ -89,7 +101,7 @@ namespace EOP.Gestion.WebApp.Controllers
                         modelo.FechaEmision,
                         modelo.Serie,
                         modelo.NumeroReal,
-                        modelo.Importe,
+                        importe,
                         modelo.Moneda,
                         modelo.RutEmisor,
                         modelo.RutReceptor,
@@ -114,7 +126,7 @@ namespace EOP.Gestion.WebApp.Controllers
                 FechaEmision = modelo.FechaEmision,
                 Serie = modelo.Serie,
                 NumeroReal = modelo.NumeroReal,
-                Importe = modelo.Importe,
+                Importe = importe,
                 Moneda = modelo.Moneda,
                 NombrePdf = modelo.PdfOriginal?.FileName,
                 ContenidoPdf = contenidoPdf

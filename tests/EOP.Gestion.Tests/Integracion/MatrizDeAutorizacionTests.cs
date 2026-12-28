@@ -161,6 +161,12 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["POST EliminacionFacturas/Venta"] = AdministradorOSupervisor,
         ["POST EliminacionFacturas/Compra"] = AdministradorOSupervisor,
 
+        // S5-T21 (US-036, RF-83): los tres roles ven y descargan el PDF de las facturas.
+        ["GET PdfFacturas/VerVenta"] = "Administrador,Operador,Supervisor",
+        ["GET PdfFacturas/DescargarVenta"] = "Administrador,Operador,Supervisor",
+        ["GET PdfFacturas/VerCompra"] = "Administrador,Operador,Supervisor",
+        ["GET PdfFacturas/DescargarCompra"] = "Administrador,Operador,Supervisor",
+
         // US-030: los tres roles llegan a la acción; que el Operador sea el Responsable
         // lo controla el caso de uso (CambiarEstadoProyectoTests).
         ["POST Proyectos/CambiarEstado"] = "Administrador,Operador,Supervisor",

@@ -225,6 +225,9 @@ builder.Services.AddScoped<ConsultarDocumentosProyecto>();
 // Elimina de forma lógica una factura de venta o de compra (US-049).
 builder.Services.AddScoped<EliminarFactura>();
 
+// Trae el PDF original de una factura para verlo o descargarlo (US-036).
+builder.Services.AddScoped<DescargarPdfFactura>();
+
 builder.Services.AddScoped<DatosFiscalesEop>();
 
 // ================================

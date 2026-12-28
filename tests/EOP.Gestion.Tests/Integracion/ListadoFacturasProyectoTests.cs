@@ -99,7 +99,9 @@ public sealed class ListadoFacturasProyectoTests : IDisposable
 
         string contenido = await LeerSeccionAsync(proyecto, seccion, rol);
 
-        string[] enlaces = Regex.Matches(contenido, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToArray();
+        // Sin contar los de ver y descargar el PDF de cada factura (DescargaPdfFacturasTests).
+        string[] enlaces = Regex.Matches(contenido, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value)
+            .Where(enlace => !enlace.StartsWith("/PdfFacturas/")).ToArray();
         Assert.Equal(ruta == null ? [] : [ruta + proyecto], enlaces);
     }
 

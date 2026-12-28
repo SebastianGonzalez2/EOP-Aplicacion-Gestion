@@ -61,6 +61,22 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Facturacion
                     cancellationToken);
         }
 
+        public async Task<FacturaVenta?> ObtenerActivaDelProyectoAsync(
+            int proyectoId,
+            int facturaId,
+            CancellationToken cancellationToken = default)
+        {
+            // Exigimos el proyecto y que siga activa: así nadie llega a la factura de otro
+            // proyecto, ni a una eliminada, cambiando el Id a mano.
+            return await _context.FacturasVenta
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    factura => factura.Id == facturaId
+                        && factura.ProyectoId == proyectoId
+                        && !factura.Eliminada,
+                    cancellationToken);
+        }
+
         public async Task<bool> AgregarAsync(
             FacturaVenta factura,
             CancellationToken cancellationToken = default)

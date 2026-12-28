@@ -136,6 +136,10 @@ public class ValidarFacturaCompraTests
                 ? Task.FromException<bool>(FallaAlComprobar)
                 : Task.FromResult(Agregadas.Any(f => f.NumeroCorrelativo == numeroCorrelativo));
 
+        public Task<FacturaCompra?> ObtenerActivaDelProyectoAsync(
+            int proyectoId, int facturaId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("El registro no consulta facturas guardadas.");
+
         public Task<bool> AgregarAsync(FacturaCompra factura, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

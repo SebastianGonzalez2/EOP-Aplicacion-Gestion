@@ -1,11 +1,13 @@
 using EOP.Gestion.Core.DTOs.Facturacion;
+using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
 namespace EOP.Gestion.Infrastructure.Consultas.Facturacion
 {
-    // Obtiene las facturas que muestran las pestañas de la ficha de un proyecto (US-036, RF-82).
-    // Siempre son solo las del proyecto pedido y las que no están eliminadas.
+    // Obtiene las facturas que muestran las pestañas de la ficha de un proyecto (US-036, RF-82) y las
+    // cantidades de su resumen (RF-55). Siempre son solo las del proyecto pedido y las que no están
+    // eliminadas.
     public class ConsultarFacturasProyecto
     {
         private readonly EopDbContext _context;
@@ -22,8 +24,7 @@ namespace EOP.Gestion.Infrastructure.Consultas.Facturacion
             // La factura guarda solo el Id del cliente: lo cruzamos para traer el nombre.
             // No filtramos por activos, un cliente inactivado sigue figurando en sus facturas.
             var consulta =
-                from factura in _context.FacturasVenta.AsNoTracking()
-                where factura.ProyectoId == proyectoId && !factura.Eliminada
+                from factura in FiltrarVentasActivas(proyectoId)
 
                 join cliente in _context.Clientes.AsNoTracking()
                     on factura.ClienteId equals cliente.Id
@@ -52,8 +53,7 @@ namespace EOP.Gestion.Infrastructure.Consultas.Facturacion
             CancellationToken cancellationToken = default)
         {
             var consulta =
-                from factura in _context.FacturasCompra.AsNoTracking()
-                where factura.ProyectoId == proyectoId && !factura.Eliminada
+                from factura in FiltrarComprasActivas(proyectoId)
 
                 join proveedor in _context.Proveedores.AsNoTracking()
                     on factura.ProveedorId equals proveedor.Id
@@ -74,6 +74,36 @@ namespace EOP.Gestion.Infrastructure.Consultas.Facturacion
                 };
 
             return await consulta.ToListAsync(cancellationToken);
+        }
+
+        public async Task<int> ContarVentasAsync(
+            int proyectoId,
+            CancellationToken cancellationToken = default)
+        {
+            return await FiltrarVentasActivas(proyectoId).CountAsync(cancellationToken);
+        }
+
+        public async Task<int> ContarComprasAsync(
+            int proyectoId,
+            CancellationToken cancellationToken = default)
+        {
+            return await FiltrarComprasActivas(proyectoId).CountAsync(cancellationToken);
+        }
+
+        // El listado y el contador parten del mismo filtro, así nunca muestran cosas distintas:
+        // una factura eliminada lógicamente sale de los dos (RF-78).
+        private IQueryable<FacturaVenta> FiltrarVentasActivas(int proyectoId)
+        {
+            return _context.FacturasVenta
+                .AsNoTracking()
+                .Where(factura => factura.ProyectoId == proyectoId && !factura.Eliminada);
+        }
+
+        private IQueryable<FacturaCompra> FiltrarComprasActivas(int proyectoId)
+        {
+            return _context.FacturasCompra
+                .AsNoTracking()
+                .Where(factura => factura.ProyectoId == proyectoId && !factura.Eliminada);
         }
     }
 }

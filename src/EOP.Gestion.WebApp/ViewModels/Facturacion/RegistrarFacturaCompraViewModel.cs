@@ -54,9 +54,10 @@ namespace EOP.Gestion.WebApp.ViewModels.Facturacion
         [StringLength(200, ErrorMessage = "El número no puede superar los 200 caracteres.")]
         public string? NumeroReal { get; set; }
 
+        // Llega como texto para que no dependa del idioma del servidor (igual que en la venta).
         [Display(Name = "Importe")]
         [Required(ErrorMessage = "Ingresá el importe.")]
-        public decimal? Importe { get; set; }
+        public string? Importe { get; set; }
 
         [Display(Name = "Moneda")]
         [Required(ErrorMessage = "Seleccioná una moneda.")]

@@ -1,37 +1,35 @@
 @using EOP.Gestion.WebApp.ViewModels.Proyectos
-@model EOP.Gestion.Core.DTOs.Proyectos.ProyectoDetalleDto
+@model ResumenProyectoViewModel
 
 @* Resumen general de la ficha (US-028, RF-55): las cuatro cantidades por separado y las fechas.
-   Las facturas todavía no se pueden cargar y los documentos todavía no se pueden consultar (US-034).
-   Por eso no mostramos un número (un 0 escrito a mano sería inventar el dato).
-   Cuando esos módulos existan hay que contar solo lo activo, y los PDF de las facturas no suman
+   Solo se cuenta lo activo: una factura eliminada no suma, y los PDF de las facturas no suman
    como documentos.
    Cada contador es además un acceso a su pestaña. *@
 
 <h2 class="h6 fw-bold mb-3">Resumen general</h2>
 <div class="contadores mb-3">
-    <a class="contador" data-contador="documentos" asp-action="Detalle" asp-route-id="@Model.Id"
+    <a class="contador" data-contador="documentos" asp-action="Detalle" asp-route-id="@Model.Proyecto.Id"
        asp-route-seccion="@SeccionFichaProyecto.Documentos">
         <div class="contador-etiqueta"><i class="bi bi-folder2" aria-hidden="true"></i>Documentos</div>
-        <span class="sin-dato">Todavía no disponible</span>
+        <div class="contador-valor">@Model.CantidadDocumentos</div>
         <div class="contador-pie">Ver documentos</div>
     </a>
-    <a class="contador" data-contador="facturas-venta" asp-action="Detalle" asp-route-id="@Model.Id"
+    <a class="contador" data-contador="facturas-venta" asp-action="Detalle" asp-route-id="@Model.Proyecto.Id"
        asp-route-seccion="@SeccionFichaProyecto.FacturasDeVenta">
         <div class="contador-etiqueta"><i class="bi bi-receipt" aria-hidden="true"></i>Facturas de venta</div>
-        <span class="sin-dato">Todavía no disponible</span>
+        <div class="contador-valor">@Model.CantidadFacturasDeVenta</div>
         <div class="contador-pie">Ver facturas de venta</div>
     </a>
-    <a class="contador" data-contador="facturas-compra" asp-action="Detalle" asp-route-id="@Model.Id"
+    <a class="contador" data-contador="facturas-compra" asp-action="Detalle" asp-route-id="@Model.Proyecto.Id"
        asp-route-seccion="@SeccionFichaProyecto.FacturasDeCompra">
         <div class="contador-etiqueta"><i class="bi bi-cart" aria-hidden="true"></i>Facturas de compra</div>
-        <span class="sin-dato">Todavía no disponible</span>
+        <div class="contador-valor">@Model.CantidadFacturasDeCompra</div>
         <div class="contador-pie">Ver facturas de compra</div>
     </a>
-    <a class="contador" data-contador="participantes" asp-action="Detalle" asp-route-id="@Model.Id"
+    <a class="contador" data-contador="participantes" asp-action="Detalle" asp-route-id="@Model.Proyecto.Id"
        asp-route-seccion="@SeccionFichaProyecto.Participantes">
         <div class="contador-etiqueta"><i class="bi bi-people" aria-hidden="true"></i>Participantes</div>
-        <div class="contador-valor">@Model.NombresParticipantes.Count</div>
+        <div class="contador-valor">@Model.Proyecto.NombresParticipantes.Count</div>
         <div class="contador-pie">Ver participantes</div>
     </a>
 </div>
@@ -39,10 +37,10 @@
 <dl class="d-flex flex-wrap column-gap-5 row-gap-3 mb-0" data-fechas-proyecto>
     <div class="dato border-0 p-0">
         <dt>Fecha de inicio</dt>
-        <dd class="num">@Model.FechaInicio.ToString("dd/MM/yyyy")</dd>
+        <dd class="num">@Model.Proyecto.FechaInicio.ToString("dd/MM/yyyy")</dd>
     </div>
     <div class="dato border-0 p-0">
         <dt>Fecha estimada de finalización</dt>
-        <dd class="num">@Model.FechaEstimadaFinalizacion.ToString("dd/MM/yyyy")</dd>
+        <dd class="num">@Model.Proyecto.FechaEstimadaFinalizacion.ToString("dd/MM/yyyy")</dd>
     </div>
 </dl>
