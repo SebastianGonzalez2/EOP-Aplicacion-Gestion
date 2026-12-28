@@ -260,6 +260,48 @@ public class GuardarFacturaCompraTests
         Assert.Equal("FC-0001", (await GuardarAsync(cancelacion: cancelacion.Token)).Codigo);
     }
 
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompraEnUyu_SinCotizacionHistorica_NoSeGuarda(
+    bool fallaServicio)
+    {
+        var falla = new CotizacionNoDisponibleException(
+            MotivoCotizacionNoDisponible.FallaDeConexion,
+            null);
+
+        // Probamos tanto la ausencia de publicación
+        // como una falla del servicio externo.
+        _cotizaciones.Responder = _ =>
+        {
+            if (fallaServicio)
+            {
+                throw falla;
+            }
+
+            return null;
+        };
+
+        ResultadoGuardarFacturaCompra resultado =
+            await GuardarAsync(moneda: Moneda.UYU);
+
+        string mensajeEsperado = fallaServicio
+            ? "No se guardó la factura. " + falla.Message
+            : GuardarFacturaCompra.MensajeSinCotizacion;
+
+        Assert.Equal(
+            mensajeEsperado,
+            resultado.Errores[GuardarFacturaCompra.ClaveErrorCotizacion]);
+
+        Assert.Equal(
+            new[] { FechaEmision },
+            _cotizaciones.FechasConsultadas);
+
+        ComprobarQueNoSeGuardoNada(resultado);
+    }
+
+
     private async Task ComprobarRechazoPorCotizacionAsync(string mensaje)
     {
         ResultadoGuardarFacturaCompra resultado = await GuardarAsync();

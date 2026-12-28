@@ -456,6 +456,36 @@ public class GuardarFacturaVentaTests
         Assert.Empty(_almacenamiento.Eliminados);
     }
 
+
+    [Fact]
+    public async Task VentaEnUyu_SeGuardaAunqueElServicioDeCotizacionesFalle()
+    {
+        // Simulamos una falla del servicio externo.
+        _cotizaciones.Responder = _ =>
+            throw new CotizacionNoDisponibleException(
+                MotivoCotizacionNoDisponible.FallaDeConexion,
+                null);
+
+        ResultadoGuardarFacturaVenta resultado =
+            await GuardarAsync(moneda: Moneda.UYU);
+
+        Assert.Empty(resultado.Errores);
+
+        FacturaVenta factura =
+            Assert.Single(_facturas.Agregadas);
+
+        Assert.Equal(Moneda.UYU, factura.Moneda);
+        Assert.Equal(1500m, factura.Importe);
+
+        Assert.Null(factura.CotizacionAplicada);
+        Assert.Null(factura.FechaCotizacionAplicada);
+
+        // Una venta en UYU no necesita consultar la cotización.
+        Assert.Empty(_cotizaciones.FechasConsultadas);
+
+        Assert.Single(_almacenamiento.Archivos);
+    }
+
     private async Task ComprobarRechazoPorCotizacionAsync(
         string mensaje)
     {
