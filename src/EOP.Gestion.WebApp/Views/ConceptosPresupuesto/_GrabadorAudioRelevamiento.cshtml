@@ -1,0 +1,97 @@
+@using EOP.Gestion.Core.ServiciosDominio.Presupuestos
+@using EOP.Gestion.WebApp.ViewModels.Presupuestos
+@model ConceptosPresupuestoViewModel
+
+@* S6-T02 (US-004, RF-07): controles de grabación de audio integrados en el panel «Relevamiento».
+   Solo se dibuja cuando el servidor autorizó la edición del presupuesto (Model.PuedeAgregar, RNF-4).
+   La grabación se realiza en el navegador con MediaRecorder API y queda preparada en memoria como
+   pendiente de transcripción, lista para integrarse con la gestión temporal (S6-T04) y la
+   transcripción (S6-T05). *@
+<div class="grabador-audio d-none"
+     id="grabador-audio-relevamiento"
+     data-grabador-audio
+     data-estado-audio="inactivo"
+     data-presupuesto-id="@Model.PresupuestoId"
+     data-tamanio-maximo-bytes="@ReglasAudioRelevamiento.TamanioMaximoEnBytes"
+     data-tamanio-maximo-mb="@ReglasAudioRelevamiento.TamanioMaximoEnMegabytes">
+
+    @* Avisos de error o advertencia propios de la grabación (permisos, dispositivo, compatibilidad o tope).
+       El tono visual (mensaje-error o mensaje-advertencia) se aplica recién al mostrar un aviso,
+       para no dejar marcas de error en el HTML inicial. No afectan al texto ni al resto (RNF-13). *@
+    <div class="alert mensaje mb-3 d-none" role="alert" data-grabador-mensaje tabindex="-1">
+        <i class="bi bi-x-octagon" data-grabador-mensaje-icono aria-hidden="true"></i>
+        <div class="mensaje-cuerpo">
+            <strong data-grabador-mensaje-titulo></strong>
+            <span data-grabador-mensaje-texto></span>
+        </div>
+        <button type="button" class="btn-close" aria-label="Cerrar mensaje" data-grabador-cerrar-mensaje></button>
+    </div>
+
+    @* Estado de espera mientras el navegador pide permiso al micrófono o termina de armar el archivo (RNF-20). *@
+    <div class="procesando d-none" role="status" data-grabador-procesando>
+        <span class="spinner-border" aria-hidden="true"></span>
+        <div>
+            <strong class="d-block" data-grabador-procesando-titulo>Solicitando acceso al micrófono…</strong>
+            <span data-grabador-procesando-texto>Aceptá el permiso en tu navegador para empezar a grabar.</span>
+        </div>
+    </div>
+
+    @* Grabación en curso: muestra estado, cronómetro, tamaño aproximado y acciones para detener o cancelar. *@
+    <div class="grabador-audio-caja d-none" role="region" aria-label="Grabación de audio en curso" data-grabador-activo>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                <span class="estado estado-negativo grabador-estado-activo">Grabando audio</span>
+                <span class="fw-semibold num" data-grabador-tiempo>00:00</span>
+                <span class="small text-body-secondary num" data-grabador-tamanio-vivo>
+                    0 B / @ReglasAudioRelevamiento.TamanioMaximoEnMegabytes MB
+                </span>
+                <span class="small text-body-secondary" data-grabador-formato-vivo></span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-grabador-cancelar>
+                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Cancelar
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" data-grabador-detener>
+                    <i class="bi bi-stop-fill me-1" aria-hidden="true"></i>Detener grabación
+                </button>
+            </div>
+        </div>
+
+        <p class="form-text mb-0 mt-2">
+            Hablá cerca del micrófono. Al detener, el audio quedará preparado como pendiente de transcripción
+            (límite técnico: @ReglasAudioRelevamiento.TamanioMaximoEnMegabytes MB).
+        </p>
+    </div>
+
+    @* Audio ya grabado y preparado en el navegador, visible como pendiente de transcripción (US-004). *@
+    <div class="grabador-audio-caja d-none" role="region" aria-label="Audio pendiente de transcripción" data-grabador-preparado>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                <span class="estado estado-atencion">Pendiente de transcripción</span>
+                <span class="fw-semibold text-break" data-grabador-nombre></span>
+            </div>
+
+            <button type="button" class="btn btn-outline-danger btn-sm" data-grabador-descartar>
+                <i class="bi bi-trash me-1" aria-hidden="true"></i>Quitar audio
+            </button>
+        </div>
+
+        <div class="small text-body-secondary d-flex flex-wrap gap-3 mb-2">
+            <span>Formato: <strong class="text-body" data-grabador-formato></strong></span>
+            <span>Duración: <strong class="text-body num" data-grabador-duracion></strong></span>
+            <span>Tamaño: <strong class="text-body num" data-grabador-tamanio></strong></span>
+        </div>
+
+        <audio class="grabador-reproductor" controls preload="metadata"
+               aria-label="Vista previa del audio grabado"
+               data-grabador-reproductor></audio>
+
+        <p class="form-text mb-0 mt-2">
+            El audio quedó preparado en este navegador como pendiente de transcripción.
+            Mientras exista un audio pendiente no podés grabar otro.
+        </p>
+    </div>
+
+    <span class="visually-hidden" role="status" aria-live="polite" data-grabador-anuncio></span>
+</div>

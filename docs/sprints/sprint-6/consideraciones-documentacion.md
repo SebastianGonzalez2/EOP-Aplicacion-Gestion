@@ -27,3 +27,21 @@ El panel muestra el texto y el botón «Editar relevamiento» abre un diálogo. 
 - El boceto de US-004 muestra una pantalla separada, un contador «198/1000» y una lista de «Observaciones registradas». La implementación usa un panel en la pantalla existente, no tiene límite de caracteres y conserva **un único contenido textual**, como pide la historia de usuario.
 - El boceto de US-005 muestra un contador «612/5000». Conviene actualizarlo o aclararlo al documentar las tareas de audio y transcripción.
 - El modelo de datos se respeta: la entidad `Relevamiento` es 1 a 1 con `Presupuesto` y guarda `TextoActual` y `FechaUltimaModificacion`.
+
+## 3. Decisiones de S6-T02 — Grabación de audio
+
+**Fecha de registro:** 29/12/2026  
+**Fuente:** decisiones del integrante del equipo responsable de la tarea.  
+**Trazabilidad:** US-004; RF-07; RNF-4, RNF-9, RNF-10, RNF-13, RNF-14, RNF-17 y RNF-20.
+
+| Tema | Decisión |
+|---|---|
+| Ubicación en pantalla | Integrada en el panel «Relevamiento» de la elaboración del presupuesto, con el botón «Grabar audio» junto a «Editar relevamiento» y la zona de grabación/vista previa debajo del texto. |
+| Alcance del audio en S6-T02 | La grabación se realiza en el navegador con `MediaRecorder API` y se conserva preparada en memoria (`Blob`/`File`) marcada como «Pendiente de transcripción», con reproducción previa y opción de quitar para volver a grabar. La gestión temporal en servidor queda para S6-T04 y la transcripción para S6-T05. |
+| Compatibilidad de formatos (RF-07 y dispositivos móviles) | Se selecciona automáticamente un formato admitido por RF-07 según el navegador: `audio/webm` (`.webm`) en Chrome, Edge, Firefox y Android; `audio/mp4` (`.m4a`) en Safari de iOS y macOS; o `audio/mpeg` (`.mp3`) / `audio/wav` (`.wav`) si estuvieran disponibles. Si el navegador solo graba en un formato fuera de RF-07, se rechaza e informa al usuario. |
+| Límite técnico de grabación | Tope técnico preventivo de **25 MB** (límite de la API de transcripción de OpenAI), sin fijar un tope arbitrario de minutos. Al acercarse al límite, la grabación se detiene automáticamente con aviso y conserva el audio preparado. |
+
+### Notas para la integración con S6-T03, S6-T04 y S6-T05
+
+- La vista parcial `_GrabadorAudioRelevamiento.cshtml` y `grabacion-audio-relevamiento.js` exponen el estado (`data-estado-audio`), el gancho `data-audio-externo-pendiente`, los eventos personalizados (`eop:audio-grabacion-*`) y `window.eopGrabadorAudioRelevamiento` para conectar la carga de archivos (S6-T03), la gestión temporal en servidor (S6-T04) y la transcripción (S6-T05) sin reescribir la grabación.
+- El límite de 25 MB y las extensiones admitidas (`.mp3`, `.m4a`, `.wav`, `.webm`) quedaron centralizados en `ReglasAudioRelevamiento` (`Core/ServiciosDominio/Presupuestos`) para reutilizarlos en las validaciones del servidor de las tareas siguientes.

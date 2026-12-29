@@ -327,6 +327,17 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 /* S6-T01: texto del relevamiento. Respeta los saltos de línea escritos y, si es largo, se desplaza
    dentro del panel para no alejar la tabla de conceptos. */
 .texto-relevamiento { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow-y: auto; }
+
+/* S6-T02: zona de grabación de audio integrada dentro del panel «Relevamiento». Usa tokens de la
+   guía visual, sin anidar paneles ni agregar sombras. */
+.grabador-audio { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--eop-borde); }
+.grabador-audio-caja { background: var(--eop-fondo); border: 1px solid var(--eop-borde); border-radius: .5rem; padding: 1rem; }
+.grabador-reproductor { display: block; width: 100%; max-width: 100%; height: 2.5rem; }
+.grabador-estado-activo::before { animation: pulso-grabacion 1.2s ease-in-out infinite; }
+@keyframes pulso-grabacion {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .25; }
+}
 .sin-resultados h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: .35rem; }
 /* Tablas dentro del modal y del selector de materiales: menos relleno para que entren más filas. */
 .tabla-compacta thead th { padding: .55rem .7rem; }
@@ -346,4 +357,7 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 .bienvenida h1 { font-size: 1.6rem; font-weight: 700; color: var(--eop-texto); margin: 0; }
 .bienvenida-ayuda { color: var(--eop-texto-2); margin: .5rem 0 0; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .grabador-estado-activo::before { animation: none; }
+}

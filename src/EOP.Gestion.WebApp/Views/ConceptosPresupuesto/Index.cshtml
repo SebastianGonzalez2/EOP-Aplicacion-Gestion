@@ -93,18 +93,27 @@
         <partial name="_IndicadorCambiosSinGuardar" />
     }
 
-    @* S6-T01 (US-004, RF-06): observaciones escritas del relevamiento. Se editan en un diálogo y,
-       igual que los conceptos, quedan en el borrador hasta presionar «Guardar borrador». Quien no
-       puede editar el presupuesto igual puede leerlas. *@
+    @* S6-T01 (US-004, RF-06) y S6-T02 (US-004, RF-07): observaciones del relevamiento por texto
+       o grabación de audio. El texto queda en el borrador hasta «Guardar borrador»; la grabación
+       prepara un audio en el navegador como pendiente de transcripción. Quien no puede editar el
+       presupuesto igual puede leer las observaciones escritas. *@
     <section class="panel mb-4" aria-labelledby="titulo-relevamiento">
         <div class="panel-encabezado">
             <h2 id="titulo-relevamiento">Relevamiento</h2>
             @if (Model.PuedeAgregar)
             {
-                <button type="button" class="btn btn-outline-secondary"
-                        data-bs-toggle="modal" data-bs-target="#modalRelevamiento">
-                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar relevamiento
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="boton-grabar-audio" class="btn btn-outline-secondary"
+                            data-grabador-iniciar>
+                        <span class="spinner-border spinner-border-sm me-1 d-none" data-grabador-spinner aria-hidden="true"></span>
+                        <i class="bi bi-mic me-1" data-grabador-icono aria-hidden="true"></i>
+                        <span data-grabador-texto-boton>Grabar audio</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary"
+                            data-bs-toggle="modal" data-bs-target="#modalRelevamiento">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar relevamiento
+                    </button>
+                </div>
             }
         </div>
 
@@ -119,6 +128,11 @@
                    los saltos de línea tal como se escribieron. *@
                 <div class="texto-relevamiento" tabindex="0" role="region"
                      aria-label="Observaciones del relevamiento">@Model.TextoRelevamiento</div>
+            }
+
+            @if (Model.PuedeAgregar)
+            {
+                <partial name="_GrabadorAudioRelevamiento" model="Model" />
             }
         </div>
     </section>
@@ -496,4 +510,8 @@
 @section Scripts {
     <script src="~/js/selector-materiales.js" asp-append-version="true"></script>
     <script src="~/js/conceptos-presupuesto.js" asp-append-version="true"></script>
+    @if (Model.PuedeAgregar)
+    {
+        <script src="~/js/grabacion-audio-relevamiento.js" asp-append-version="true"></script>
+    }
 }
