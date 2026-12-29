@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using EOP.Gestion.Core.Comun;
 using EOP.Gestion.Core.Entidades.Clientes;
 using EOP.Gestion.Core.Entidades.Documentos;
+using EOP.Gestion.Core.Entidades.Facturacion;
 using EOP.Gestion.Core.Entidades.Presupuestos;
 using EOP.Gestion.Core.Entidades.Proyectos;
 using EOP.Gestion.Core.Entidades.Usuarios;
@@ -335,7 +336,70 @@ public sealed class GestionProyectosNavegadorTests : IAsyncLifetime
         await Expect(pagina).ToHaveURLAsync(new Regex($"/ConceptosPresupuesto/Index/{presupuestoId}$"));
     }
 
+    // S5-T29 (RF-54, RF-55 y RNF-14): con los textos más largos que admite la base y sin espacios donde
+    // cortar, ninguna sección de la ficha desborda la pantalla.
+    [TheoryEnNavegador]
+    [InlineData(375, 812)]
+    [InlineData(768, 1024)]
+    [InlineData(1366, 900)]
+    public async Task Ficha_ConTextosLargos_NingunaSeccionSeDesplazaHorizontalmente(int ancho, int alto)
+    {
+        int responsableId = await CrearUsuarioAsync(RolUsuario.Operador, new string('R', 150));
+        int proyectoId = await GuardarProyectoAsync(new string('M', 200), responsableId);
+        await CargarFichaConTextosLargosAsync(proyectoId, responsableId);
+        var (_, pagina) = await EntrarComoAsync(RolUsuario.Supervisor, ancho, alto);
+        await pagina.GotoAsync($"/Proyectos/Detalle/{proyectoId}");
+
+        // Se entra a cada sección por su pestaña, en el orden en que se ven.
+        string[] pestanas =
+        [
+            "Resumen", "Presupuesto", "Documentos", "Facturas de venta", "Facturas de compra",
+            "Cronograma", "Participantes", "Resumen económico"
+        ];
+        foreach (string pestana in pestanas)
+        {
+            await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, pestana));
+            await Expect(pagina.Locator(".pestana.activa")).ToHaveTextAsync(pestana);
+            await ComprobarSinDesplazamientoHorizontalAsync(pagina, "ficha-textos-largos-" + pestana);
+        }
+
+        // Y los contadores, calculados en SQL Server, coinciden con lo cargado.
+        await ClicYEsperarPaginaAsync(PestanaDeLaFicha(pagina, "Resumen"));
+        await Expect(pagina.Locator(".contador-valor")).ToHaveTextAsync(["1", "1", "1", "1"]);
+    }
+
     // ---------- Ayudas ----------
+
+    // Un documento, una factura de cada categoría y el nombre del cliente, todos al largo máximo.
+    private async Task CargarFichaConTextosLargosAsync(int proyectoId, int usuarioId)
+    {
+        using EopDbContext contexto = CrearContexto();
+        await contexto.Clientes.Where(c => c.Id == _clienteId)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.Nombre, new string('C', 200)));
+
+        var proveedor = DatosDePruebaProveedores.CrearProveedor(new string('P', 200));
+        contexto.Proveedores.Add(proveedor);
+        contexto.DocumentosProyecto.Add(new DocumentoProyecto
+        {
+            ProyectoId = proyectoId,
+            TipoDocumentoId = 1,
+            NombreArchivo = new string('D', 251) + ".pdf",
+            ReferenciaArchivo = $"documentos-proyecto/{Guid.NewGuid():N}.pdf",
+            TamanioEnBytes = 100,
+            FechaSubida = new DateTime(2026, 12, 8, 15, 0, 0),
+            SubidoPorId = usuarioId
+        });
+        await contexto.SaveChangesAsync();
+
+        var fecha = new DateOnly(2026, 12, 1);
+        contexto.FacturasVenta.Add(new FacturaVenta(1, proyectoId, _clienteId, TipoComprobante.NotaCreditoEFactura,
+            fecha, new string('S', 200), new string('9', 200), 123456789012.12m, Moneda.UYU,
+            "214873040018", "215521750017", null, null, $"facturas-venta/{Guid.NewGuid():N}.pdf", "venta.pdf"));
+        contexto.FacturasCompra.Add(new FacturaCompra(1, proyectoId, proveedor.Id, TipoComprobante.NotaCreditoEFactura,
+            fecha, new string('S', 200), new string('9', 200), 123456789012.12m, Moneda.UYU,
+            "215521750017", null, null, $"facturas-compra/{Guid.NewGuid():N}.pdf", "compra.pdf"));
+        await contexto.SaveChangesAsync();
+    }
 
     private static ILocator PestanaDeLaFicha(IPage pagina, string nombre) =>
         pagina.GetByRole(AriaRole.Navigation, new() { Name = "Secciones del proyecto" })
