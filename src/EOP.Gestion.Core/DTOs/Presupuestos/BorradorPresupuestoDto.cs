@@ -132,13 +132,24 @@ public class BorradorPresupuestoDto
     // Ya no están en Conceptos, así que hace falta anotarlas aparte para borrarlas al guardar.
     public List<int> IdsEliminados { get; set; } = [];
 
-    // True si existe al menos una fila nueva, modificada o eliminada pendiente de persistencia definitiva.
+    // S6-T01 (RF-06): el texto del relevamiento con el que está trabajando el usuario. Al empezar es
+    // una copia de lo guardado; vacío significa que no hay observaciones.
+    public string TextoRelevamiento { get; set; } = string.Empty;
+
+    // Queda en true cuando el usuario cambió el texto y todavía no presionó «Guardar borrador».
+    public bool RelevamientoModificado { get; set; }
+
+    // Cuándo se cambió ese texto (UTC). Se guarda junto con él.
+    public DateTime? FechaModificacionRelevamientoUtc { get; set; }
+
+    // True si hay un cambio pendiente de persistencia definitiva: una fila nueva, modificada o
+    // eliminada, o el texto del relevamiento.
     // También deja preparada la detección de cambios sin guardar para la advertencia de S3-T15.
     public bool TieneCambiosPendientes
     {
         get
         {
-            if (IdsEliminados.Count > 0)
+            if (IdsEliminados.Count > 0 || RelevamientoModificado)
             {
                 return true;
             }
@@ -203,7 +214,10 @@ public class BorradorPresupuestoDto
             HuellaEstadoBase = HuellaEstadoBase,
             Version = Version,
             SiguienteIdTemporal = SiguienteIdTemporal,
-            IdsEliminados = new List<int>(IdsEliminados)
+            IdsEliminados = new List<int>(IdsEliminados),
+            TextoRelevamiento = TextoRelevamiento,
+            RelevamientoModificado = RelevamientoModificado,
+            FechaModificacionRelevamientoUtc = FechaModificacionRelevamientoUtc
         };
 
         foreach (ConceptoBorradorDto concepto in Conceptos)

@@ -22,7 +22,8 @@ public static class CalculadorHuellaBorrador
 {
     public static string Calcular(
         IReadOnlyCollection<ConceptoPresupuesto> conceptos,
-        IReadOnlyCollection<MargenBaseTipo> tiposBaseMargen)
+        IReadOnlyCollection<MargenBaseTipo> tiposBaseMargen,
+        string? textoRelevamiento = null)
     {
         var constructor = new StringBuilder();
 
@@ -68,6 +69,15 @@ public static class CalculadorHuellaBorrador
             constructor.Append(baseMargen.ConceptoPresupuestoId.ToString(CultureInfo.InvariantCulture));
             constructor.Append('|');
             constructor.Append(baseMargen.TipoConceptoId.ToString(CultureInfo.InvariantCulture));
+            constructor.Append('\n');
+        }
+
+        // S6-T01: el relevamiento también cuenta, para que nadie pise sin darse cuenta el texto que
+        // guardó otra persona. Sin texto no agregamos nada: la huella queda igual que solo con conceptos.
+        if (!string.IsNullOrEmpty(textoRelevamiento))
+        {
+            constructor.Append("R|");
+            constructor.Append(FormatearTexto(textoRelevamiento));
             constructor.Append('\n');
         }
 

@@ -93,6 +93,36 @@
         <partial name="_IndicadorCambiosSinGuardar" />
     }
 
+    @* S6-T01 (US-004, RF-06): observaciones escritas del relevamiento. Se editan en un diálogo y,
+       igual que los conceptos, quedan en el borrador hasta presionar «Guardar borrador». Quien no
+       puede editar el presupuesto igual puede leerlas. *@
+    <section class="panel mb-4" aria-labelledby="titulo-relevamiento">
+        <div class="panel-encabezado">
+            <h2 id="titulo-relevamiento">Relevamiento</h2>
+            @if (Model.PuedeAgregar)
+            {
+                <button type="button" class="btn btn-outline-secondary"
+                        data-bs-toggle="modal" data-bs-target="#modalRelevamiento">
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar relevamiento
+                </button>
+            }
+        </div>
+
+        <div class="panel-cuerpo">
+            @if (string.IsNullOrEmpty(Model.TextoRelevamiento))
+            {
+                <p class="text-body-secondary mb-0">Todavía no hay observaciones del relevamiento.</p>
+            }
+            else
+            {
+                @* El contenido va pegado a las etiquetas porque el estilo respeta los espacios y
+                   los saltos de línea tal como se escribieron. *@
+                <div class="texto-relevamiento" tabindex="0" role="region"
+                     aria-label="Observaciones del relevamiento">@Model.TextoRelevamiento</div>
+            }
+        </div>
+    </section>
+
     <section class="panel mb-4" aria-labelledby="titulo-conceptos">
         <div class="panel-encabezado">
             <h2 id="titulo-conceptos">Conceptos del presupuesto</h2>
@@ -432,7 +462,8 @@
                     </div>
 
                     <div class="modal-body">
-                        Se eliminan los conceptos y selecciones que todavía no guardaste en este presupuesto.
+                        Se eliminan los conceptos, las selecciones y los cambios del relevamiento que todavía
+                        no guardaste en este presupuesto.
                         El presupuesto vuelve a la información del último guardado, que no se modifica.
                         Esta acción no se puede deshacer.
                     </div>
@@ -452,6 +483,7 @@
     @if (Model.PuedeAgregar)
     {
         <partial name="_ModalAgregarConcepto" />
+        <partial name="_ModalRelevamiento" />
 
         if (Model.Filas.Count > 0)
         {

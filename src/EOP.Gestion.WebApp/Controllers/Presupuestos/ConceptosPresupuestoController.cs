@@ -43,6 +43,7 @@ public class ConceptosPresupuestoController : Controller
     private readonly EditarConcepto _editarConcepto;
     private readonly EditarMargen _editarMargen;
     private readonly EliminarConcepto _eliminarConcepto;
+    private readonly ActualizarRelevamiento _actualizarRelevamiento;
     private readonly CalcularTotalesPresupuesto _calcularTotales;
     private readonly GuardarBorradorPresupuesto _guardarBorrador;
     private readonly DescartarCambiosPresupuesto _descartarCambios;
@@ -68,6 +69,7 @@ public class ConceptosPresupuestoController : Controller
         EditarConcepto editarConcepto,
         EditarMargen editarMargen,
         EliminarConcepto eliminarConcepto,
+        ActualizarRelevamiento actualizarRelevamiento,
         GuardarBorradorPresupuesto guardarBorrador,
         DescartarCambiosPresupuesto descartarCambios,
         CalcularTotalesPresupuesto calcularTotales,
@@ -92,6 +94,7 @@ public class ConceptosPresupuestoController : Controller
         _editarConcepto = editarConcepto;
         _editarMargen = editarMargen;
         _eliminarConcepto = eliminarConcepto;
+        _actualizarRelevamiento = actualizarRelevamiento;
         _guardarBorrador = guardarBorrador;
         _descartarCambios = descartarCambios;
         _calcularTotales = calcularTotales;
@@ -1453,6 +1456,72 @@ public class ConceptosPresupuestoController : Controller
                 presupuesto, usuario, new ConceptoManualViewModel(), cancellationToken, edicion, contextoEdicion));
     }
 
+    // S6-T01 (US-004, RF-06): anota en el borrador las observaciones escritas del relevamiento.
+    // Igual que con los conceptos, recién «Guardar borrador» las lleva a la base.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Operador,Supervisor,Administrador")]
+    public async Task<IActionResult> ActualizarRelevamiento(
+        int id,
+        string? textoRelevamiento,
+        bool esperabaCambiosPendientes,
+        int versionBorrador,
+        string? huellaEstadoBase,
+        string? borradorId,
+        CancellationToken cancellationToken)
+    {
+        Usuario? usuario = await ObtenerUsuarioAsync(cancellationToken);
+        if (usuario == null || !usuario.Activo)
+        {
+            return Forbid();
+        }
+
+        Presupuesto? presupuesto = await _repositorio.ObtenerPresupuestoAsync(id, cancellationToken);
+        if (presupuesto == null)
+        {
+            return NotFound();
+        }
+
+        if (!PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario))
+        {
+            return Forbid();
+        }
+
+        var contextoEdicion = new ContextoEdicionBorrador(
+            esperabaCambiosPendientes, versionBorrador, huellaEstadoBase, borradorId);
+
+        string? error = await _actualizarRelevamiento.EjecutarAsync(
+            id, textoRelevamiento, usuario, cancellationToken, contextoEdicion);
+
+        if (error == null)
+        {
+            TempData["MensajeExito"] =
+                "El relevamiento se modificó en el borrador. Presioná Guardar borrador para confirmar los cambios.";
+            return RedirectToAction(nameof(Index), new { id });
+        }
+
+        ModelState.AddModelError(string.Empty, error);
+
+        string textoEscrito = "";
+        if (textoRelevamiento != null)
+        {
+            textoEscrito = textoRelevamiento;
+        }
+
+        // Ante cualquier error volvemos a abrir el diálogo en vez de redirigir: el relevamiento puede
+        // ser largo y no queremos que el usuario pierda lo que escribió. El formulario conserva el
+        // contexto original, así un reintento nunca pisa lo que se haya cambiado en otra pestaña.
+        return View(
+            nameof(Index),
+            await PrepararPantallaAsync(
+                presupuesto,
+                usuario,
+                new ConceptoManualViewModel(),
+                cancellationToken,
+                contextoOriginal: contextoEdicion,
+                relevamientoRechazado: textoEscrito));
+    }
+
     // S3-T37: quita una fila del presupuesto. Se llega desde el diálogo de confirmación, que manda
     // confirmar = true. Tampoco toca SQL Server hasta «Guardar borrador», ni el catálogo nunca.
     [HttpPost]
@@ -2379,7 +2448,7 @@ public class ConceptosPresupuestoController : Controller
     private async Task<ConceptosPresupuestoViewModel> PrepararPantallaAsync(
         Presupuesto presupuesto, Usuario usuario, ConceptoManualViewModel entrada,
         CancellationToken cancellationToken, EdicionConceptoViewModel? edicionRechazada = null,
-        ContextoEdicionBorrador? contextoOriginal = null)
+        ContextoEdicionBorrador? contextoOriginal = null, string? relevamientoRechazado = null)
     {
         bool puedeAgregar = PermisosConceptosPresupuesto.PuedeEditar(presupuesto, usuario);
 
@@ -2405,6 +2474,20 @@ public class ConceptosPresupuestoController : Controller
         else if (puedeAgregar)
         {
             huellaEstadoBase = await _repositorio.ObtenerHuellaPersistidaAsync(
+                presupuesto.Id, cancellationToken);
+        }
+
+        // S6-T01: con cambios pendientes mostramos el texto del borrador; si no, el guardado. Se lee
+        // después de la huella: si alguien guarda justo en el medio, la edición se rechaza en vez de
+        // pisar ese texto.
+        string textoRelevamiento;
+        if (borradorPendiente != null)
+        {
+            textoRelevamiento = borradorPendiente.TextoRelevamiento;
+        }
+        else
+        {
+            textoRelevamiento = await _consultarDetalle.ObtenerTextoRelevamientoAsync(
                 presupuesto.Id, cancellationToken);
         }
 
@@ -2471,7 +2554,9 @@ public class ConceptosPresupuestoController : Controller
             Tipos = tipos,
             Entrada = entrada,
             Edicion = edicionRechazada ?? new EdicionConceptoViewModel(),
-            VolvioPorErrorDeEdicion = edicionRechazada != null
+            VolvioPorErrorDeEdicion = edicionRechazada != null,
+            TextoRelevamiento = textoRelevamiento,
+            TextoRelevamientoRechazado = relevamientoRechazado
         };
 
         // UI-presupuestos: los materiales del catálogo ya no se cargan acá. El modal «Agregar

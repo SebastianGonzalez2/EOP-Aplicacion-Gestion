@@ -57,5 +57,24 @@ namespace EOP.Gestion.Infrastructure.Consultas.Presupuestos
             // Si no existe, devolvemos null.
             return await consulta.FirstOrDefaultAsync(cancellationToken);
         }
+
+        // S6-T01: texto del relevamiento guardado. Devuelve "" si todavía no se escribió nada.
+        public async Task<string> ObtenerTextoRelevamientoAsync(
+            int presupuestoId,
+            CancellationToken cancellationToken = default)
+        {
+            string? texto = await _context.Relevamientos
+                .AsNoTracking()
+                .Where(relevamiento => relevamiento.PresupuestoId == presupuestoId)
+                .Select(relevamiento => relevamiento.TextoActual)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (texto == null)
+            {
+                return "";
+            }
+
+            return texto;
+        }
     }
 }

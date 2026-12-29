@@ -9,8 +9,10 @@
     // Si el servidor rechazó el envío, la pantalla vuelve con el modal abierto y con lo que el
     // usuario escribió, para que corrija sin perder nada.
     // S3-T37: si los errores son del modal «Editar concepto», este queda cerrado y sin errores.
-    bool volvioConErrores = !ViewData.ModelState.IsValid && !Model.VolvioPorErrorDeEdicion;
-    var erroresAMostrar = Model.VolvioPorErrorDeEdicion ? ValidationSummary.None : ValidationSummary.All;
+    // S6-T01: lo mismo si son del diálogo «Editar relevamiento».
+    bool erroresDeOtroDialogo = Model.VolvioPorErrorDeEdicion || Model.VolvioPorErrorDeRelevamiento;
+    bool volvioConErrores = !ViewData.ModelState.IsValid && !erroresDeOtroDialogo;
+    var erroresAMostrar = erroresDeOtroDialogo ? ValidationSummary.None : ValidationSummary.All;
 
     var selector = new SelectorMaterialViewModel
     {

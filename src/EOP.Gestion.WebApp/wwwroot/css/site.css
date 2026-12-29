@@ -323,6 +323,10 @@ fieldset.seccion-form > legend.titulo-seccion { padding: 0; line-height: 1.5; }
 /* Encabezado de un panel con título y acción (por ejemplo, «Conceptos» + «Agregar concepto»). */
 .panel-encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--eop-borde); }
 .panel-encabezado h2 { font-family: "Red Hat Display", system-ui, sans-serif; font-size: 1.1rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+
+/* S6-T01: texto del relevamiento. Respeta los saltos de línea escritos y, si es largo, se desplaza
+   dentro del panel para no alejar la tabla de conceptos. */
+.texto-relevamiento { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow-y: auto; }
 .sin-resultados h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: .35rem; }
 /* Tablas dentro del modal y del selector de materiales: menos relleno para que entren más filas. */
 .tabla-compacta thead th { padding: .55rem .7rem; }

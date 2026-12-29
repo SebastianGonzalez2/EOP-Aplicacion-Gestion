@@ -48,6 +48,18 @@ public class ConceptosPresupuestoViewModel
     // S3-T37: true cuando la pantalla vuelve con errores del modal «Editar concepto». Así sabemos
     // cuál de los dos modales hay que reabrir.
     public bool VolvioPorErrorDeEdicion { get; init; }
+
+    // S6-T01 (US-004): observaciones escritas que se muestran en el panel «Relevamiento».
+    public string TextoRelevamiento { get; init; } = string.Empty;
+
+    // S6-T01: lo que el usuario había escrito cuando el servidor rechazó el diálogo del relevamiento.
+    // Es null mientras no haya pasado eso.
+    public string? TextoRelevamientoRechazado { get; init; }
+
+    public bool VolvioPorErrorDeRelevamiento
+    {
+        get { return TextoRelevamientoRechazado != null; }
+    }
 }
 
 // S3-T37: lo que manda el modal «Editar concepto». Los números llegan como texto y los interpreta el
