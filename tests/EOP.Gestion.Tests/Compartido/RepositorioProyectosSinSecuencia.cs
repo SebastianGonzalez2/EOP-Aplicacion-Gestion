@@ -27,6 +27,23 @@ public sealed class RepositorioProyectosSinSecuencia(EopDbContext contexto) : IR
     public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default) =>
         new RepositorioProyectos(contexto).ObtenerConParticipantesAsync(proyectoId, cancellationToken);
 
+    public Task<bool> ActualizarDatosGeneralesAsync(
+        int proyectoId,
+        int responsableIdComprobado,
+        string nombre,
+        int tipoProyectoId,
+        DateOnly fechaInicio,
+        DateOnly fechaEstimadaFinalizacion,
+        CancellationToken cancellationToken = default) =>
+        new RepositorioProyectos(contexto).ActualizarDatosGeneralesAsync(
+            proyectoId,
+            responsableIdComprobado,
+            nombre,
+            tipoProyectoId,
+            fechaInicio,
+            fechaEstimadaFinalizacion,
+            cancellationToken);
+
     public Task<bool> ActualizarEstadoAsync(
         int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
         new RepositorioProyectos(contexto).ActualizarEstadoAsync(proyectoId, responsableIdComprobado, nuevoEstado, cancellationToken);

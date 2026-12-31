@@ -54,6 +54,8 @@ namespace EOP.Gestion.WebApp.Controllers
         private readonly DescargarDocumentoProyecto _descargarDocumentoProyecto;
         private readonly ILogger<ProyectosController> _logger;
 
+        private readonly ModificarProyecto _modificarProyecto;
+
         public ProyectosController(
             ConsultarProyectos consultarProyectos,
             ConsultarClientes consultarClientes,
@@ -71,6 +73,7 @@ namespace EOP.Gestion.WebApp.Controllers
             ConsultarDocumentosProyecto consultarDocumentosProyecto,
             ConsultarFacturasProyecto consultarFacturasProyecto,
             DescargarDocumentoProyecto descargarDocumentoProyecto,
+            ModificarProyecto modificarProyecto,
             ILogger<ProyectosController> logger)
         {
             _consultarProyectos = consultarProyectos;
@@ -89,6 +92,7 @@ namespace EOP.Gestion.WebApp.Controllers
             _consultarDocumentosProyecto = consultarDocumentosProyecto;
             _consultarFacturasProyecto = consultarFacturasProyecto;
             _descargarDocumentoProyecto = descargarDocumentoProyecto;
+            _modificarProyecto = modificarProyecto;
             _logger = logger;
         }
 
@@ -637,6 +641,12 @@ namespace EOP.Gestion.WebApp.Controllers
             // El botón «Cambiar estado» solo se muestra a quien puede usarlo (US-030).
             ViewData["PuedeCambiarEstado"] = await _cambiarEstadoProyecto.PuedeCambiarEstadoAsync(
                 proyecto.Id, User.GetObjectId(), HttpContext.RequestAborted);
+
+            ViewData["PuedeModificarProyecto"] =
+    await _modificarProyecto.PuedeModificarAsync(
+        proyecto.Id,
+        User.GetObjectId(),
+        HttpContext.RequestAborted);
             //User sale de Microsoft.Identity.Web y devuelve el Id del usuario logueado en Azure AD, que es el mismo que se guarda en la base de datos.
             ViewData["Seccion"] = seccion;
 
@@ -995,5 +1005,187 @@ namespace EOP.Gestion.WebApp.Controllers
 
             return responsables;
         }
+
+        // GET: /Proyectos/Modificar/5
+        [HttpGet]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        public async Task<IActionResult> Modificar([FromRoute] int id)
+        {
+            var consulta = await _modificarProyecto.ObtenerParaModificarAsync(
+                id, User.GetObjectId(), HttpContext.RequestAborted);
+
+            if (consulta.Resultado == ResultadoModificarProyecto.ProyectoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (consulta.Proyecto == null)
+            {
+                return Forbid();
+            }
+
+            Proyecto proyecto = consulta.Proyecto;
+
+            // Cargamos los datos actuales para que el formulario
+            // aparezca completo cuando el usuario entra a modificarlo.
+            ModificarProyectoViewModel modelo = new ModificarProyectoViewModel
+            {
+                Nombre = proyecto.Nombre,
+                TipoProyectoId = proyecto.TipoProyectoId,
+                FechaInicio = proyecto.FechaInicio,
+                FechaEstimadaFinalizacion = proyecto.FechaEstimadaFinalizacion
+            };
+
+            bool datosCargados = await CargarDatosModificacion(
+                modelo, id, HttpContext.RequestAborted);
+
+            if (!datosCargados)
+            {
+                return NotFound();
+            }
+
+            return View(modelo);
+        }
+
+
+        // POST: /Proyectos/Modificar/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Operador,Supervisor,Administrador")]
+        public async Task<IActionResult> Modificar(
+            [FromRoute] int id,
+            ModificarProyectoViewModel modelo)
+        {
+            // Comprobamos los permisos incluso si el formulario
+            // llega con errores de validación.
+            var consulta = await _modificarProyecto.ObtenerParaModificarAsync(
+                id, User.GetObjectId(), HttpContext.RequestAborted);
+
+            if (consulta.Resultado == ResultadoModificarProyecto.ProyectoNoEncontrado)
+            {
+                return NotFound();
+            }
+
+            if (consulta.Proyecto == null)
+            {
+                return Forbid();
+            }
+
+            bool datosCargados = await CargarDatosModificacion(
+                modelo, id, HttpContext.RequestAborted);
+
+            if (!datosCargados)
+            {
+                return NotFound();
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(modelo);
+            }
+
+            (ResultadoModificarProyecto Resultado, List<ErrorProyectoDto> Errores) resultado;
+
+            try
+            {
+                resultado = await _modificarProyecto.EjecutarAsync(
+                    id,
+                    modelo.Nombre,
+                    modelo.TipoProyectoId,
+                    modelo.FechaInicio,
+                    modelo.FechaEstimadaFinalizacion,
+                    User.GetObjectId(),
+                    HttpContext.RequestAborted);
+            }
+            catch (OperationCanceledException)
+                when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception excepcion)
+            {
+                _logger.LogError(
+                    "No se pudo modificar el proyecto {ProyectoId}. Tipo de error: {TipoError}. Id de solicitud: {IdSolicitud}",
+                    id,
+                    excepcion.GetType().Name,
+                    HttpContext.TraceIdentifier);
+
+                TempData["MensajeError"] =
+                    "No se pudo modificar el proyecto. Volvé a intentarlo.";
+
+                return View(modelo);
+            }
+
+            switch (resultado.Resultado)
+            {
+                case ResultadoModificarProyecto.Modificado:
+                    TempData["MensajeExito"] =
+                        "El proyecto se modificó correctamente.";
+
+                    return RedirectToAction(nameof(Detalle), new { id });
+
+                case ResultadoModificarProyecto.DatosInvalidos:
+                    foreach (ErrorProyectoDto error in resultado.Errores)
+                    {
+                        ModelState.AddModelError(error.Campo, error.Mensaje);
+                    }
+
+                    return View(modelo);
+
+                case ResultadoModificarProyecto.SinAutorizacion:
+                    return Forbid();
+
+                case ResultadoModificarProyecto.ProyectoNoEncontrado:
+                    return NotFound();
+
+                case ResultadoModificarProyecto.ResponsableModificado:
+                    TempData["MensajeError"] =
+                        "El proyecto se modificó mientras tanto. Revisalo y volvé a intentarlo.";
+
+                    return RedirectToAction(nameof(Detalle), new { id });
+
+                default:
+                    TempData["MensajeError"] =
+                        "No se pudo modificar el proyecto.";
+
+                    return View(modelo);
+            }
+        }
+
+        private async Task<bool> CargarDatosModificacion(
+    ModificarProyectoViewModel modelo,
+    int proyectoId,
+    CancellationToken cancellationToken)
+        {
+            ProyectoDetalleDto? proyecto = await _consultarProyectoDetalle
+                .EjecutarAsync(proyectoId, cancellationToken);
+
+            if (proyecto == null)
+            {
+                return false;
+            }
+
+            // Estos datos siempre se obtienen desde la base de datos.
+            // No confiamos en valores enviados por el navegador.
+            modelo.Id = proyecto.Id;
+            modelo.Codigo = proyecto.Codigo;
+            modelo.NombreCliente = proyecto.NombreCliente;
+            modelo.NombreResponsable = proyecto.NombreResponsable;
+
+            modelo.TiposProyecto.Clear();
+
+            var tiposProyecto = await _consultarTiposProyecto
+                .EjecutarAsync(cancellationToken);
+
+            foreach (var tipo in tiposProyecto)
+            {
+                modelo.TiposProyecto.Add(
+                    new SelectListItem(tipo.Nombre, tipo.Id.ToString()));
+            }
+
+            return true;
+        }
+
+
     }
 }

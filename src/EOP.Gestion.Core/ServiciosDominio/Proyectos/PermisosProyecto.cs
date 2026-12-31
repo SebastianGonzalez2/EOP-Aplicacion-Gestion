@@ -63,5 +63,29 @@ namespace EOP.Gestion.Core.ServiciosDominio.Proyectos
 
             return false;
         }
+
+        // RF-50: Supervisor y Administrador pueden modificar cualquier proyecto.
+        // El Operador solamente puede modificar los proyectos de los que es responsable.
+        public static bool PuedeModificarDatosGenerales(Proyecto proyecto, Usuario usuario)
+        {
+            if (!usuario.Activo)
+            {
+                return false;
+            }
+
+            if (usuario.Rol == RolUsuario.Supervisor ||
+                usuario.Rol == RolUsuario.Administrador)
+            {
+                return true;
+            }
+
+            if (usuario.Rol == RolUsuario.Operador)
+            {
+                return usuario.Id == proyecto.ResponsableId;
+            }
+
+            return false;
+        }
+
     }
 }

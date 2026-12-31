@@ -343,6 +343,16 @@ public sealed class CambiarEstadoProyectoTests : IDisposable
         public Task<Proyecto?> ObtenerConParticipantesAsync(int proyectoId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<bool> ActualizarDatosGeneralesAsync(
+            int proyectoId,
+            int responsableIdComprobado,
+            string nombre,
+            int tipoProyectoId,
+            DateOnly fechaInicio,
+            DateOnly fechaEstimadaFinalizacion,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<bool> ActualizarEstadoAsync(
             int proyectoId, int responsableIdComprobado, EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default) =>
             throw new DbUpdateException("detalle interno de la base");

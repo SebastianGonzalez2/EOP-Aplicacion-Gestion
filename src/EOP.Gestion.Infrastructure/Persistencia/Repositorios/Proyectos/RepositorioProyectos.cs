@@ -78,5 +78,35 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Repositorios.Proyectos
 
             return resultado.Single();
         }
+
+
+
+        public async Task<bool> ActualizarDatosGeneralesAsync(
+        int proyectoId,
+        int responsableIdComprobado,
+        string nombre,
+        int tipoProyectoId,
+        DateOnly fechaInicio,
+        DateOnly fechaEstimadaFinalizacion,
+        CancellationToken cancellationToken = default)
+        {
+            // Comprobamos que el responsable no haya cambiado desde que
+            // se verificaron los permisos del usuario.
+            int filasModificadas = await _context.Proyectos
+                .Where(proyecto =>
+                    proyecto.Id == proyectoId &&
+                    proyecto.ResponsableId == responsableIdComprobado)
+                .ExecuteUpdateAsync(
+                    cambios => cambios
+                        .SetProperty(proyecto => proyecto.Nombre, nombre)
+                        .SetProperty(proyecto => proyecto.TipoProyectoId, tipoProyectoId)
+                        .SetProperty(proyecto => proyecto.FechaInicio, fechaInicio)
+                        .SetProperty(proyecto => proyecto.FechaEstimadaFinalizacion,
+                            fechaEstimadaFinalizacion),
+                    cancellationToken);
+
+            return filasModificadas == 1;
+        }
+
     }
 }
