@@ -598,4 +598,85 @@ public class ProyectosSqlServerTests : IAsyncLifetime
         contexto.Entry(presupuesto).Property(p => p.ProyectoId).CurrentValue = proyectoId;
         await contexto.SaveChangesAsync();
     }
+
+
+    [FactConSqlServer]
+    public async Task ActualizarDatosGenerales_ModificaSoloLosCamposPermitidos()
+    {
+        Proyecto proyecto = CrearProyecto();
+
+        proyecto.IncorporarParticipante(_responsableId);
+
+        await AgregarConContextoNuevoAsync(proyecto);
+
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioProyectos(contexto);
+
+        int nuevoTipoId = await contexto.TiposProyecto
+            .Where(tipo => tipo.Id != _tipoProyectoId)
+            .Select(tipo => tipo.Id)
+            .FirstAsync();
+
+        bool resultado = await repositorio.ActualizarDatosGeneralesAsync(
+            proyecto.Id,
+            _responsableId,
+            "Proyecto modificado",
+            nuevoTipoId,
+            new DateOnly(2027, 1, 10),
+            new DateOnly(2027, 1, 20));
+
+        Assert.True(resultado);
+
+        Proyecto leido = (await repositorio
+            .ObtenerConParticipantesAsync(proyecto.Id))!;
+
+        Assert.Equal("Proyecto modificado", leido.Nombre);
+        Assert.Equal(nuevoTipoId, leido.TipoProyectoId);
+        Assert.Equal(new DateOnly(2027, 1, 10), leido.FechaInicio);
+        Assert.Equal(new DateOnly(2027, 1, 20), leido.FechaEstimadaFinalizacion);
+
+        Assert.Equal(proyecto.Codigo, leido.Codigo);
+        Assert.Equal(proyecto.NumeroCorrelativo, leido.NumeroCorrelativo);
+        Assert.Equal(proyecto.ClienteId, leido.ClienteId);
+        Assert.Equal(proyecto.ResponsableId, leido.ResponsableId);
+        Assert.Equal(proyecto.Estado, leido.Estado);
+        Assert.Equal(proyecto.FechaCreacion, leido.FechaCreacion);
+
+        Assert.Single(leido.Participantes);
+        Assert.Equal(_responsableId, leido.Participantes[0].UsuarioId);
+
+        Assert.Equal(1, await ContarAsync());
+    }
+
+    [FactConSqlServer]
+    public async Task ActualizarDatosGenerales_SiNoCoincideElResponsable_NoGuardaCambios()
+    {
+        Proyecto proyecto = await AgregarConContextoNuevoAsync(CrearProyecto());
+
+        using EopDbContext contexto = CrearContexto();
+
+        var repositorio = new RepositorioProyectos(contexto);
+
+        bool resultado = await repositorio.ActualizarDatosGeneralesAsync(
+            proyecto.Id,
+            _responsableId + 1,
+            "Proyecto modificado",
+            _tipoProyectoId,
+            new DateOnly(2027, 1, 10),
+            new DateOnly(2027, 1, 20));
+
+        Assert.False(resultado);
+
+        Proyecto leido = (await repositorio
+            .ObtenerPorIdAsync(proyecto.Id))!;
+
+        Assert.Equal(proyecto.Nombre, leido.Nombre);
+        Assert.Equal(proyecto.TipoProyectoId, leido.TipoProyectoId);
+        Assert.Equal(proyecto.FechaInicio, leido.FechaInicio);
+        Assert.Equal(
+            proyecto.FechaEstimadaFinalizacion,
+            leido.FechaEstimadaFinalizacion);
+    }
+
 }

@@ -798,6 +798,23 @@ public sealed class AprobarPresupuestoCreandoProyectoSqlServerTests : IAsyncLife
                 proyectoId,
                 cancellationToken);
 
+        public Task<bool> ActualizarDatosGeneralesAsync(
+            int proyectoId,
+            int responsableIdComprobado,
+            string nombre,
+            int tipoProyectoId,
+            DateOnly fechaInicio,
+            DateOnly fechaEstimadaFinalizacion,
+            CancellationToken cancellationToken = default) =>
+            _real.ActualizarDatosGeneralesAsync(
+                proyectoId,
+                responsableIdComprobado,
+                nombre,
+                tipoProyectoId,
+                fechaInicio,
+                fechaEstimadaFinalizacion,
+                cancellationToken);
+
         public Task<bool> ActualizarEstadoAsync(
             int proyectoId,
             int responsableIdComprobado,

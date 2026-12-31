@@ -23,10 +23,9 @@ namespace EOP.Gestion.Core.Interfaces.Proyectos
 
         // Cambia únicamente el estado (RF-51), siempre que el Responsable del proyecto siga siendo
         // responsableIdComprobado. Devuelve false si no se cambió nada.
-        Task<bool> ActualizarEstadoAsync(
-            int proyectoId,
-            int responsableIdComprobado,
-            EstadoProyecto nuevoEstado,
-            CancellationToken cancellationToken = default);
+        Task<bool> ActualizarEstadoAsync(int proyectoId,int responsableIdComprobado,EstadoProyecto nuevoEstado, CancellationToken cancellationToken = default);
+
+        // Actualiza únicamente los datos generales editables del proyecto.
+        Task<bool> ActualizarDatosGeneralesAsync(int proyectoId,int responsableIdComprobado,string nombre,int tipoProyectoId,DateOnly fechaInicio,DateOnly fechaEstimadaFinalizacion,CancellationToken cancellationToken = default);
     }
 }

@@ -1,0 +1,168 @@
+﻿@model EOP.Gestion.WebApp.ViewModels.Proyectos.ModificarProyectoViewModel
+
+@{
+    ViewData["Title"] = "Modificar proyecto";
+}
+
+<nav aria-label="Ruta de navegación">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a asp-controller="Proyectos" asp-action="Index">
+                Proyectos
+            </a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Proyectos"
+               asp-action="Detalle"
+               asp-route-id="@Model.Id">
+                @Model.Codigo
+            </a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">
+            Modificar proyecto
+        </li>
+    </ol>
+</nav>
+
+<div class="encabezado">
+    <div>
+        <h1>Modificar proyecto</h1>
+        <p>Actualizá la información general del proyecto.</p>
+    </div>
+</div>
+
+<partial name="_Mensajes" />
+
+<div class="row g-4">
+    <div class="col-xl-8">
+
+        <form asp-controller="Proyectos"
+              asp-action="Modificar"
+              asp-route-id="@Model.Id"
+              method="post"
+              class="panel"
+              id="formulario-modificar-proyecto">
+
+            <div class="seccion-form">
+
+                <h2>Datos del proyecto</h2>
+
+                <div asp-validation-summary="All"
+                     class="resumen-errores"
+                     role="alert"
+                     tabindex="-1"></div>
+
+                <div class="row g-3">
+
+                    <div class="col-12">
+                        <label asp-for="Nombre" class="form-label">
+                            Nombre del proyecto<span class="obligatorio" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="Nombre"
+                               class="form-control"
+                               maxlength="200"
+                               required
+                               aria-required="true" />
+                        <span asp-validation-for="Nombre" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="TipoProyectoId" class="form-label">
+                            Tipo de proyecto<span class="obligatorio" aria-hidden="true">*</span>
+                        </label>
+                        <select asp-for="TipoProyectoId"
+                                asp-items="Model.TiposProyecto"
+                                class="form-select"
+                                required
+                                aria-required="true">
+                            <option value="">Seleccioná un tipo</option>
+                        </select>
+                        <span asp-validation-for="TipoProyectoId" class="error-campo"></span>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="seccion-form">
+
+                <h2>Fechas del proyecto</h2>
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaInicio" class="form-label">
+                            Fecha de inicio<span class="obligatorio" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="FechaInicio"
+                               type="date"
+                               class="form-control"
+                               required
+                               aria-required="true" />
+                        <span asp-validation-for="FechaInicio" class="error-campo"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="FechaEstimadaFinalizacion" class="form-label">
+                            Fecha estimada de finalización<span class="obligatorio" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="FechaEstimadaFinalizacion"
+                               type="date"
+                               class="form-control"
+                               required
+                               aria-required="true" />
+                        <span asp-validation-for="FechaEstimadaFinalizacion" class="error-campo"></span>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="panel-pie d-flex flex-wrap justify-content-between align-items-center gap-2">
+
+                <span class="small text-body-secondary">
+                    <span class="obligatorio ms-0" aria-hidden="true">*</span> Obligatorio
+                </span>
+
+                <div class="d-flex gap-2">
+                    <a asp-controller="Proyectos"
+                       asp-action="Detalle"
+                       asp-route-id="@Model.Id"
+                       class="btn btn-outline-secondary">
+                        Cancelar
+                    </a>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            data-boton-modificar>
+                        Guardar cambios
+                    </button>
+                </div>
+
+            </div>
+
+        </form>
+    </div>
+
+    <aside class="col-xl-4">
+        <div class="panel panel-cuerpo">
+
+            <h2 class="h6 fw-bold mb-3">Datos actuales</h2>
+
+            <dl class="mb-0">
+                <dt>Cliente</dt>
+                <dd>@Model.NombreCliente</dd>
+
+                <dt>Responsable</dt>
+                <dd>@Model.NombreResponsable</dd>
+
+                <dt>Código interno</dt>
+                <dd class="text-break mb-0">@Model.Codigo</dd>
+            </dl>
+
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/modificar-proyecto.js" asp-append-version="true"></script>
+}

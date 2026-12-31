@@ -76,6 +76,8 @@ builder.Services.AddScoped<AprobarPresupuestoCreandoProyecto>();
 // Registramos el caso de uso que cambia el estado de un proyecto (S4-T09).
 builder.Services.AddScoped<CambiarEstadoProyecto>();
 
+builder.Services.AddScoped<ModificarProyecto>();
+
 builder.Services.AddScoped<AgregarConceptoManual>();
 builder.Services.AddScoped<SeleccionarMaterialDeConcepto>();
 builder.Services.AddScoped<CambiarProveedorDeConcepto>();

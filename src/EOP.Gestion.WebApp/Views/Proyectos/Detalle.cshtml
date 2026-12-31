@@ -9,6 +9,9 @@
     // Lo calcula el Controller. Esconder el botón es comodidad: el permiso se controla en el POST.
     bool puedeCambiarEstado = ViewData["PuedeCambiarEstado"] is true;
 
+    // El permiso para modificar el proyecto también se verifica en el servidor.
+    bool puedeModificarProyecto = ViewData["PuedeModificarProyecto"] is true;
+
     // Si no hubo un envío registrado, quedan en null y el dato no se muestra.
     string? nombreMedioEnvio = null;
     string? iconoMedioEnvio = null;
@@ -60,8 +63,19 @@
         <h1>@Model.Nombre</h1>
         <p class="text-break">@Model.Codigo</p>
     </div>
+
     <div class="d-flex flex-wrap align-items-center gap-2">
         <partial name="_EtiquetaEstadoProyecto" model="Model.Estado" />
+
+        @if (puedeModificarProyecto)
+        {
+            <a asp-action="Modificar"
+               asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                Modificar proyecto
+            </a>
+        }
+
         @if (puedeCambiarEstado)
         {
             <button type="button" class="btn btn-outline-secondary"
