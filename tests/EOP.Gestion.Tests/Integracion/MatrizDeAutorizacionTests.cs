@@ -66,6 +66,9 @@ public class MatrizDeAutorizacionTests(SesionIntegracionTests.FabricaDePrueba fa
         ["POST ConceptosPresupuesto/EliminarConcepto"] = "Administrador,Operador,Supervisor",
         ["POST ConceptosPresupuesto/GuardarBorrador"] = "Administrador,Operador,Supervisor",
 
+        // S6-T01 (US-004): escribir el relevamiento tiene las mismas restricciones que el alta.
+        ["POST ConceptosPresupuesto/ActualizarRelevamiento"] = "Administrador,Operador,Supervisor",
+
         // S3-T15: el descarte voluntario solo borra el borrador temporal del propio usuario.
         ["POST ConceptosPresupuesto/DescartarCambios"] = "Administrador,Operador,Supervisor",
 

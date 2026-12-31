@@ -113,11 +113,14 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             }
         }
 
+        string textoRelevamiento = await ObtenerTextoRelevamientoAsync(presupuestoId, cancellationToken);
+
         var borrador = new BorradorPresupuestoDto
         {
             PresupuestoId = presupuestoId,
             HuellaEstadoBase = CalculadorHuellaBorrador.Calcular(
-                conceptosPersistidos, margenesBasePersistidos)
+                conceptosPersistidos, margenesBasePersistidos, textoRelevamiento),
+            TextoRelevamiento = textoRelevamiento
         };
 
         foreach (ConceptoPresupuesto concepto in conceptosPersistidos)
@@ -209,7 +212,8 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
             return null;
         }
 
-        return await CalcularHuellaActualEnBaseAsync(presupuestoId, cancellationToken);
+        return await CalcularHuellaActualEnBaseAsync(
+            presupuestoId, incluirRelevamiento: true, cancellationToken);
     }
 
     // US-003 (RF-05): persiste de forma atómica todos los cambios pendientes del borrador.
@@ -297,9 +301,26 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
                 .ToListAsync(cancellationToken);
         }
 
+        // S6-T01: el relevamiento es una sola fila por presupuesto. La leemos con seguimiento para
+        // poder actualizarla más abajo sin volver a buscarla.
+        Relevamiento? relevamientoGuardado = await _contexto.Relevamientos
+            .SingleOrDefaultAsync(
+                relevamiento => relevamiento.PresupuestoId == borrador.PresupuestoId, cancellationToken);
+
+        string textoGuardado = "";
+        if (relevamientoGuardado != null && relevamientoGuardado.TextoActual != null)
+        {
+            textoGuardado = relevamientoGuardado.TextoActual;
+        }
+
         // Control de concurrencia optimista: si algo cambió en la base desde que empezó la edición,
         // rechazamos el guardado para no perder ni duplicar datos en silencio.
         string huellaActual = CalculadorHuellaBorrador.Calcular(
+            conceptosPersistidos, margenesBasePersistidos, textoGuardado);
+
+        // Esta segunda huella deja afuera el relevamiento: al final sirve para saber si cambiaron
+        // los conceptos, que es lo único que desactualiza la confirmación y el PDF.
+        string huellaConceptosAntes = CalculadorHuellaBorrador.Calcular(
             conceptosPersistidos, margenesBasePersistidos);
 
         if (!string.Equals(huellaActual, borrador.HuellaEstadoBase, StringComparison.Ordinal))
@@ -557,6 +578,12 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
                 _contexto.ConceptosPresupuesto.Add(nuevaEntidad);
             }
 
+            // S6-T01: el texto del relevamiento se guarda en la misma transacción que los conceptos.
+            if (borrador.RelevamientoModificado)
+            {
+                AplicarRelevamiento(borrador, relevamientoGuardado, textoGuardado);
+            }
+
             // Si hay un margen nuevo, guardamos primero los conceptos para obtener el Id del margen
             // y luego registramos sus tipos base en la misma transacción atómica.
             if (margenNuevo != null)
@@ -601,9 +628,16 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         }
 
         // Calculamos la huella del estado recién guardado dentro de la misma transacción bloqueada.
-        string nuevaHuella = await CalcularHuellaActualEnBaseAsync(borrador.PresupuestoId, cancellationToken);
+        string nuevaHuella = await CalcularHuellaActualEnBaseAsync(
+            borrador.PresupuestoId, incluirRelevamiento: true, cancellationToken);
 
-        bool cambiaronLosConceptos = !string.Equals(nuevaHuella, huellaActual, StringComparison.Ordinal);
+        // S6-T01: el relevamiento son observaciones, no datos técnicos ni económicos. Por eso la
+        // comparación que desactualiza la confirmación y el PDF mira solamente los conceptos.
+        string huellaConceptosDespues = await CalcularHuellaActualEnBaseAsync(
+            borrador.PresupuestoId, incluirRelevamiento: false, cancellationToken);
+
+        bool cambiaronLosConceptos = !string.Equals(
+            huellaConceptosDespues, huellaConceptosAntes, StringComparison.Ordinal);
 
         if (datosConfirmacion != null || cambiaronLosConceptos)
         {
@@ -641,6 +675,54 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         return new ResultadoPersistenciaBorrador(ResultadoGuardarBorrador.Guardado, nuevaHuella);
     }
 
+    // Crea o actualiza la única fila de relevamiento del presupuesto. No llama a SaveChanges: de eso
+    // se encarga PersistirAsync, para que todo entre en la misma transacción.
+    private void AplicarRelevamiento(
+        BorradorPresupuestoDto borrador, Relevamiento? relevamientoGuardado, string textoGuardado)
+    {
+        // Si el usuario cambió el texto y después lo dejó como estaba, no hay nada que escribir.
+        if (string.Equals(borrador.TextoRelevamiento, textoGuardado, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (relevamientoGuardado == null)
+        {
+            relevamientoGuardado = new Relevamiento { PresupuestoId = borrador.PresupuestoId };
+            _contexto.Relevamientos.Add(relevamientoGuardado);
+        }
+
+        // Borrar todas las observaciones deja la fila con el texto vacío (NULL), no la elimina.
+        if (string.IsNullOrEmpty(borrador.TextoRelevamiento))
+        {
+            relevamientoGuardado.TextoActual = null;
+        }
+        else
+        {
+            relevamientoGuardado.TextoActual = borrador.TextoRelevamiento;
+        }
+
+        relevamientoGuardado.FechaUltimaModificacion = borrador.FechaModificacionRelevamientoUtc;
+    }
+
+    // Devuelve el texto guardado en la base, o "" si el presupuesto todavía no tiene relevamiento.
+    private async Task<string> ObtenerTextoRelevamientoAsync(
+        int presupuestoId, CancellationToken cancellationToken)
+    {
+        string? texto = await _contexto.Relevamientos
+            .AsNoTracking()
+            .Where(relevamiento => relevamiento.PresupuestoId == presupuestoId)
+            .Select(relevamiento => relevamiento.TextoActual)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (texto == null)
+        {
+            return "";
+        }
+
+        return texto;
+    }
+
     // Deja en la base solamente los tipos que el usuario eligió: borra los que sacó, agrega los que
     // sumó y no toca los demás.
     private async Task ActualizarBaseDelMargenAsync(
@@ -675,8 +757,9 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
         }
     }
 
+    // Con incluirRelevamiento en false la huella representa solamente los conceptos y el margen.
     private async Task<string> CalcularHuellaActualEnBaseAsync(
-        int presupuestoId, CancellationToken cancellationToken)
+        int presupuestoId, bool incluirRelevamiento, CancellationToken cancellationToken)
     {
         List<ConceptoPresupuesto> conceptos = await _contexto.ConceptosPresupuesto
             .AsNoTracking()
@@ -701,7 +784,13 @@ public class RepositorioConceptosPresupuesto : IRepositorioConceptosPresupuesto
                 .ToListAsync(cancellationToken);
         }
 
-        return CalculadorHuellaBorrador.Calcular(conceptos, margenesBase);
+        string textoRelevamiento = "";
+        if (incluirRelevamiento)
+        {
+            textoRelevamiento = await ObtenerTextoRelevamientoAsync(presupuestoId, cancellationToken);
+        }
+
+        return CalculadorHuellaBorrador.Calcular(conceptos, margenesBase, textoRelevamiento);
     }
 
     // Bloquea la fila del presupuesto durante la transacción con UPDLOCK y sin seguimiento

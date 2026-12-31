@@ -742,6 +742,31 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Presupuestos.Relevamiento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("FechaUltimaModificacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PresupuestoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TextoActual")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PresupuestoId")
+                        .IsUnique();
+
+                    b.ToTable("Relevamientos", (string)null);
+                });
+
             modelBuilder.Entity("EOP.Gestion.Core.Entidades.Presupuestos.TipoConcepto", b =>
                 {
                     b.Property<int>("Id")
@@ -1195,6 +1220,15 @@ namespace EOP.Gestion.Infrastructure.Persistencia.Migraciones
                     b.HasOne("EOP.Gestion.Core.Entidades.Presupuestos.TipoProyecto", null)
                         .WithMany()
                         .HasForeignKey("TipoProyectoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EOP.Gestion.Core.Entidades.Presupuestos.Relevamiento", b =>
+                {
+                    b.HasOne("EOP.Gestion.Core.Entidades.Presupuestos.Presupuesto", null)
+                        .WithOne()
+                        .HasForeignKey("EOP.Gestion.Core.Entidades.Presupuestos.Relevamiento", "PresupuestoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

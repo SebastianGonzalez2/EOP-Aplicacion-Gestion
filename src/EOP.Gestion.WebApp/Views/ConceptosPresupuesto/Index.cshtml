@@ -93,6 +93,50 @@
         <partial name="_IndicadorCambiosSinGuardar" />
     }
 
+    @* S6-T01 (US-004, RF-06) y S6-T02 (US-004, RF-07): observaciones del relevamiento por texto
+       o grabación de audio. El texto queda en el borrador hasta «Guardar borrador»; la grabación
+       prepara un audio en el navegador como pendiente de transcripción. Quien no puede editar el
+       presupuesto igual puede leer las observaciones escritas. *@
+    <section class="panel mb-4" aria-labelledby="titulo-relevamiento">
+        <div class="panel-encabezado">
+            <h2 id="titulo-relevamiento">Relevamiento</h2>
+            @if (Model.PuedeAgregar)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="boton-grabar-audio" class="btn btn-outline-secondary"
+                            data-grabador-iniciar>
+                        <span class="spinner-border spinner-border-sm me-1 d-none" data-grabador-spinner aria-hidden="true"></span>
+                        <i class="bi bi-mic me-1" data-grabador-icono aria-hidden="true"></i>
+                        <span data-grabador-texto-boton>Grabar audio</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary"
+                            data-bs-toggle="modal" data-bs-target="#modalRelevamiento">
+                        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar relevamiento
+                    </button>
+                </div>
+            }
+        </div>
+
+        <div class="panel-cuerpo">
+            @if (string.IsNullOrEmpty(Model.TextoRelevamiento))
+            {
+                <p class="text-body-secondary mb-0">Todavía no hay observaciones del relevamiento.</p>
+            }
+            else
+            {
+                @* El contenido va pegado a las etiquetas porque el estilo respeta los espacios y
+                   los saltos de línea tal como se escribieron. *@
+                <div class="texto-relevamiento" tabindex="0" role="region"
+                     aria-label="Observaciones del relevamiento">@Model.TextoRelevamiento</div>
+            }
+
+            @if (Model.PuedeAgregar)
+            {
+                <partial name="_GrabadorAudioRelevamiento" model="Model" />
+            }
+        </div>
+    </section>
+
     <section class="panel mb-4" aria-labelledby="titulo-conceptos">
         <div class="panel-encabezado">
             <h2 id="titulo-conceptos">Conceptos del presupuesto</h2>
@@ -432,7 +476,8 @@
                     </div>
 
                     <div class="modal-body">
-                        Se eliminan los conceptos y selecciones que todavía no guardaste en este presupuesto.
+                        Se eliminan los conceptos, las selecciones y los cambios del relevamiento que todavía
+                        no guardaste en este presupuesto.
                         El presupuesto vuelve a la información del último guardado, que no se modifica.
                         Esta acción no se puede deshacer.
                     </div>
@@ -452,6 +497,7 @@
     @if (Model.PuedeAgregar)
     {
         <partial name="_ModalAgregarConcepto" />
+        <partial name="_ModalRelevamiento" />
 
         if (Model.Filas.Count > 0)
         {
@@ -464,4 +510,8 @@
 @section Scripts {
     <script src="~/js/selector-materiales.js" asp-append-version="true"></script>
     <script src="~/js/conceptos-presupuesto.js" asp-append-version="true"></script>
+    @if (Model.PuedeAgregar)
+    {
+        <script src="~/js/grabacion-audio-relevamiento.js" asp-append-version="true"></script>
+    }
 }

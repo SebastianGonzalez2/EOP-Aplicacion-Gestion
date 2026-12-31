@@ -1,0 +1,90 @@
+@using EOP.Gestion.WebApp.ViewModels.Presupuestos
+@model ConceptosPresupuestoViewModel
+
+@{
+    string indicadorPendientes = Model.TieneCambiosPendientes ? "true" : "false";
+    string volvioConErrores = Model.VolvioPorErrorDeRelevamiento ? "true" : "false";
+
+    // Si los errores son de otro diálogo, no los repetimos acá.
+    var erroresAMostrar = Model.VolvioPorErrorDeRelevamiento ? ValidationSummary.All : ValidationSummary.None;
+
+    // El cuadro trae el texto actual. Si el servidor rechazó el envío, trae lo que el usuario había
+    // escrito, para que no lo pierda.
+    string textoDelCuadro = Model.TextoRelevamiento;
+    if (Model.TextoRelevamientoRechazado != null)
+    {
+        textoDelCuadro = Model.TextoRelevamientoRechazado;
+    }
+}
+
+@* S6-T01 (US-004, RF-06): diálogo «Editar relevamiento».
+
+   Sigue el mismo patrón que «Agregar concepto» y «Editar concepto»: lo escrito no forma parte del
+   borrador hasta presionar «Aplicar cambios», cerrarlo con datos escritos pide confirmación, y si el
+   servidor rechaza el envío vuelve abierto con lo que el usuario escribió. *@
+<div class="modal fade" id="modalRelevamiento" tabindex="-1"
+     aria-labelledby="modalRelevamientoTitulo" aria-hidden="true"
+     data-bs-backdrop="static"
+     data-abrir-al-cargar="@volvioConErrores">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <form id="formulario-relevamiento" class="modal-content"
+              asp-action="ActualizarRelevamiento" asp-route-id="@Model.PresupuestoId" method="post"
+              data-advertir-datos-no-enviados
+              data-datos-no-enviados="@volvioConErrores">
+            <input type="hidden" name="esperabaCambiosPendientes" value="@indicadorPendientes" />
+            <input type="hidden" name="borradorId" value="@Model.BorradorId" />
+            <input type="hidden" name="versionBorrador" value="@Model.VersionBorrador" />
+            <input type="hidden" name="huellaEstadoBase" value="@Model.HuellaEstadoBase" />
+
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalRelevamientoTitulo">Editar relevamiento</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancelar"></button>
+            </div>
+
+            @* Paso 1: el formulario. *@
+            <div class="modal-body" data-paso-modal="formulario">
+                <div asp-validation-summary="@erroresAMostrar" class="resumen-errores" role="alert" tabindex="-1"></div>
+
+                <label for="texto-relevamiento" class="form-label">Observaciones del relevamiento</label>
+                @* El salto de línea antes de @@textoDelCuadro es necesario: el navegador ignora el primer
+                   salto de un textarea, y así no se come uno que sea parte del texto. *@
+                <textarea id="texto-relevamiento" name="textoRelevamiento" class="form-control" rows="12"
+                          aria-describedby="ayuda-relevamiento"
+                          data-texto-actual="@Model.TextoRelevamiento">
+@textoDelCuadro</textarea>
+                <p id="ayuda-relevamiento" class="form-text mb-0">
+                    El texto queda en el borrador hasta que presiones «Guardar borrador».
+                </p>
+            </div>
+
+            @* Paso 2 (solo si hace falta): confirmar que se quieren dejar los datos escritos. *@
+            <div class="modal-body d-none" data-paso-modal="confirmar-salida">
+                <div class="alert mensaje mensaje-advertencia mb-0" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    <div class="mensaje-cuerpo">
+                        <strong>Tenés cambios escritos que todavía no aplicaste</strong>
+                        Lo que escribiste en «Editar relevamiento» todavía no se aplicó al borrador.
+                        Si salís, ese texto se pierde. Los cambios que ya están en el borrador se conservan.
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer" data-pie-modal="formulario">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">
+                    <span class="spinner-border spinner-border-sm me-1 d-none" aria-hidden="true"></span>
+                    <span data-texto-guardar>Aplicar cambios</span>
+                </button>
+            </div>
+
+            <div class="modal-footer d-none" data-pie-modal="confirmar-salida">
+                <button type="button" class="btn btn-outline-secondary" data-volver-al-formulario>
+                    Volver al formulario
+                </button>
+                <button type="button" class="btn btn-danger" data-salir-sin-agregar>
+                    Salir sin aplicarlos
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

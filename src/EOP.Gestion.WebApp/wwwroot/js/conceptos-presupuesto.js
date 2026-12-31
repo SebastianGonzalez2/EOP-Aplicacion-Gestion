@@ -175,7 +175,7 @@ function bloquearBotonesAlEnviar(formulario, textoEnProceso) {
 }
 
 // S3-T15 y S3-T37: cuida que no se pierdan datos escritos al cerrar un modal con formulario. Lo usan
-// «Agregar concepto» y «Editar concepto».
+// «Agregar concepto», «Editar concepto» y «Editar relevamiento».
 // - enfocarPrimerCampo: qué hacer al volver al formulario.
 // - limpiarFormulario: qué hacer si el usuario decide salir igual.
 function preguntarAntesDePerderDatosEscritos(modal, formulario, enfocarPrimerCampo, limpiarFormulario) {
@@ -516,6 +516,52 @@ function preguntarAntesDePerderDatosEscritos(modal, formulario, enfocarPrimerCam
                 mostrarSeccion(botonDeLaFila);
                 bootstrap.Modal.getOrCreateInstance(modalEditar).show();
             }
+        }
+    }
+}
+
+// S6-T01 (US-004): diálogo «Editar relevamiento». El cuadro de texto ya viene completo desde el
+// servidor, así que acá solo cuidamos que no se pierda lo escrito y que no se envíe dos veces.
+{
+    const modalRelevamiento = document.getElementById("modalRelevamiento");
+    const formularioRelevamiento = document.getElementById("formulario-relevamiento");
+
+    if (modalRelevamiento && formularioRelevamiento) {
+        const campoTexto = formularioRelevamiento.elements["textoRelevamiento"];
+
+        // Deja el cuadro con el texto actual. Cambiamos también defaultValue porque, si la página
+        // volvió del servidor con un error, ese valor "por defecto" es lo que se había escrito.
+        function volverAlTextoActual() {
+            campoTexto.defaultValue = campoTexto.dataset.textoActual;
+            campoTexto.value = campoTexto.dataset.textoActual;
+            formularioRelevamiento.dataset.datosNoEnviados = "false";
+
+            const resumenErrores = formularioRelevamiento.querySelector(".resumen-errores");
+            resumenErrores.innerHTML = "";
+            resumenErrores.classList.remove("validation-summary-errors");
+            resumenErrores.classList.add("validation-summary-valid");
+        }
+
+        preguntarAntesDePerderDatosEscritos(
+            modalRelevamiento,
+            formularioRelevamiento,
+            () => campoTexto.focus(),
+            volverAlTextoActual);
+
+        modalRelevamiento.addEventListener("shown.bs.modal", () => {
+            const errores = formularioRelevamiento.querySelector(".resumen-errores.validation-summary-errors");
+            if (errores) {
+                errores.focus();
+            } else {
+                campoTexto.focus();
+            }
+        });
+
+        bloquearBotonesAlEnviar(formularioRelevamiento, "Aplicando…");
+
+        // Si el servidor rechazó el texto, reabrimos el diálogo con lo que el usuario escribió.
+        if (modalRelevamiento.dataset.abrirAlCargar === "true") {
+            bootstrap.Modal.getOrCreateInstance(modalRelevamiento).show();
         }
     }
 }

@@ -53,6 +53,9 @@ public class EopDbContext(DbContextOptions<EopDbContext> options)
     // Los tipos que forman la base de cálculo de cada concepto Margen (RF-27).
     public DbSet<MargenBaseTipo> MargenesBaseTipo => Set<MargenBaseTipo>();
 
+    // El texto del relevamiento de cada presupuesto (S6-T01, RF-06).
+    public DbSet<Relevamiento> Relevamientos => Set<Relevamiento>();
+
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
 
     public DbSet<FacturaVenta> FacturasVenta => Set<FacturaVenta>();

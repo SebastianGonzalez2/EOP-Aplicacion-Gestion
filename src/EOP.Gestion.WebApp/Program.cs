@@ -195,6 +195,9 @@ builder.Services.AddScoped<EditarConcepto>();
 builder.Services.AddScoped<EditarMargen>();
 builder.Services.AddScoped<EliminarConcepto>();
 
+// S6-T01: observaciones escritas del relevamiento.
+builder.Services.AddScoped<ActualizarRelevamiento>();
+
 // S3-T37: comprueba que los importes se puedan calcular antes de aceptar un cambio en el borrador.
 builder.Services.AddScoped<VerificarImportesBorrador>();
 
